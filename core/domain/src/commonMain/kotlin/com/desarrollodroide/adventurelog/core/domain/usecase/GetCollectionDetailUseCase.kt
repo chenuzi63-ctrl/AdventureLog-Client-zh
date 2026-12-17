@@ -1,0 +1,23 @@
+package com.desarrollodroide.adventurelog.core.domain.usecase
+
+import com.desarrollodroide.adventurelog.core.common.ApiResponse
+import com.desarrollodroide.adventurelog.core.common.Either
+import com.desarrollodroide.adventurelog.core.domain.repository.CollectionsRepository
+import com.desarrollodroide.adventurelog.core.model.Collection
+
+class GetCollectionDetailUseCase(
+    private val collectionsRepository: CollectionsRepository
+) {
+    suspend operator fun invoke(collectionId: String): Either<String, Collection> =
+        when (val result = collectionsRepository.getCollection(collectionId)) {
+            is Either.Left -> {
+                when (result.value) {
+                    is ApiResponse.IOException -> Either.Left(CANT_REACH_SERVER)
+                    is ApiResponse.HttpError -> Either.Left("Error getting collection details, try again later")
+                    is ApiResponse.Forbidden -> Either.Left("You don't have permission to do that.")
+                    is ApiResponse.InvalidCredentials -> Either.Left("Session expired, please log in again")
+                }
+            }
+            is Either.Right -> Either.Right(result.value)
+        }
+}
