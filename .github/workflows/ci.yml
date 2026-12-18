@@ -31,11 +31,11 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up JDK 17
+      - name: Set up JDK 21
         uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
-          java-version: '17'
+          java-version: '21'
 
       - name: Setup Gradle with cache
         uses: gradle/actions/setup-gradle@v4
@@ -90,11 +90,11 @@ jobs:
             echo "::notice::KEYSTORE_BASE64 未配置，将仅构建未签名 Release APK 并上传 Artifact。"
           fi
 
-      - name: Set up JDK 17
+      - name: Set up JDK 21
         uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
-          java-version: '17'
+          java-version: '21'
 
       - name: Setup Gradle with cache
         uses: gradle/actions/setup-gradle@v4
