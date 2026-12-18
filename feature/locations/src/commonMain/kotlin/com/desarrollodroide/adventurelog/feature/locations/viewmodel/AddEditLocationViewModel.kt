@@ -11,7 +11,6 @@ import com.desarrollodroide.adventurelog.feature.locations.ui.screens.addEdit.vi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -22,11 +21,8 @@ import com.desarrollodroide.adventurelog.core.domain.repository.UserRepository
 import com.desarrollodroide.adventurelog.core.model.Currencies
 import com.desarrollodroide.adventurelog.core.model.Location
 import com.desarrollodroide.adventurelog.core.domain.usecase.GetCategoriesUseCase
-import com.desarrollodroide.adventurelog.core.domain.usecase.GenerateDescriptionUseCase
 import com.desarrollodroide.adventurelog.core.domain.usecase.SearchLocationsUseCase
 import com.desarrollodroide.adventurelog.core.domain.usecase.ReverseGeocodeUseCase
-import com.desarrollodroide.adventurelog.core.domain.usecase.SearchWikipediaImageUseCase
-import com.desarrollodroide.adventurelog.core.domain.usecase.WikipediaImageResult
 import com.desarrollodroide.adventurelog.core.domain.usecase.CreateCategoryUseCase
 import com.desarrollodroide.adventurelog.core.model.GeocodeSearchResult
 import com.desarrollodroide.adventurelog.core.model.ReverseGeocodeResult
@@ -43,11 +39,9 @@ data class AddEditAdventureUiState(
     val errorMessage: String? = null,
     val categories: List<Category> = emptyList(),
     val existingLocation: Location? = null,
-    val isGeneratingDescription: Boolean = false,
     val locationSearchResults: List<GeocodeSearchResult> = emptyList(),
     val isSearchingLocation: Boolean = false,
     val reverseGeocodeResult: ReverseGeocodeResult? = null,
-    val wikipediaImageState: WikipediaImageResult = WikipediaImageResult.Idle,
     val uploadingImagesCount: Int = 0,
     val totalImagesToUpload: Int = 0,
     val isSavingLocation: Boolean = false,
@@ -60,10 +54,8 @@ class AddEditAdventureViewModel(
     private val updateLocationUseCase: UpdateLocationUseCase,
     private val getLocationUseCase: GetLocationUseCase,
     private val getCategoriesUseCase: GetCategoriesUseCase,
-    private val generateDescriptionUseCase: GenerateDescriptionUseCase,
     private val searchLocationsUseCase: SearchLocationsUseCase,
     private val reverseGeocodeUseCase: ReverseGeocodeUseCase,
-    private val searchWikipediaImageUseCase: SearchWikipediaImageUseCase,
     private val createCategoryUseCase: CreateCategoryUseCase,
     private val uploadImageUseCase: UploadImageUseCase,
     private val syncLocationVisitsUseCase: SyncLocationVisitsUseCase,
@@ -302,7 +294,7 @@ class AddEditAdventureViewModel(
                 ImageType.LOCAL_FILE -> {
                     imageBytesProvider.getImageBytes(image.uri)
                 }
-                ImageType.URL, ImageType.WIKIPEDIA -> {
+                ImageType.URL -> {
                     imageBytesProvider.downloadImageFromUrl(image.uri)
                 }
             }
@@ -318,7 +310,7 @@ class AddEditAdventureViewModel(
             
             val fileName = when (image.type) {
                 ImageType.LOCAL_FILE -> imageBytesProvider.getFileName(image.uri)
-                ImageType.URL, ImageType.WIKIPEDIA -> webPhotoFileName(image.uri)
+                ImageType.URL -> webPhotoFileName(image.uri)
             }
             
             when (val upload = uploadImageUseCase(
@@ -369,37 +361,6 @@ class AddEditAdventureViewModel(
     
     fun clearError() {
         _uiState.value = _uiState.value.copy(errorMessage = null)
-    }
-    
-    fun generateDescription(name: String, onDescriptionGenerated: (String) -> Unit) {
-        if (name.isBlank()) {
-            _uiState.value = _uiState.value.copy(
-                errorMessage = "Please enter a location name first"
-            )
-            return
-        }
-        
-        viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(
-                isGeneratingDescription = true,
-                errorMessage = null
-            )
-            
-            when (val result = generateDescriptionUseCase(name)) {
-                is Either.Left -> {
-                    _uiState.value = _uiState.value.copy(
-                        isGeneratingDescription = false,
-                        errorMessage = "Failed to generate description: ${result.value}"
-                    )
-                }
-                is Either.Right -> {
-                    _uiState.value = _uiState.value.copy(
-                        isGeneratingDescription = false
-                    )
-                    onDescriptionGenerated(result.value)
-                }
-            }
-        }
     }
     
     /**
@@ -483,22 +444,6 @@ class AddEditAdventureViewModel(
                 }
             }
         }
-    }
-    
-    fun searchWikipediaImage(query: String) {
-        viewModelScope.launch {
-            searchWikipediaImageUseCase(query).collectLatest { result ->
-                _uiState.value = _uiState.value.copy(
-                    wikipediaImageState = result
-                )
-            }
-        }
-    }
-    
-    fun resetWikipediaImageState() {
-        _uiState.value = _uiState.value.copy(
-            wikipediaImageState = WikipediaImageResult.Idle
-        )
     }
     
     fun createCategory(name: String, icon: String) {

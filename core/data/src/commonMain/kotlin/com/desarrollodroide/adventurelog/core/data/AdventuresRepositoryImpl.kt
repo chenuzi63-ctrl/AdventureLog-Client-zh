@@ -305,32 +305,6 @@ class AdventuresRepositoryImpl(
         Either.Left(ApiResponse.HttpError)
     }
 
-    override suspend fun generateDescription(
-        name: String
-    ): Either<ApiResponse, String> {
-        return try {
-            val description = networkDataSource.generateDescription(name)
-            if (description.isBlank()) {
-                Either.Left(ApiResponse.HttpError)
-            } else {
-                Either.Right(description)
-            }
-        } catch (e: HttpException) {
-            logger.e { "HTTP Error during generateDescription: ${e.code}" }
-            when (e.code) {
-                401 -> Either.Left(ApiResponse.InvalidCredentials)
-                403 -> Either.Left(ApiResponse.Forbidden)
-                else -> Either.Left(ApiResponse.HttpError)
-            }
-        } catch (e: IOException) {
-            logger.e { "IO Error during generateDescription: ${e.message}" }
-            Either.Left(ApiResponse.IOException)
-        } catch (e: Exception) {
-            logger.e { "Error during generateDescription: ${e.message}" }
-            Either.Left(ApiResponse.HttpError)
-        }
-    }
-
     override suspend fun deleteLocation(adventureId: String): Either<ApiResponse, Unit> {
         return try {
             networkDataSource.deleteAdventure(adventureId)

@@ -19,11 +19,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Error
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.PhotoCamera
@@ -53,12 +51,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.desarrollodroide.adventurelog.feature.ui.data.ImageFormData
 import com.desarrollodroide.adventurelog.feature.ui.data.ImageType
-import com.desarrollodroide.adventurelog.core.domain.usecase.WikipediaImageResult
 import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
@@ -75,9 +71,6 @@ private val logger = Logger.withTag("ImagesSection")
 fun ImagesSection(
     images: List<ImageFormData>,
     onImagesChange: (List<ImageFormData>) -> Unit,
-    wikipediaImageState: WikipediaImageResult,
-    onSearchWikipediaImage: (String) -> Unit,
-    onResetWikipediaState: () -> Unit,
     /** Open from the start, for a form reached by "Add photo". */
     initiallyExpanded: Boolean = false
 ) {
@@ -98,7 +91,7 @@ fun ImagesSection(
         ) {
             // Where the image comes from: a connected group, one chosen.
             ImageSourceChoice(
-                options = listOf("上传", "URL", "Wikipedia"),
+                options = listOf("上传", "URL"),
                 selectedIndex = selectedTab,
                 onSelect = { selectedTab = it }
             )
@@ -269,82 +262,6 @@ fun ImagesSection(
                         }
                     }
                 }
-
-                2 -> {
-                    // Wikipedia search
-                    Column(
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        var wikipediaQuery by remember { mutableStateOf("") }
-                        val keyboard = LocalSoftwareKeyboardController.current
-                        val canSearch = wikipediaQuery.isNotBlank() &&
-                                images.size < 10 &&
-                                wikipediaImageState !is WikipediaImageResult.Loading
-                        val search = {
-                            if (canSearch) {
-                                // The photo arrives under the field, where the keyboard is.
-                                keyboard?.hide()
-                                onSearchWikipediaImage(wikipediaQuery)
-                            }
-                        }
-
-                        OutlinedTextField(
-                            value = wikipediaQuery,
-                            onValueChange = {
-                                wikipediaQuery = it
-                                if (wikipediaImageState !is WikipediaImageResult.Idle) {
-                                    onResetWikipediaState()
-                                }
-                            },
-                            label = { Text("搜索维基百科") },
-                            placeholder = { Text("搜索图片...") },
-                            modifier = Modifier.fillMaxWidth(),
-                            keyboardOptions = KeyboardOptions(
-                                imeAction = ImeAction.Search
-                            ),
-                            keyboardActions = KeyboardActions(onSearch = { search() }),
-                            singleLine = true,
-                            // Outlined like the form's other fields (StyledTextField).
-                            shape = RoundedCornerShape(14.dp),
-                            colors = formFieldColors()
-                        )
-
-                        PrimaryButton(
-                            onClick = search,
-                            text = when (wikipediaImageState) {
-                                is WikipediaImageResult.Loading -> "搜索中..."
-                                else -> "搜索并添加图片"
-                            },
-                            enabled = canSearch
-                        )
-
-                        // Handle different states
-                        when (wikipediaImageState) {
-                            is WikipediaImageResult.Success -> {
-                                LaunchedEffect(wikipediaImageState) {
-                                    val newImage = ImageFormData(
-                                        uri = wikipediaImageState.imageUrl,
-                                        type = ImageType.WIKIPEDIA,
-                                        isPrimary = images.isEmpty()
-                                    )
-                                    onImagesChange(images + newImage)
-                                    wikipediaQuery = ""
-                                    onResetWikipediaState()
-                                }
-                            }
-
-                            is WikipediaImageResult.NotFound -> {
-                                SearchProblem("未找到“$wikipediaQuery”的相关图片")
-                            }
-
-                            is WikipediaImageResult.Error -> {
-                                SearchProblem(wikipediaImageState.message)
-                            }
-
-                            else -> {}
-                        }
-                    }
-                }
             }
 
             // Images gallery
@@ -456,7 +373,7 @@ private fun ImageItem(
         ) {
             // Image preview
             when (image.type) {
-                ImageType.URL, ImageType.WIKIPEDIA -> {
+                ImageType.URL -> {
                     val context = LocalPlatformContext.current
                     SubcomposeAsyncImage(
                         model = ImageRequest.Builder(context)
@@ -583,33 +500,11 @@ private fun SourceTile(icon: ImageVector, label: String, onClick: () -> Unit, mo
     }
 }
 
-/** Upload, URL or Wikipedia: a connected group of toggle buttons, one chosen. */
+/** Upload or URL: a connected group of toggle buttons, one chosen. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun ImageSourceChoice(options: List<String>, selectedIndex: Int, onSelect: (Int) -> Unit) {
     ConnectedChoice(options = options.mapIndexed { i, label -> i to label }, selected = selectedIndex, onSelect = onSelect)
-}
-
-/** "No image found" or the search's error, in the error container. */
-@Composable
-private fun SearchProblem(text: String) {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.errorContainer,
-        contentColor = MaterialTheme.colorScheme.onErrorContainer
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(imageVector = Icons.Default.Error, contentDescription = null, modifier = Modifier.size(20.dp))
-            Text(text = text, style = MaterialTheme.typography.bodySmall)
-        }
-    }
 }
 
 /** The form's outlined field colours: no fill, the outline taking the primary colour on focus. */

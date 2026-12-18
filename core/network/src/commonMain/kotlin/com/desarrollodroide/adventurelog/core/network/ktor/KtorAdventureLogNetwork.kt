@@ -602,13 +602,6 @@ class KtorAdventureLogNetwork(
         ensureInitialized()
         return categoryDataSource.deleteCategory(categoryId)
     }
-
-    override suspend fun generateDescription(
-        name: String
-    ): String {
-        ensureInitialized()
-        return contentDataSource.generateDescription(name)
-    }
     
     override suspend fun searchLocations(
         query: String

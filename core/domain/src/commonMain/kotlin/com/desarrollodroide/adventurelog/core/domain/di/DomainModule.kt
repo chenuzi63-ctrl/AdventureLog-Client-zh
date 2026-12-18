@@ -32,7 +32,6 @@ import com.desarrollodroide.adventurelog.core.domain.usecase.GetCategoriesUseCas
 import com.desarrollodroide.adventurelog.core.domain.usecase.CreateCategoryUseCase
 import com.desarrollodroide.adventurelog.core.domain.usecase.UpdateCategoryUseCase
 import com.desarrollodroide.adventurelog.core.domain.usecase.DeleteCategoryUseCase
-import com.desarrollodroide.adventurelog.core.domain.usecase.GenerateDescriptionUseCase
 import com.desarrollodroide.adventurelog.core.domain.usecase.SearchLocationsUseCase
 import com.desarrollodroide.adventurelog.core.domain.usecase.GetDashboardUseCase
 import com.desarrollodroide.adventurelog.core.domain.usecase.DuplicateLocationUseCase
@@ -50,7 +49,6 @@ import com.desarrollodroide.adventurelog.core.domain.usecase.SyncLocationImagesU
 import com.desarrollodroide.adventurelog.core.domain.usecase.SyncLocationVisitsUseCase
 import com.desarrollodroide.adventurelog.core.domain.usecase.GetUserStatsUseCase
 import com.desarrollodroide.adventurelog.core.domain.usecase.ReverseGeocodeUseCase
-import com.desarrollodroide.adventurelog.core.domain.usecase.SearchWikipediaImageUseCase
 import com.desarrollodroide.adventurelog.core.domain.usecase.GetRegionsUseCase
 import com.desarrollodroide.adventurelog.core.domain.usecase.DeleteNoteUseCase
 import com.desarrollodroide.adventurelog.core.domain.usecase.DeleteChecklistUseCase
@@ -107,7 +105,6 @@ val domainModule = module {
     factoryOf(::CreateCategoryUseCase)
     factoryOf(::UpdateCategoryUseCase)
     factoryOf(::DeleteCategoryUseCase)
-    factoryOf(::GenerateDescriptionUseCase)
     factoryOf(::SearchLocationsUseCase)
     factoryOf(::ReverseGeocodeUseCase)
     factoryOf(::GetUserStatsUseCase)
@@ -127,7 +124,6 @@ val domainModule = module {
     factoryOf(::GetSharedCollectionsUseCase)
     factoryOf(::GetCollectionInvitesUseCase)
     factoryOf(::RespondToCollectionInviteUseCase)
-    factoryOf(::SearchWikipediaImageUseCase)
     factoryOf(::GetRegionsUseCase)
     factoryOf(::SetRegionVisitedUseCase)
     factoryOf(::RefreshVisitedRegionsUseCase)

@@ -88,10 +88,6 @@ interface LocationsRepository {
     /** The PNG the server renders for sharing a location. */
     suspend fun getShareImage(locationId: String, aspect: String): Either<ApiResponse, ByteArray>
 
-    suspend fun generateDescription(
-        name: String
-    ): Either<ApiResponse, String>
-
     suspend fun deleteLocation(
         adventureId: String
     ): Either<ApiResponse, Unit>

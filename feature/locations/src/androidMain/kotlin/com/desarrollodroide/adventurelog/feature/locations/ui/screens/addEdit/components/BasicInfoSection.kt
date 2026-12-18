@@ -75,12 +75,9 @@ fun BasicInfoSection(
     onFormDataChange: (LocationFormData) -> Unit,
     /** The old in-card back arrow; the form's own header has Close now, so callers leave it out. */
     onNavigateBack: (() -> Unit)? = null,
-    onGenerateDescription: () -> Unit = {},
-    isGeneratingDescription: Boolean = false,
     onAddCategory: (name: String, icon: String) -> Unit = { _, _ -> }
 ) {
     var expanded by remember { mutableStateOf(true) }
-    val motion = MaterialTheme.motionScheme
     var linkError by remember { mutableStateOf("") }
     
     fun validateUrl(url: String): Boolean {
@@ -191,39 +188,6 @@ fun BasicInfoSection(
                     onFormDataChange(formData.copy(description = it))
                 }
             )
-            
-            AnimatedVisibility(
-                visible = formData.name.isNotBlank(),
-                enter = expandVertically(motion.defaultSpatialSpec()) + fadeIn(motion.defaultEffectsSpec()),
-                exit = shrinkVertically(motion.fastSpatialSpec()) + fadeOut(motion.fastEffectsSpec())
-            ) {
-                Box(modifier = Modifier.fillMaxWidth()) {
-                    if (isGeneratingDescription) {
-                        // PrimaryButton's height and shape, so the swap does not make the form jump.
-                        Button(
-                            onClick = { },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(56.dp),
-                            shapes = ButtonDefaults.shapes(),
-                            enabled = false
-                        ) {
-                            LoadingIndicator(
-                                modifier = Modifier.size(24.dp),
-                                color = LocalContentColor.current
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text("生成中...")
-                        }
-                    } else {
-                        PrimaryButton(
-                            onClick = onGenerateDescription,
-                            text = "从维基百科生成简介",
-                            enabled = !isGeneratingDescription
-                        )
-                    }
-                }
-            }
             
             PublicToggleRow(title = "公开地点", checked = formData.isPublic,
                 onCheckedChange = { onFormDataChange(formData.copy(isPublic = it)) }

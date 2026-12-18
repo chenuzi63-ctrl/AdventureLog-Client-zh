@@ -114,7 +114,6 @@ abstract class AdventureLogNetworkStub : AdventureLogNetwork {
         icon: String?
     ): CategoryDTO = unused()
     override suspend fun deleteCategory(categoryId: String): Unit = unused()
-    override suspend fun generateDescription(name: String): String = unused()
     override suspend fun searchLocations(query: String): List<GeocodeSearchResultDTO> = unused()
     override suspend fun reverseGeocode(latitude: Double, longitude: Double): ReverseGeocodeResultDTO = unused()
     override suspend fun getUserStats(username: String): UserStatsDTO = unused()

@@ -79,9 +79,7 @@ class DiscardOnLeaveTest {
     private fun TransportForm(onLeave: () -> Unit) = AddEditTransportationContent(
         transportationTypes = listOf("train"),
         onNavigateBack = onLeave,
-        onSave = {},
-        onGenerateDescription = { _, _ -> },
-        isGeneratingDescription = false
+        onSave = {}
     )
 
     @Test

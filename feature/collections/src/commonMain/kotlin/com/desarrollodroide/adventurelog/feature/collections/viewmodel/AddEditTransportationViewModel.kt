@@ -8,10 +8,7 @@ import com.desarrollodroide.adventurelog.core.common.Either
 import com.desarrollodroide.adventurelog.core.domain.usecase.CreateTransportationUseCase
 import com.desarrollodroide.adventurelog.core.domain.usecase.UpdateTransportationUseCase
 import com.desarrollodroide.adventurelog.core.domain.usecase.GetTransportationUseCase
-import com.desarrollodroide.adventurelog.core.domain.usecase.GenerateDescriptionUseCase
 import com.desarrollodroide.adventurelog.core.domain.usecase.SearchLocationsUseCase
-import com.desarrollodroide.adventurelog.core.domain.usecase.SearchWikipediaImageUseCase
-import com.desarrollodroide.adventurelog.core.domain.usecase.WikipediaImageResult
 import com.desarrollodroide.adventurelog.core.model.GeocodeSearchResult
 import com.desarrollodroide.adventurelog.core.model.Transportation
 import com.desarrollodroide.adventurelog.feature.collections.ui.screens.addEditTransportation.data.TransportationFormData
@@ -19,7 +16,6 @@ import com.desarrollodroide.adventurelog.feature.ui.data.ImageType
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -30,10 +26,8 @@ data class AddEditTransportationUiState(
     val errorMessage: String? = null,
     val existingTransportation: Transportation? = null,
     val transportationTypes: List<String> = TransportationFormData.getDefaultTransportationTypes(),
-    val isGeneratingDescription: Boolean = false,
     val locationSearchResults: List<GeocodeSearchResult> = emptyList(),
     val isSearchingLocation: Boolean = false,
-    val wikipediaImageState: WikipediaImageResult = WikipediaImageResult.Idle,
     /** The collection's own dates, for "Constrain to collection dates"; null when it has none. */
     val collectionStart: String? = null,
     val collectionEnd: String? = null
@@ -43,9 +37,7 @@ class AddEditTransportationViewModel(
     private val createTransportationUseCase: CreateTransportationUseCase,
     private val updateTransportationUseCase: UpdateTransportationUseCase,
     private val getTransportationUseCase: GetTransportationUseCase,
-    private val generateDescriptionUseCase: GenerateDescriptionUseCase,
     private val searchLocationsUseCase: SearchLocationsUseCase,
-    private val searchWikipediaImageUseCase: SearchWikipediaImageUseCase,
     private val getCollectionDetailUseCase: GetCollectionDetailUseCase,
     private val transportationId: String? = null,
     private val existingTransportation: Transportation? = null,
@@ -124,9 +116,8 @@ class AddEditTransportationViewModel(
                 .map { it.uri }
             
             if (formData.images.any { it.type == ImageType.LOCAL_FILE }) {
-                // Note: Local images are not yet supported
                 _uiState.value = _uiState.value.copy(
-                    errorMessage = "Note: Local image uploads are not yet supported. Only URL and Wikipedia images were saved."
+                    errorMessage = "提示：暂不支持本地上传图片，仅保存图片链接。"
                 )
             }
             
@@ -197,37 +188,6 @@ class AddEditTransportationViewModel(
         }
     }
     
-    fun generateDescription(name: String, onDescriptionGenerated: (String) -> Unit) {
-        if (name.isBlank()) {
-            _uiState.value = _uiState.value.copy(
-                errorMessage = "Please enter a transportation name first"
-            )
-            return
-        }
-        
-        viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(
-                isGeneratingDescription = true,
-                errorMessage = null
-            )
-            
-            when (val result = generateDescriptionUseCase(name)) {
-                is Either.Left -> {
-                    _uiState.value = _uiState.value.copy(
-                        isGeneratingDescription = false,
-                        errorMessage = "Failed to generate description: ${result.value}"
-                    )
-                }
-                is Either.Right -> {
-                    _uiState.value = _uiState.value.copy(
-                        isGeneratingDescription = false
-                    )
-                    onDescriptionGenerated(result.value)
-                }
-            }
-        }
-    }
-    
     /**
      * The search field calls this on every keystroke. Each call used to start its own request and
      * whichever answered last won, so "Valencia" showed the results for "Valen" and "Madrid Atocha"
@@ -278,22 +238,6 @@ class AddEditTransportationViewModel(
         _uiState.value = _uiState.value.copy(
             locationSearchResults = emptyList(),
             isSearchingLocation = false
-        )
-    }
-    
-    fun searchWikipediaImage(query: String) {
-        viewModelScope.launch {
-            searchWikipediaImageUseCase(query).collectLatest { result ->
-                _uiState.value = _uiState.value.copy(
-                    wikipediaImageState = result
-                )
-            }
-        }
-    }
-    
-    fun resetWikipediaImageState() {
-        _uiState.value = _uiState.value.copy(
-            wikipediaImageState = WikipediaImageResult.Idle
         )
     }
     
