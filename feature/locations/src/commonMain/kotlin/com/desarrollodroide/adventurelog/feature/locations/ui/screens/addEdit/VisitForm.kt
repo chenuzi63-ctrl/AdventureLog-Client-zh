@@ -2,11 +2,9 @@ package com.desarrollodroide.adventurelog.feature.locations.ui.screens.addEdit
 
 import com.desarrollodroide.adventurelog.core.common.data.TimezoneData
 import com.desarrollodroide.adventurelog.core.model.Visit
-import com.desarrollodroide.adventurelog.core.common.data.TimezoneData
 import com.desarrollodroide.adventurelog.core.model.VisitFormData
 import com.desarrollodroide.adventurelog.core.model.isAllDayVisit
 import com.desarrollodroide.adventurelog.core.model.visitLocalDateTime
-import kotlinx.datetime.TimeZone
 
 private data class SplitDateTime(
     val date: String,

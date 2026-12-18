@@ -8,7 +8,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
-/** What a collection's ticket prints: "IN 8 DAYS" and "5–9 SEP". */
+/** 行程列表票据角标与日期区间中文文案测试。 */
 class CollectionTicketTextTest {
 
     private fun trip(status: TripStatus, days: Int? = null, archived: Boolean = false) = UltraSlimCollection(
@@ -19,26 +19,26 @@ class CollectionTicketTextTest {
 
     @Test
     fun `the badge says when the trip is`() {
-        assertEquals("IN 8 DAYS", collectionBadge(trip(TripStatus.UPCOMING, 8)))
-        assertEquals("TOMORROW", collectionBadge(trip(TripStatus.UPCOMING, 1)))
-        assertEquals("TODAY", collectionBadge(trip(TripStatus.UPCOMING, 0)))
-        assertEquals("PLANNED", collectionBadge(trip(TripStatus.UPCOMING, null)))
-        assertEquals("NOW", collectionBadge(trip(TripStatus.IN_PROGRESS, 0)))
+        assertEquals("8 天后", collectionBadge(trip(TripStatus.UPCOMING, 8)))
+        assertEquals("明天", collectionBadge(trip(TripStatus.UPCOMING, 1)))
+        assertEquals("今天", collectionBadge(trip(TripStatus.UPCOMING, 0)))
+        assertEquals("计划中", collectionBadge(trip(TripStatus.UPCOMING, null)))
+        assertEquals("进行中", collectionBadge(trip(TripStatus.IN_PROGRESS, 0)))
     }
 
     @Test
     fun `a past trip or a folder needs no badge, an archived one says so`() {
         assertNull(collectionBadge(trip(TripStatus.COMPLETED)))
         assertNull(collectionBadge(trip(TripStatus.FOLDER)))
-        assertEquals("ARCHIVED", collectionBadge(trip(TripStatus.COMPLETED, archived = true)))
+        assertEquals("已归档", collectionBadge(trip(TripStatus.COMPLETED, archived = true)))
     }
 
     @Test
     fun `dates read like a ticket`() {
-        assertEquals("5–9 SEP", ticketDateRange("2026-09-05", "2026-09-09"))
-        assertEquals("28 SEP – 3 OCT", ticketDateRange("2026-09-28", "2026-10-03"))
-        assertEquals("5 SEP", ticketDateRange("2026-09-05", "2026-09-05"))
-        assertEquals("5 SEP", ticketDateRange("2026-09-05T00:00:00Z", null))
+        assertEquals("9月5–9日", ticketDateRange("2026-09-05", "2026-09-09"))
+        assertEquals("9月28日 – 10月3日", ticketDateRange("2026-09-28", "2026-10-03"))
+        assertEquals("9月5日", ticketDateRange("2026-09-05", "2026-09-05"))
+        assertEquals("9月5日", ticketDateRange("2026-09-05T00:00:00Z", null))
         assertNull(ticketDateRange(null, null))
     }
 }

@@ -9,7 +9,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
-/** The canvas's "Hi John, your next trip starts in 8 days", for every state a trip can be in. */
+/** 首页问候与下一趟行程倒计时中文文案测试。 */
 class HomeHeadlineTest {
 
     private fun trip(status: TripStatus, days: Int?) = UltraSlimCollection(
@@ -21,21 +21,21 @@ class HomeHeadlineTest {
     @Test
     fun `counts down to the next trip`() {
         assertEquals(
-            HomeHeadline("Hi John, your next trip starts in ", "8 days"),
+            HomeHeadline("你好，John，下一趟行程还有 ", "8 天", " 出发"),
             homeHeadline("John", trip(TripStatus.UPCOMING, 8), visitedPlaces = 10),
         )
     }
 
     @Test
     fun `one day is tomorrow, none is today`() {
-        assertEquals("tomorrow", homeHeadline("John", trip(TripStatus.UPCOMING, 1), 10).emphasis)
-        assertEquals("today", homeHeadline("John", trip(TripStatus.UPCOMING, 0), 10).emphasis)
+        assertEquals("明天出发", homeHeadline("John", trip(TripStatus.UPCOMING, 1), 10).emphasis)
+        assertEquals("今天出发", homeHeadline("John", trip(TripStatus.UPCOMING, 0), 10).emphasis)
     }
 
     @Test
     fun `a trip under way is now`() {
         assertEquals(
-            HomeHeadline("Hi John, you are in ", "Cinque Terre"),
+            HomeHeadline("你好，John，你正在 ", "Cinque Terre"),
             homeHeadline("John", trip(TripStatus.IN_PROGRESS, 0), 10),
         )
     }
@@ -43,7 +43,7 @@ class HomeHeadlineTest {
     @Test
     fun `an upcoming trip without a count of days still reads`() {
         assertEquals(
-            HomeHeadline("Hi John, your next trip is ", "Cinque Terre"),
+            HomeHeadline("你好，John，下一趟行程是 ", "Cinque Terre"),
             homeHeadline("John", trip(TripStatus.UPCOMING, null), 10),
         )
     }
@@ -51,22 +51,22 @@ class HomeHeadlineTest {
     @Test
     fun `no trip falls back to what has been done`() {
         assertEquals(
-            HomeHeadline("Hi John, ", "10 places", " visited so far"),
+            HomeHeadline("你好，John，", "10 个地点", " 已去过"),
             homeHeadline("John", null, visitedPlaces = 10),
         )
-        assertEquals("1 place", homeHeadline("John", null, visitedPlaces = 1).emphasis)
+        assertEquals("1 个地点", homeHeadline("John", null, visitedPlaces = 1).emphasis)
     }
 
     @Test
     fun `no first name is still a greeting`() {
-        assertEquals("Hi there, your next trip starts in ", homeHeadline("", trip(TripStatus.UPCOMING, 8), 10).lead)
-        assertEquals("Hi there, your next trip starts in ", homeHeadline(null, trip(TripStatus.UPCOMING, 8), 10).lead)
+        assertEquals("你好，旅行者，下一趟行程还有 ", homeHeadline("", trip(TripStatus.UPCOMING, 8), 10).lead)
+        assertEquals("你好，旅行者，下一趟行程还有 ", homeHeadline(null, trip(TripStatus.UPCOMING, 8), 10).lead)
     }
 
     @Test
     fun `ticket dates read like a ticket`() {
-        assertEquals("5 SEP", ticketDate("2026-09-05"))
-        assertEquals("22 OCT", ticketDate("2026-10-22T00:00:00Z"))
+        assertEquals("9月5日", ticketDate("2026-09-05"))
+        assertEquals("10月22日", ticketDate("2026-10-22T00:00:00Z"))
         assertNull(ticketDate(null))
         assertNull(ticketDate(""))
     }
