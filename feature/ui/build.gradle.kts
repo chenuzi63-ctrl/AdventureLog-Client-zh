@@ -30,6 +30,12 @@ kotlin {
             implementation(libs.maplibre.compose.runtime.opengl)
             // Raster basemaps are written as MapLibre style documents.
             implementation(libs.kotlinx.serialization.json)
+            // Miuix 0.9.4 UI base exposed to downstream Android feature modules.
+            api(libs.miuix.ui)
+            api(libs.miuix.preference)
+            api(libs.miuix.icons)
+            api(libs.miuix.squircle)
+            api(libs.miuix.blur)
         }
 
         commonTest.dependencies {
