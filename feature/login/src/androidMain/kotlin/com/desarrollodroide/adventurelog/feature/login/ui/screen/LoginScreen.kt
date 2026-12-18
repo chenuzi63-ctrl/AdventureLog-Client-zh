@@ -59,8 +59,8 @@ import com.desarrollodroide.adventurelog.feature.ui.theme.AdventureType
 private const val ADDRESS_SETTLED_MS = 1_200L
 
 private const val LOCAL_NETWORK_HINT =
-    "Can't reach the server. Check the address and your connection. A server on your local " +
-        "network also needs the Nearby devices permission, in this app's settings on the phone."
+    "无法连接服务器，请检查地址和网络连接。如果服务器位于局域网，" +
+        "还需要在手机的应用设置中开启「附近设备」权限。"
 
 @Composable
 fun LoginScreenRoute(
@@ -299,7 +299,7 @@ fun ContentViews(
             Column(Modifier.padding(horizontal = 20.dp)) {
                 Spacer(Modifier.height(16.dp))
                 Text(
-                    text = "Sign in to the AdventureLog instance you host.",
+                    text = "登录到你自托管的 AdventureLog 服务器。",
                     style = MaterialTheme.typography.bodyLarge,
                     color = colors.onSurfaceVariant,
                 )
@@ -341,7 +341,7 @@ fun ContentViews(
                         .fillMaxWidth()
                         .heightIn(min = 48.dp)
                 ) {
-                    Text("How do I set up a server?", fontWeight = FontWeight.Bold)
+                    Text("如何搭建服务器？", fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -367,7 +367,7 @@ private fun ProviderSignInSection(
     ) {
         HorizontalDivider(Modifier.weight(1f), color = colors.outlineVariant)
         Text(
-            "or",
+            "或",
             modifier = Modifier.padding(horizontal = 12.dp),
             style = MaterialTheme.typography.labelLarge,
             color = colors.onSurfaceVariant,
@@ -385,7 +385,7 @@ private fun ProviderSignInSection(
             ) {
                 Icon(Icons.AutoMirrored.Filled.Login, contentDescription = null, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(10.dp))
-                Text("Continue with ${provider.name}", fontWeight = FontWeight.Bold)
+                Text("使用 ${provider.name} 继续", fontWeight = FontWeight.Bold)
             }
         }
     }
@@ -404,7 +404,7 @@ private fun FjordHero(modifier: Modifier = Modifier) {
         Canvas(
             Modifier
                 .matchParentSize()
-                .semantics { contentDescription = "Illustration of a fjord at sunset" }
+                .semantics { contentDescription = "日落时分的峡湾插画" }
         ) {
             // "slice": scale to cover, centred.
             val k = maxOf(size.width / 390f, size.height / 300f)
@@ -464,10 +464,9 @@ private fun FjordHero(modifier: Modifier = Modifier) {
         )
         Text(
             text = buildAnnotatedString {
-                append("Your travels,\non ")
+                append("你的旅程，\n尽在")
                 // The sky's own peach: the app's teal is too dark to read on the water.
-                withStyle(SpanStyle(color = Color(0xFFF8D9B4))) { append("your") }
-                append(" server")
+                withStyle(SpanStyle(color = Color(0xFFF8D9B4))) { append("你的服务器") }
             },
             style = AdventureType.display(44.sp),
             color = Color.White,
@@ -542,7 +541,7 @@ private fun LoginScreenWithErrorsPreview() {
     MaterialTheme(colorScheme = lightColorScheme()) {
         Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
             LoginScreen(
-                loginUiState = LoginUiState.Error("Invalid credentials"),
+                loginUiState = LoginUiState.Error("用户名或密码错误"),
                 loginFormState = LoginFormState(
                     userName = "invalid",
                     password = "",

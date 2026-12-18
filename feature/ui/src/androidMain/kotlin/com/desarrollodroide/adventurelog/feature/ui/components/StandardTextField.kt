@@ -143,7 +143,7 @@ fun StandardSearchField(
     value: String,
     onValueChange: (String) -> Unit,
     modifier: Modifier = Modifier,
-    placeholder: String = "Search...",
+    placeholder: String = "搜索...",
     onSearch: ((String) -> Unit)? = null,
     enabled: Boolean = true
 ) {
@@ -161,7 +161,7 @@ fun StandardSearchField(
                 ) {
                     Icon(
                         imageVector = Icons.Filled.Clear,
-                        contentDescription = "Clear",
+                        contentDescription = "清除",
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }

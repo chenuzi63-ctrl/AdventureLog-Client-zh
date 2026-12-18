@@ -60,24 +60,24 @@ internal fun rememberPlacesView(): Pair<PlacesView, (PlacesView) -> Unit> {
 @Composable
 internal fun PlacesViewToggle(view: PlacesView, onChange: (PlacesView) -> Unit, modifier: Modifier = Modifier) {
     val (icon, description, next) = when (view) {
-        PlacesView.ROWS -> Triple(Icons.Outlined.ViewAgenda, "Show photos", PlacesView.PHOTOS)
-        PlacesView.PHOTOS -> Triple(Icons.AutoMirrored.Outlined.ViewList, "Show as a list", PlacesView.ROWS)
+        PlacesView.ROWS -> Triple(Icons.Outlined.ViewAgenda, "网格视图", PlacesView.PHOTOS)
+        PlacesView.PHOTOS -> Triple(Icons.AutoMirrored.Outlined.ViewList, "列表视图", PlacesView.ROWS)
     }
     SearchBarAction(icon = icon, contentDescription = description, onClick = { onChange(next) }, modifier = modifier)
 }
 
 /** What a sort reads as on its chip. */
 internal fun sortLabel(field: LocationSortField): String = when (field) {
-    LocationSortField.UPDATED_AT -> "Updated" // short: the chip row has three chips to fit
-    LocationSortField.VISIT_DATE -> "Visit date"
-    LocationSortField.NAME -> "Name"
-    LocationSortField.RATING -> "Rating"
-    LocationSortField.COUNTRY -> "Country"
+    LocationSortField.UPDATED_AT -> "最近更新" // short: the chip row has three chips to fit
+    LocationSortField.VISIT_DATE -> "到访日期"
+    LocationSortField.NAME -> "名称"
+    LocationSortField.RATING -> "评分"
+    LocationSortField.COUNTRY -> "国家"
 }
 
 /** "Hiking", "Hiking +2", or just "Category" when none is chosen. */
 internal fun categoryLabel(names: List<String>): String = when (names.size) {
-    0 -> "Category"
+    0 -> "分类"
     1 -> names.first()
     else -> "${names.first()} +${names.size - 1}"
 }
@@ -107,7 +107,7 @@ internal fun PlacesFilterChips(
         FilterChip(
             selected = sheetFilterCount > 0,
             onClick = onOpen,
-            label = { Text(if (sheetFilterCount > 0) "Filters · $sheetFilterCount" else "Filters") },
+            label = { Text(if (sheetFilterCount > 0) "筛选 · $sheetFilterCount" else "筛选") },
             leadingIcon = { Icon(Icons.Default.Tune, contentDescription = null, modifier = Modifier.size(FilterChipDefaults.IconSize)) },
             shape = CircleShape,
         )
@@ -122,7 +122,7 @@ internal fun PlacesFilterChips(
         FilterChip(
             selected = sortField != LocationSortField.UPDATED_AT || sortDirection != SortDirection.DESCENDING,
             onClick = onOpenSort,
-            label = { Text("Sort: ${sortLabel(sortField)}") },
+            label = { Text("排序：${sortLabel(sortField)}") },
             leadingIcon = {
                 Icon(
                     if (sortDirection == SortDirection.ASCENDING) Icons.Default.ArrowUpward else Icons.Default.ArrowDownward,

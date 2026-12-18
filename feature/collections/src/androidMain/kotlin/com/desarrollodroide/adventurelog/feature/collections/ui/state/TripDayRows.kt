@@ -69,12 +69,12 @@ sealed interface DayRow {
 }
 
 enum class StayKicker(val text: String) {
-    CHECK_IN("Check-in"),
-    CHECK_OUT("Check-out"),
-    START("Start"),
-    ALL_DAY("All day at"),
-    BACK_TO("Back to"),
-    STAY("Stay"),
+    CHECK_IN("入住"),
+    CHECK_OUT("退房"),
+    START("出发"),
+    ALL_DAY("全天停留"),
+    BACK_TO("返回"),
+    STAY("住宿"),
 }
 
 data class StayPill(val text: String, val leaving: Boolean)
@@ -108,7 +108,7 @@ fun dayRows(day: ItineraryDay, collection: Collection, zone: TimeZone = TimeZone
     var notes = 0
 
     if (leaving != null && leaving.id != arriving?.id) {
-        val pill = clock(leaving.checkOut, leaving.zoneOr())?.let { StayPill("by $it", leaving = true) }
+        val pill = clock(leaving.checkOut, leaving.zoneOr())?.let { StayPill("$it 退房", leaving = true) }
         rows += DayRow.Stay(leaving, StayKicker.CHECK_OUT, pill, key = "out-${leaving.id}")
         shownStays += leaving.id
     } else if (staying != null) {
@@ -139,7 +139,7 @@ fun dayRows(day: ItineraryDay, collection: Collection, zone: TimeZone = TimeZone
                 val stay = collection.lodging.firstOrNull { it.id == entry.itemId } ?: continue
                 if (stay.id in shownStays) continue
                 val checkingIn = stay.id == arriving?.id
-                val pill = if (checkingIn) clock(stay.checkIn, stay.zoneOr())?.let { StayPill("from $it", leaving = false) } else null
+                val pill = if (checkingIn) clock(stay.checkIn, stay.zoneOr())?.let { StayPill("$it 入住", leaving = false) } else null
                 val kicker = if (checkingIn) StayKicker.CHECK_IN else StayKicker.STAY
                 rows += DayRow.Stay(stay, kicker, pill, key = item.entryId, entryId = item.entryId)
                 shownStays += stay.id
@@ -159,7 +159,7 @@ fun dayRows(day: ItineraryDay, collection: Collection, zone: TimeZone = TimeZone
     }
 
     if (arriving != null && arriving.id !in shownStays) {
-        val pill = clock(arriving.checkIn, arriving.zoneOr())?.let { StayPill("from $it", leaving = false) }
+        val pill = clock(arriving.checkIn, arriving.zoneOr())?.let { StayPill("$it 入住", leaving = false) }
         rows += DayRow.Stay(arriving, StayKicker.CHECK_IN, pill, key = "in-${arriving.id}")
     } else if (staying != null && stops > 0) {
         rows += DayRow.Stay(staying, StayKicker.BACK_TO, pill = null, key = "back-${staying.id}")

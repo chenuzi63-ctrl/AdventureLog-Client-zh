@@ -53,7 +53,7 @@ fun SimpleSearchBar(
     searchQuery: String,
     onSearchQueryChange: (String) -> Unit,
     modifier: Modifier = Modifier,
-    placeholder: String = "Search",
+    placeholder: String = "搜索",
     enabled: Boolean = true,
     onSearchSubmit: (() -> Unit)? = null,
     appliedQuery: String = ""
@@ -122,7 +122,7 @@ fun SimpleSearchBar(
             enter = fadeIn() + scaleIn(initialScale = 0.8f),
             exit = fadeOut() + scaleOut(targetScale = 0.8f)
         ) {
-            TextButton(onClick = { submit() }) { Text("Search") }
+            TextButton(onClick = { submit() }) { Text("搜索") }
         }
         AnimatedVisibility(
             visible = !canSubmit && searchQuery.isNotEmpty(),
@@ -139,7 +139,7 @@ fun SimpleSearchBar(
             ) {
                 Icon(
                     imageVector = Icons.Default.Clear,
-                    contentDescription = "Clear the search",
+                    contentDescription = "清除搜索",
                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }

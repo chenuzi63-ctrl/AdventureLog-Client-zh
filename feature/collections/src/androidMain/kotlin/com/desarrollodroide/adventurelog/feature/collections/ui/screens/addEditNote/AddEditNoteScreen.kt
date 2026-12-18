@@ -75,7 +75,7 @@ fun AddEditNoteScreen(
     HideShellChrome()
     val leave = rememberDiscardGuard(
         hasChanges = !state.isLoading && viewModel.hasChanges(state),
-        thing = "note",
+        thing = "笔记",
         isEditing = existingNote != null,
         onLeave = onCancel
     )
@@ -97,8 +97,8 @@ fun AddEditNoteScreen(
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     Text(text = state.loadError!!, style = MaterialTheme.typography.bodyLarge)
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        TextButton(onClick = onCancel) { Text("Cancel") }
-                        Button(onClick = { viewModel.retryLoad(collectionId) }) { Text("Try again") }
+                        TextButton(onClick = onCancel) { Text("取消") }
+                        Button(onClick = { viewModel.retryLoad(collectionId) }) { Text("重试") }
                     }
                 }
             }
@@ -116,7 +116,7 @@ fun AddEditNoteScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     FormHeader(
-                        title = if (existingNote == null) "New note" else "Edit note",
+                        title = if (existingNote == null) "新建笔记" else "编辑笔记",
                         onClose = leave
                     )
 
@@ -124,7 +124,7 @@ fun AddEditNoteScreen(
                         // The rows below it already sit inside the form's 16dp; the card added its own and
                         // came out narrower than everything else on the page.
                         inset = 0.dp,
-                        title = "Note",
+                        title = "笔记",
                         icon = Icons.AutoMirrored.Filled.Notes,
                         expanded = detailsOpen,
                         onExpandedChange = { detailsOpen = it }
@@ -133,7 +133,7 @@ fun AddEditNoteScreen(
                     StyledTextField(
                         value = state.name,
                         onValueChange = viewModel::onNameChange,
-                        label = "Title",
+                        label = "标题",
                         icon = Icons.Default.Title,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -141,7 +141,7 @@ fun AddEditNoteScreen(
                     StyledTextField(
                         value = state.content,
                         onValueChange = viewModel::onContentChange,
-                        label = "Note",
+                        label = "笔记",
                         icon = Icons.AutoMirrored.Filled.Notes,
                         singleLine = false,
                         minLines = 6,
@@ -149,7 +149,7 @@ fun AddEditNoteScreen(
                     )
 
                     DatePickerField(
-                        label = "Date (optional)",
+                        label = "日期（可选）",
                         value = state.date,
                         onValueChange = viewModel::onDateChange,
                         modifier = Modifier.fillMaxWidth()
@@ -167,7 +167,7 @@ fun AddEditNoteScreen(
                         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                     ) {
                         PublicSwitchRow(
-                            title = "Public note",
+                            title = "公开笔记",
                             checked = state.isPublic,
                             onCheckedChange = viewModel::onPublicChange
                         )
@@ -176,7 +176,7 @@ fun AddEditNoteScreen(
                 // Save and Cancel pinned under the form, as the canvas draws it.
                 FormActionBar(
                     onClick = { viewModel.save(collectionId) },
-                    text = if (state.isSaving) "Saving…" else "Save",
+                    text = if (state.isSaving) "保存中…" else "保存",
                     enabled = state.canSave,
                     onCancel = leave
                 )

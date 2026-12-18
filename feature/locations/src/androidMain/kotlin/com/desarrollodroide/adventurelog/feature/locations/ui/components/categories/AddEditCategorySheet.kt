@@ -107,7 +107,7 @@ fun AddEditCategorySheet(
                 IconStamp(selectedIcon)
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        text = if (category == null) "New category" else "Edit category",
+                        text = if (category == null) "新建分类" else "编辑分类",
                         style = AdventureType.display(30.sp),
                     )
                     ChipPreview(icon = selectedIcon, name = categoryName)
@@ -117,7 +117,7 @@ fun AddEditCategorySheet(
             StandardTextField(
                 value = categoryName,
                 onValueChange = { categoryName = it },
-                placeholder = "Category name",
+                placeholder = "分类名称",
                 leadingIcon = Icons.Default.Category,
                 keyboardOptions = KeyboardOptions(
                     capitalization = KeyboardCapitalization.Sentences,
@@ -129,7 +129,7 @@ fun AddEditCategorySheet(
 
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    "Icon",
+                    "图标",
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -154,7 +154,7 @@ fun AddEditCategorySheet(
                             // The picker needs the room the keyboard takes.
                             if (allEmoji) { focus.clearFocus(); keyboard?.hide() }
                         },
-                        label = if (allEmoji) "Hide all emoji" else "All emoji",
+                        label = if (allEmoji) "收起全部表情" else "展开全部表情",
                         role = Role.Button,
                     ) {
                         Icon(Icons.Outlined.AddReaction, contentDescription = null)
@@ -182,13 +182,13 @@ fun AddEditCategorySheet(
                     onClick = onDismiss,
                     shapes = ButtonDefaults.shapes(),
                     modifier = Modifier.weight(1f).height(56.dp),
-                ) { Text("Cancel") }
+                ) { Text("取消") }
                 Button(
                     onClick = save,
                     enabled = categoryName.isNotBlank(),
                     shapes = ButtonDefaults.shapes(),
                     modifier = Modifier.weight(1f).height(56.dp),
-                ) { Text(if (category == null) "Create" else "Save") }
+                ) { Text(if (category == null) "创建" else "保存") }
             }
         }
     }

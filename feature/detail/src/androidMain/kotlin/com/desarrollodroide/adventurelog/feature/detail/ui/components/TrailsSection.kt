@@ -99,7 +99,7 @@ private fun TrailRow(
                 Spacer(Modifier.width(12.dp))
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.OpenInNew,
-                    contentDescription = "Open",
+                    contentDescription = "打开",
                     tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(20.dp)
                 )

@@ -27,7 +27,7 @@ fun PublicSwitchRow(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
-    supporting: String = "Visible to anyone the collection is shared with"
+    supporting: String = "对所有被分享此行程的成员可见"
 ) {
     Row(
         modifier = modifier

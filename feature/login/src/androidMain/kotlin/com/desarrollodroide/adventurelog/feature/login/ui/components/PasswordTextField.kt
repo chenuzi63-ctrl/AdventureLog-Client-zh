@@ -39,10 +39,10 @@ fun PasswordTextField(
     LoginField(
         value = password,
         onValueChange = onPasswordChange,
-        label = "Password",
+        label = "密码",
         icon = Icons.Outlined.Lock,
         isError = passwordError,
-        errorText = "Required",
+        errorText = "必填",
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
         // The keyboard's Done key is the last field's way of saying "log in"; without an
         // action it only closed the keyboard and sent nothing (measured: 0 login requests).
@@ -52,7 +52,7 @@ fun PasswordTextField(
             IconButton(onClick = { visible = !visible }) {
                 Icon(
                     imageVector = if (visible) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
-                    contentDescription = if (visible) "Hide password" else "Show password",
+                    contentDescription = if (visible) "隐藏密码" else "显示密码",
                 )
             }
         },

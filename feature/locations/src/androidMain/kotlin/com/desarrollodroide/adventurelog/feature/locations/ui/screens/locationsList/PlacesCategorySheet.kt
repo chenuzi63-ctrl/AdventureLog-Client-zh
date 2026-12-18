@@ -77,7 +77,7 @@ internal fun PlacesCategorySheet(
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("Categories", style = AdventureType.display(34.sp))
+                    Text("分类", style = AdventureType.display(34.sp))
                     Text(
                         categorySummary(categoriesState, selected),
                         style = MaterialTheme.typography.bodyMedium,
@@ -85,7 +85,7 @@ internal fun PlacesCategorySheet(
                     )
                 }
                 if (selected.isNotEmpty()) {
-                    TextButton(onClick = { onChange(emptyList()) }, shapes = ButtonDefaults.shapes()) { Text("Clear") }
+                    TextButton(onClick = { onChange(emptyList()) }, shapes = ButtonDefaults.shapes()) { Text("清除") }
                 }
             }
 
@@ -106,14 +106,14 @@ internal fun PlacesCategorySheet(
                         )
                         OutlinedButton(onClick = onRetry, shapes = ButtonDefaults.shapes()) {
                             Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Text("Retry", modifier = Modifier.padding(start = 8.dp))
+                            Text("重试", modifier = Modifier.padding(start = 8.dp))
                         }
                     }
                     is CategoriesState.Success -> {
                         val categories = categoriesState.categories
                         if (categories.isEmpty()) {
                             Text(
-                                "No categories yet",
+                                "暂无分类",
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(vertical = 24.dp),
                             )
@@ -142,13 +142,13 @@ internal fun PlacesCategorySheet(
                     modifier = Modifier.weight(1f).height(56.dp),
                 ) {
                     Icon(Icons.Outlined.Tune, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Text("Manage", modifier = Modifier.padding(start = 8.dp))
+                    Text("管理", modifier = Modifier.padding(start = 8.dp))
                 }
                 Button(
                     onClick = onDismiss,
                     shapes = ButtonDefaults.shapes(),
                     modifier = Modifier.weight(1f).height(56.dp),
-                ) { Text("Done") }
+                ) { Text("完成") }
             }
         }
     }
@@ -180,7 +180,7 @@ private fun CategoryToggleRow(category: Category, on: Boolean, index: Int, count
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    if (places == 1) "1 place" else "$places places",
+                    "$places 个地点",
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.onSurfaceVariant,
                 )
@@ -208,9 +208,9 @@ private fun CategoryToggleRow(category: Category, on: Boolean, index: Int, count
 
 /** "All categories", or "Hiking · 7 places", or "2 chosen · 9 places". */
 internal fun categorySummary(state: CategoriesState, selected: List<String>): String {
-    if (selected.isEmpty()) return "All categories"
+    if (selected.isEmpty()) return "全部分类"
     val chosen = (state as? CategoriesState.Success)?.categories?.filter { it.name in selected }.orEmpty()
     val places = chosen.sumOf { it.numAdventures.toIntOrNull() ?: 0 }
-    val head = if (selected.size == 1) chosen.firstOrNull()?.displayName ?: "1 chosen" else "${selected.size} chosen"
-    return if (chosen.isEmpty()) head else "$head · ${if (places == 1) "1 place" else "$places places"}"
+    val head = if (selected.size == 1) chosen.firstOrNull()?.displayName ?: "已选 1 项" else "已选 ${selected.size} 项"
+    return if (chosen.isEmpty()) head else "$head · $places 个地点"
 }

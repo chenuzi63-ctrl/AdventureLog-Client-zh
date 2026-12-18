@@ -106,7 +106,7 @@ fun CollectionItineraryView(
 
         TripWideCard(
             items = itinerary.tripContext,
-            onAdd = { onAddToDay(null, "the whole trip") },
+            onAdd = { onAddToDay(null, "整趟行程") },
             onRemove = actions.onRemoveEntry
         )
 
@@ -145,12 +145,12 @@ private fun NotInPlanCard(
 
     ItineraryCard {
         Text(
-            text = "Not in the plan",
+            text = "未排入日程",
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.SemiBold
         )
         Text(
-            text = "On the trip, on no day yet",
+            text = "已加入行程，暂未分配到具体哪一天",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -172,7 +172,7 @@ private fun NotInPlanCard(
                     IconButton(onClick = { menu = true }) {
                         Icon(
                             imageVector = Icons.Default.EventAvailable,
-                            contentDescription = "Put ${item.title} on a day",
+                            contentDescription = "将 ${item.title} 安排到某一天",
                             tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(20.dp)
                         )
@@ -180,7 +180,7 @@ private fun NotInPlanCard(
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                         // Server 0.14 takes only notes and lists for the whole trip; these are places, journeys and stays.
                         if (!itinerary.plannedByDays) {
-                            DropdownMenuItem(text = { Text("The whole trip") }, onClick = { menu = false; onAddToPlan(item.kind, item.id, null) })
+                            DropdownMenuItem(text = { Text("整个行程") }, onClick = { menu = false; onAddToPlan(item.kind, item.id, null) })
                         }
                         itinerary.days.forEach { day ->
                             DropdownMenuItem(
@@ -198,7 +198,7 @@ private fun NotInPlanCard(
 /** "Fri 15 Jan · Day 2", or the day's own name where it has one. */
 internal fun dayLabel(day: ItineraryDay): String {
     val date = "${TripDates.weekday(day.date, short = true)} ${day.date.dayOfMonth} ${TripDates.month(day.date, short = true)}"
-    return if (day.name.isBlank()) "$date · Day ${day.dayNumber}" else "$date · ${day.name}"
+    return if (day.name.isBlank()) "$date · 第 ${day.dayNumber} 天" else "$date · ${day.name}"
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -206,13 +206,13 @@ internal fun dayLabel(day: ItineraryDay): String {
 private fun AutoGenerateCard(isWorking: Boolean, onAutoGenerate: () -> Unit) {
     ItineraryCard {
         Text(
-            text = "Build it from the dates you already have",
+            text = "根据已有日期自动生成",
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.SemiBold
         )
         Text(
-            text = "This collection has dated records but nothing on the itinerary yet. " +
-                "They can be laid out across the days of the trip in one go.",
+            text = "此行程已有带日期的记录，但尚未编排进日程表。" +
+                "可以一键按日期编排进每天的日程中。",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -220,7 +220,7 @@ private fun AutoGenerateCard(isWorking: Boolean, onAutoGenerate: () -> Unit) {
             if (isWorking) {
                 LoadingIndicator(modifier = Modifier.size(24.dp), color = LocalContentColor.current)
             } else {
-                Text("Build the itinerary")
+                Text("生成日程表")
             }
         }
     }
@@ -240,7 +240,7 @@ private fun TripWideCard(
         TextButton(onClick = onAdd) {
             Icon(imageVector = Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
-            Text("Add something for the whole trip")
+            Text("为整个行程添加内容")
         }
         return
     }
@@ -252,12 +252,12 @@ private fun TripWideCard(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "Trip-wide",
+                    text = "全程通用",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold
                 )
                 Text(
-                    text = "For the whole trip, not one day of it",
+                    text = "适用于整个行程，不限某一天",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -273,12 +273,12 @@ private fun TripWideCard(
 private fun IdeasCard(items: List<ItineraryItem>, onRemove: (String) -> Unit) {
     ItineraryCard {
         Text(
-            text = "Ideas",
+            text = "灵感备选",
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.SemiBold
         )
         Text(
-            text = "On the trip, not on a day yet",
+            text = "已加入行程，暂未分配到具体哪一天",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -312,7 +312,7 @@ private fun ItemRow(item: ItineraryItem, onRemove: (String) -> Unit) {
         IconButton(onClick = { onRemove(item.entryId) }, shapes = IconButtonDefaults.shapes()) {
             Icon(
                 imageVector = Icons.Default.Close,
-                contentDescription = "Take ${item.title} off this day",
+                contentDescription = "将 ${item.title} 从当天移除",
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(18.dp)
             )
@@ -350,7 +350,7 @@ private fun AddButton(onAdd: () -> Unit) {
     FilledTonalIconButton(onClick = onAdd, shapes = IconButtonDefaults.shapes()) {
         Icon(
             imageVector = Icons.Default.Add,
-            contentDescription = "Add something here",
+            contentDescription = "在这里添加内容",
             modifier = Modifier.size(20.dp)
         )
     }
@@ -367,13 +367,13 @@ private fun NoDatesCard() {
         ) {
             CookieBadge(icon = Icons.Default.Timeline, container = MaterialTheme.colorScheme.secondaryContainer, content = MaterialTheme.colorScheme.onSecondaryContainer, size = 72.dp)
             Text(
-                text = "This trip has no dates",
+                text = "该行程尚未设置起止日期",
                 style = AdventureType.display(28.sp),
                 textAlign = TextAlign.Center
             )
             Text(
-                text = "An itinerary is a set of days. Give the collection a start and an end " +
-                    "date and they appear here.",
+                text = "日程表按天编排，请先为行程设置开始和结束" +
+                    "日期后，日程就会显示在这里。",
                 style = MaterialTheme.typography.bodyMedium,
                 textAlign = TextAlign.Center,
                 color = MaterialTheme.colorScheme.onSurfaceVariant

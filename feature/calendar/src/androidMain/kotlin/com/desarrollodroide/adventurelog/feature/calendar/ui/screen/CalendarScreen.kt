@@ -121,7 +121,7 @@ fun CalendarScreen(
                     textAlign = TextAlign.Center
                 )
                 Spacer(Modifier.height(8.dp))
-                TextButton(onClick = onRetry) { Text("Try again") }
+                TextButton(onClick = onRetry) { Text("重试") }
             }
 
             state.isEmpty -> Column(
@@ -129,13 +129,13 @@ fun CalendarScreen(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(
-                    text = "Nothing dated yet",
+                    text = "暂无带日期的安排",
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold
                 )
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    text = "Visits, transport and lodging with dates on them show up here.",
+                    text = "带日期的到访、交通和住宿记录都会显示在这里。",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center
@@ -300,7 +300,7 @@ private fun TypeChips(
     ) {
         val all = state.selectedTypes.isEmpty()
         MetaChip(
-            text = "All",
+            text = "全部",
             tone = if (all) ChipTone.ACCENT else ChipTone.NEUTRAL,
             onClick = onClearTypes,
             selected = all
@@ -326,7 +326,7 @@ private fun EarlierRow(state: CalendarUiState, onShowEarlier: () -> Unit) {
     ) {
         when (val earlier = state.earlier) {
             Earlier.NotAsked -> TextButton(onClick = onShowEarlier) {
-                Text("Show everything before $since")
+                Text("显示 $since 之前的全部记录")
             }
 
             Earlier.Loading -> Row(
@@ -336,7 +336,7 @@ private fun EarlierRow(state: CalendarUiState, onShowEarlier: () -> Unit) {
                 CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
                 Spacer(Modifier.width(12.dp))
                 Text(
-                    text = "Looking before $since…",
+                    text = "正在查找 $since 之前的记录…",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -349,11 +349,11 @@ private fun EarlierRow(state: CalendarUiState, onShowEarlier: () -> Unit) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center
                 )
-                TextButton(onClick = onShowEarlier) { Text("Try again") }
+                TextButton(onClick = onShowEarlier) { Text("重试") }
             }
 
             is Earlier.Loaded -> Text(
-                text = "Nothing before $since",
+                text = "$since 之前没有记录",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(vertical = 12.dp)
@@ -374,7 +374,7 @@ private fun TodayMarker(date: LocalDate) {
             Box(modifier = Modifier.size(10.dp).clip(CircleShape).background(color))
         }
         Text(
-            text = "Today · ${weekdayName(date.dayOfWeek.ordinal)} ${date.dayOfMonth} ${monthName(date.monthNumber).take(3)}",
+            text = "今天 · ${monthName(date.monthNumber)}${date.dayOfMonth}日 ${weekdayName(date.dayOfWeek.ordinal)}",
             style = MaterialTheme.typography.labelLarge,
             fontWeight = FontWeight.Bold,
             color = color
@@ -507,7 +507,7 @@ private fun timeLabel(event: CalendarEvent): String {
     return when {
         endDay.isNotBlank() && endDay != startDay ->
             "to ${shortDate(endDay, showYear = endDay.take(4) != startDay.take(4))}"
-        event.allDay -> "All day"
+        event.allDay -> "全天"
         event.start.contains('T') -> event.start.substringAfter('T').take(5)
         else -> ""
     }
@@ -531,12 +531,12 @@ private fun longDate(date: LocalDate): String =
     "${date.dayOfMonth} ${monthName(date.monthNumber).take(3)} ${date.year}"
 
 private fun monthName(month: Int): String = when (month) {
-    1 -> "January"; 2 -> "February"; 3 -> "March"; 4 -> "April"
-    5 -> "May"; 6 -> "June"; 7 -> "July"; 8 -> "August"
-    9 -> "September"; 10 -> "October"; 11 -> "November"; else -> "December"
+    1 -> "1月"; 2 -> "2月"; 3 -> "3月"; 4 -> "4月"
+    5 -> "5月"; 6 -> "6月"; 7 -> "7月"; 8 -> "8月"
+    9 -> "9月"; 10 -> "10月"; 11 -> "11月"; else -> "12月"
 }
 
 private fun weekdayName(ordinal: Int): String = when (ordinal) {
-    0 -> "Mon"; 1 -> "Tue"; 2 -> "Wed"; 3 -> "Thu"
-    4 -> "Fri"; 5 -> "Sat"; else -> "Sun"
+    0 -> "周一"; 1 -> "周二"; 2 -> "周三"; 3 -> "周四"
+    4 -> "周五"; 5 -> "周六"; else -> "周日"
 }

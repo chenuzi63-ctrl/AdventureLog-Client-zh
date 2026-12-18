@@ -88,7 +88,7 @@ fun UsersScreen(
 
             state.error != null -> StateMessage(
                 icon = Icons.Outlined.CloudOff,
-                title = "Couldn't load people",
+                title = "无法加载用户列表",
                 body = state.error.orEmpty(),
                 badgeColor = MaterialTheme.colorScheme.errorContainer,
                 badgeContent = MaterialTheme.colorScheme.onErrorContainer,
@@ -96,7 +96,7 @@ fun UsersScreen(
             ) {
                 Button(onClick = viewModel::load, shapes = ButtonDefaults.shapes()) {
                     Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Text("Try again", modifier = Modifier.padding(start = 8.dp))
+                    Text("重试", modifier = Modifier.padding(start = 8.dp))
                 }
             }
 
@@ -119,9 +119,9 @@ fun UsersScreen(
                     item(span = { GridItemSpan(maxLineSpan) }) {
                         Text(
                             text = if (state.users.size == 1) {
-                                "1 public profile"
+                                "1 个公开主页"
                             } else {
-                                "${state.users.size} public profiles"
+                                "${state.users.size} 个公开主页"
                             },
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -134,7 +134,7 @@ fun UsersScreen(
                             SimpleSearchBar(
                                 searchQuery = state.query,
                                 onSearchQueryChange = viewModel::onQueryChange,
-                                placeholder = "Search people",
+                                placeholder = "搜索旅伴",
                                 modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)
                             )
                         }
@@ -170,8 +170,8 @@ fun UsersScreen(
 private fun NobodyYet() {
     StateMessage(
         icon = Icons.Outlined.Group,
-        title = "Nobody has a public profile yet.",
-        body = "When other travellers make their profile public, they show up here.",
+        title = "目前还没有公开个人主页的用户。",
+        body = "当其他旅伴开启公开主页后，会显示在这里。",
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 48.dp)
     )
 }
@@ -346,20 +346,20 @@ private fun ProfileSheet(profile: ProfileState, onRetry: () -> Unit, onDismiss: 
                     )
                     OutlinedButton(onClick = onRetry, shapes = ButtonDefaults.shapes()) {
                         Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Text("Try again", modifier = Modifier.padding(start = 8.dp))
+                        Text("重试", modifier = Modifier.padding(start = 8.dp))
                     }
                 }
 
                 stats != null -> Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        ProfileNumber("Places", stats.locationCount.toString(), Modifier.weight(1f))
-                        ProfileNumber("Visited", stats.visitedLocationCount.toString(), Modifier.weight(1f))
-                        ProfileNumber("Trips", stats.tripsCount.toString(), Modifier.weight(1f))
+                        ProfileNumber("地点", stats.locationCount.toString(), Modifier.weight(1f))
+                        ProfileNumber("已去过", stats.visitedLocationCount.toString(), Modifier.weight(1f))
+                        ProfileNumber("行程", stats.tripsCount.toString(), Modifier.weight(1f))
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        ProfileNumber("Countries", stats.visitedCountryCount.toString(), Modifier.weight(1f))
-                        ProfileNumber("Regions", stats.visitedRegionCount.toString(), Modifier.weight(1f))
-                        ProfileNumber("Cities", stats.visitedCityCount.toString(), Modifier.weight(1f))
+                        ProfileNumber("国家", stats.visitedCountryCount.toString(), Modifier.weight(1f))
+                        ProfileNumber("地区", stats.visitedRegionCount.toString(), Modifier.weight(1f))
+                        ProfileNumber("城市", stats.visitedCityCount.toString(), Modifier.weight(1f))
                     }
                 }
             }

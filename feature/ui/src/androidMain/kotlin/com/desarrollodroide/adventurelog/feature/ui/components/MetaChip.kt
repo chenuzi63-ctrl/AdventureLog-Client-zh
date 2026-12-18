@@ -136,7 +136,7 @@ fun MetaChip(
                 ) {
                     Icon(
                         imageVector = Icons.Default.Close,
-                        contentDescription = "Remove $text",
+                        contentDescription = "移除$text",
                         modifier = Modifier.size(14.dp),
                         tint = content
                     )

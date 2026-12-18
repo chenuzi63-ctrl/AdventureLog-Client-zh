@@ -82,14 +82,14 @@ fun LocationSearchModal(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Search the map",
+                        text = "搜索地图",
                         style = AdventureType.display(30.sp),
                         modifier = Modifier.weight(1f).padding(top = 12.dp)
                     )
                     IconButton(onClick = onDismiss, shapes = IconButtonDefaults.shapes()) {
                         Icon(
                             imageVector = Icons.Default.Close,
-                            contentDescription = "Close"
+                            contentDescription = "关闭"
                         )
                     }
                 }
@@ -105,7 +105,7 @@ fun LocationSearchModal(
                                 onSearch(it)
                             }
                         },
-                        placeholder = "City, address or landmark..."
+                        placeholder = "城市、地址或地标..."
                     )
 
                     Spacer(modifier = Modifier.height(16.dp))
@@ -150,7 +150,7 @@ fun LocationSearchModal(
                                             size = 64.dp
                                         )
                                         Text(
-                                            text = "No results found",
+                                            text = "未找到相关结果",
                                             style = MaterialTheme.typography.titleMedium,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )

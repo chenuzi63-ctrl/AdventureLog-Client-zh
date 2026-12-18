@@ -70,8 +70,8 @@ fun PassportCard(
             Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 Text(visitedCountries.toString(), style = AdventureType.display(88.sp), color = colors.inversePrimary)
                 Column(Modifier.padding(bottom = 6.dp)) {
-                    Text("countries visited", style = AdventureType.display(26.sp))
-                    Text("of $totalCountries", style = MaterialTheme.typography.bodyMedium, color = colors.inverseOnSurface.copy(alpha = 0.75f))
+                    Text("个已访国家", style = AdventureType.display(26.sp))
+                    Text("/ $totalCountries", style = MaterialTheme.typography.bodyMedium, color = colors.inverseOnSurface.copy(alpha = 0.75f))
                 }
             }
             Box(
@@ -81,7 +81,7 @@ fun PassportCard(
                 }
             )
             Row {
-                listOf("REGIONS" to regionsVisited, "COMPLETE" to complete, "PARTIAL" to partial).forEach { (label, value) ->
+                listOf("地区" to regionsVisited, "完整" to complete, "部分" to partial).forEach { (label, value) ->
                     Column(Modifier.weight(1f)) {
                         Text(label, fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp,
                             color = colors.inverseOnSurface.copy(alpha = 0.75f))
@@ -98,7 +98,7 @@ fun PassportCard(
 @Composable
 fun WorldFilterGroup(selected: FilterMode, onSelect: (FilterMode) -> Unit, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
-    val modes = listOf(FilterMode.ALL to "All", FilterMode.COMPLETE to "Complete", FilterMode.PARTIAL to "Partial", FilterMode.NOT_VISITED to "Not visited")
+    val modes = listOf(FilterMode.ALL to "全部", FilterMode.COMPLETE to "已全访", FilterMode.PARTIAL to "部分已访", FilterMode.NOT_VISITED to "未去过")
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
         modes.forEachIndexed { index, (mode, label) ->
             ToggleButton(
@@ -157,7 +157,7 @@ fun CountryRow(country: Country, shape: Shape, onClick: (String) -> Unit, modifi
                 Text(country.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
                     text = listOfNotNull(
-                        "${country.numVisits} of ${country.numRegions} regions",
+                        "已访 ${country.numVisits} / ${country.numRegions} 个地区",
                         country.subregion?.takeIf { it.isNotBlank() },
                     ).joinToString(" · "),
                     style = MaterialTheme.typography.bodyMedium,
@@ -193,7 +193,7 @@ fun StampsStrip(countries: List<Country>, onClick: (String) -> Unit, modifier: M
         colors.primaryContainer to colors.onPrimaryContainer,
     )
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("Your stamps", style = AdventureType.display(26.sp))
+        Text("你的足迹印章", style = AdventureType.display(26.sp))
         // Sized so a fifth stamp shows cut at the edge on a phone: the cut says the row goes on. The
         // cut is the screen's edge, not the page margin, which sliced the stamp as if by mistake.
         LazyRow(
@@ -209,7 +209,7 @@ fun StampsStrip(countries: List<Country>, onClick: (String) -> Unit, modifier: M
                     modifier = Modifier
                         .width(76.dp)
                         .clip(RoundedCornerShape(16.dp))
-                        .clickable(onClickLabel = "Open") { onClick(country.countryCode) }
+                        .clickable(onClickLabel = "打开") { onClick(country.countryCode) }
                         .semantics(mergeDescendants = true) {}
                         .padding(vertical = 4.dp),
                 ) {

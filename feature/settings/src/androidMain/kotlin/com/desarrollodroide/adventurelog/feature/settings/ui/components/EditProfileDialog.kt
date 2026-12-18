@@ -67,7 +67,7 @@ fun EditProfileDialog(
     AlertDialog(
         onDismissRequest = { if (!isSaving) onDismiss() },
         icon = { DialogBadge(Icons.Outlined.Person) },
-        title = { Text("Edit profile", textAlign = TextAlign.Center) },
+        title = { Text("编辑资料", textAlign = TextAlign.Center) },
         text = {
             Column {
                 if (error != null) {
@@ -81,7 +81,7 @@ fun EditProfileDialog(
                 OutlinedTextField(
                     value = username,
                     onValueChange = { username = it },
-                    label = { Text("Username") },
+                    label = { Text("用户名") },
                     leadingIcon = {
                         Icon(Icons.Default.AlternateEmail, contentDescription = null)
                     },
@@ -90,9 +90,9 @@ fun EditProfileDialog(
                     supportingText = {
                         Text(
                             text = if (blankUsername) {
-                                "A username is required."
+                                "用户名不能为空。"
                             } else {
-                                "How other users find you."
+                                "其他用户可通过此名称找到你。"
                             }
                         )
                     },
@@ -103,7 +103,7 @@ fun EditProfileDialog(
                 OutlinedTextField(
                     value = firstName,
                     onValueChange = { firstName = it },
-                    label = { Text("First name") },
+                    label = { Text("名") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(
                         capitalization = KeyboardCapitalization.Words,
@@ -115,7 +115,7 @@ fun EditProfileDialog(
                 OutlinedTextField(
                     value = lastName,
                     onValueChange = { lastName = it },
-                    label = { Text("Last name") },
+                    label = { Text("姓") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(
                         capitalization = KeyboardCapitalization.Words,
@@ -135,12 +135,12 @@ fun EditProfileDialog(
                     LoadingIndicator(modifier = Modifier.size(24.dp), color = LocalContentColor.current)
                     Spacer(Modifier.size(8.dp))
                 }
-                Text("Save")
+                Text("保存")
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss, enabled = !isSaving, shapes = ButtonDefaults.shapes()) {
-                Text("Cancel")
+                Text("取消")
             }
         }
     )

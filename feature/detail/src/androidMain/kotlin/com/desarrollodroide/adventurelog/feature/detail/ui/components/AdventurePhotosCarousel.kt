@@ -77,7 +77,7 @@ fun AdventurePhotosCarousel(
                 ) {
                     Icon(
                         imageVector = Icons.Default.Add,
-                        contentDescription = "Add photo",
+                        contentDescription = "添加照片",
                         modifier = Modifier.size(20.dp)
                     )
                 }
@@ -154,7 +154,7 @@ private fun PhotoCarouselItem(
                 model = image.image,
                 imageLoader = imageLoader
             ),
-            contentDescription = "Adventure image ${index + 1}",
+            contentDescription = "地点照片 ${index + 1}",
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize()
         )
@@ -169,7 +169,7 @@ private fun PhotoCarouselItem(
                 color = MaterialTheme.colorScheme.primary
             ) {
                 Text(
-                    text = "Primary",
+                    text = "主要",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onPrimary,
                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
@@ -196,7 +196,7 @@ private fun PhotoCarouselItem(
                 ) {
                     Icon(
                         imageVector = Icons.Default.MoreVert,
-                        contentDescription = "More options",
+                        contentDescription = "更多选项",
                         modifier = Modifier.size(20.dp)
                     )
                 }
@@ -208,7 +208,7 @@ private fun PhotoCarouselItem(
                     containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
                 ) {
                     DropdownMenuItem(
-                        text = { Text("Delete") },
+                        text = { Text("删除") },
                         onClick = {
                             showMenu = false
                             onMenuClick()
@@ -281,7 +281,7 @@ private fun FullscreenImageViewer(
             ZoomableImage(
                 imageUrl = selectedImage.image,
                 imageLoader = imageLoader,
-                contentDescription = "Fullscreen image",
+                contentDescription = "全屏查看图片",
                 zoomState = zoomState,
                 onTap = { showControls = !showControls }
             )
@@ -313,7 +313,7 @@ private fun FullscreenImageViewer(
                         IconButton(onClick = onDismiss, shapes = IconButtonDefaults.shapes()) {
                             Icon(
                                 imageVector = Icons.Default.Close,
-                                contentDescription = "Close",
+                                contentDescription = "关闭",
                                 tint = Color.White
                             )
                         }
@@ -332,7 +332,7 @@ private fun FullscreenImageViewer(
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Delete,
-                                    contentDescription = "Delete",
+                                    contentDescription = "删除",
                                     tint = Color.White
                                 )
                             }

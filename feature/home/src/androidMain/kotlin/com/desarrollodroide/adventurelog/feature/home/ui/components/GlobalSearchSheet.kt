@@ -100,7 +100,7 @@ fun GlobalSearchSheet(
             SimpleSearchBar(
                 searchQuery = state.query,
                 onSearchQueryChange = viewModel::onQueryChange,
-                placeholder = "Search everything",
+                placeholder = "全局搜索",
                 modifier = Modifier
                     .padding(horizontal = 20.dp)
                     .focusRequester(focus)
@@ -111,7 +111,7 @@ fun GlobalSearchSheet(
             when {
                 state.error != null -> Message(state.error.orEmpty(), icon = Icons.Outlined.CloudOff)
 
-                state.tooShort -> Message("Keep typing - two letters at least.")
+                state.tooShort -> Message("请继续输入（至少 2 个字符）。")
 
                 state.isSearching && state.hits.isEmpty() -> Box(
                     modifier = Modifier.fillMaxWidth().padding(40.dp),
@@ -121,12 +121,12 @@ fun GlobalSearchSheet(
                 }
 
                 state.hasSearched && state.hits.isEmpty() -> Message(
-                    "Nothing matches \"${state.query.trim()}\".",
+                    "未找到与“${state.query.trim()}”匹配的内容。",
                     icon = Icons.Outlined.SearchOff
                 )
 
                 state.hits.isEmpty() -> Message(
-                    "Places, collections, cities - anything with a name.",
+                    "地点、行程、城市——输入任意名称即可搜索。",
                     icon = Icons.Outlined.Search
                 )
 

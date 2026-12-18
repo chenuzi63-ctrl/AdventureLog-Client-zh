@@ -51,7 +51,7 @@ fun BasicInfoSection(
     var expanded by remember { mutableStateOf(true) }
     
     SectionCard(
-        title = "Collection information",
+        title = "行程信息",
         icon = Icons.Outlined.Folder,
         expanded = expanded,
         onExpandedChange = { expanded = it },
@@ -62,7 +62,7 @@ fun BasicInfoSection(
             ) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = "Go back",
+                    contentDescription = "返回",
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(20.dp)
                 )
@@ -77,7 +77,7 @@ fun BasicInfoSection(
                 onValueChange = { 
                     onFormDataChange(formData.copy(name = it))
                 },
-                label = "Collection name",
+                label = "行程名称",
                 icon = Icons.Outlined.Title,
                 keyboardOptions = KeyboardOptions(
                     imeAction = ImeAction.Next
@@ -92,7 +92,7 @@ fun BasicInfoSection(
             )
             
             PublicToggleRow(
-                title = "Public collection",
+                title = "公开行程",
                 checked = formData.isPublic,
                 onCheckedChange = { onFormDataChange(formData.copy(isPublic = it)) },
             )
@@ -102,7 +102,7 @@ fun BasicInfoSection(
                 onValueChange = { 
                     onFormDataChange(formData.copy(link = it))
                 },
-                label = "Link",
+                label = "链接",
                 icon = Icons.Outlined.Link,
                 keyboardOptions = KeyboardOptions(
                     keyboardType = KeyboardType.Uri,

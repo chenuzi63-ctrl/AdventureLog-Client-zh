@@ -246,7 +246,7 @@ fun SettingsContent(
                         onSendFeedbackEmail = {
                             if (platformActions?.sendFeedbackEmail() == false) {
                                 scope.launch {
-                                    snackbarHostState.showSnackbar("No email app found. Write to $FEEDBACK_ADDRESS")
+                                    snackbarHostState.showSnackbar("未找到邮件应用，请发邮件至 $FEEDBACK_ADDRESS")
                                 }
                             }
                         },
@@ -360,10 +360,10 @@ fun SettingsContent(
                     content = MaterialTheme.colorScheme.onErrorContainer,
                 )
             },
-            title = { Text("Sign out?", textAlign = TextAlign.Center) },
+            title = { Text("确定退出登录吗？", textAlign = TextAlign.Center) },
             text = {
                 Text(
-                    "You will need your password to sign back in.",
+                    "重新登录时需要再次输入密码。",
                     textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -380,11 +380,11 @@ fun SettingsContent(
                         contentColor = MaterialTheme.colorScheme.onError
                     )
                 ) {
-                    Text("Sign out")
+                    Text("退出登录")
                 }
             },
             dismissButton = {
-                TextButton(onClick = { confirmLogout = false }, shapes = ButtonDefaults.shapes()) { Text("Cancel") }
+                TextButton(onClick = { confirmLogout = false }, shapes = ButtonDefaults.shapes()) { Text("取消") }
             }
         )
     }
@@ -422,7 +422,7 @@ private fun SignOutCard(onClick: () -> Unit) {
                     modifier = Modifier.size(22.dp)
                 )
             }
-            Text("Sign out", style = MaterialTheme.typography.bodyLarge, color = scheme.error)
+            Text("退出登录", style = MaterialTheme.typography.bodyLarge, color = scheme.error)
         }
     }
 }

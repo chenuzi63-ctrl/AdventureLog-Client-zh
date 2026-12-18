@@ -68,7 +68,7 @@ fun DateTransportationSection(
     var showArrivalTimePicker by remember { mutableStateOf(false) }
 
     SectionCard(
-        title = "Date information",
+        title = "日期信息",
         icon = Icons.Outlined.DateRange,
         expanded = expanded,
         onExpandedChange = { expanded = it }
@@ -77,14 +77,14 @@ fun DateTransportationSection(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Text(
-                text = "Settings",
+                text = "设置",
                 style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.primary
             )
 
             // The rows are the switches (as CO-11): a tap on the words did nothing.
             SwitchRow(
-                title = "All day",
+                title = "全天",
                 checked = formData.isAllDay,
                 onCheckedChange = { allDay ->
                     onFormDataChange(
@@ -99,14 +99,14 @@ fun DateTransportationSection(
 
             if (collectionRange != null) {
                 SwitchRow(
-                    title = "Constrain to collection dates",
+                    title = "限制在行程日期范围内",
                     checked = formData.constrainToCollectionDates,
                     onCheckedChange = { onFormDataChange(formData.copy(constrainToCollectionDates = it)) }
                 )
             }
 
             Text(
-                text = "Date selection",
+                text = "选择日期",
                 style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.primary
             )
@@ -117,7 +117,7 @@ fun DateTransportationSection(
             val arrival = TransportDates.toLocal(formData.arrivalDate, formData.arrivalTimezone, formData.isAllDay)
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    text = "Departure",
+                    text = "出发",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -131,7 +131,7 @@ fun DateTransportationSection(
             }
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    text = "Arrival",
+                    text = "到达",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -256,9 +256,9 @@ private fun TransportDatePicker(
                         onPicked(Instant.fromEpochMilliseconds(it).toLocalDateTime(TimeZone.UTC).date.toString())
                     } ?: onDismiss()
                 }
-            ) { Text("OK") }
+            ) { Text("确定") }
         },
-        dismissButton = { TextButton(onClick = onDismiss, shapes = ButtonDefaults.shapes()) { Text("Cancel") } }
+        dismissButton = { TextButton(onClick = onDismiss, shapes = ButtonDefaults.shapes()) { Text("取消") } }
     ) {
         DatePicker(state = state)
     }

@@ -96,7 +96,7 @@ internal fun LoginCodeScreen(
                             .padding(top = 8.dp, bottom = 24.dp)
                     ) {
                         IconButton(onClick = onBack, modifier = Modifier.padding(start = 8.dp)) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back to sign in")
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回登录")
                         }
                         Column(Modifier.padding(horizontal = 20.dp)) {
                             Spacer(Modifier.height(12.dp))
@@ -117,15 +117,15 @@ internal fun LoginCodeScreen(
                             Spacer(Modifier.height(20.dp))
                             Text(
                                 text = buildAnnotatedString {
-                                    append("One more\n")
-                                    withStyle(SpanStyle(color = colors.primary)) { append("step") }
+                                    append("两步验证\n")
+                                    withStyle(SpanStyle(color = colors.primary)) { append("最后一步") }
                                 },
                                 style = AdventureType.display(50.sp),
                             )
                             Spacer(Modifier.height(10.dp))
                             Text(
-                                text = "Your account has two-step verification. Enter the 6-digit code " +
-                                    "from your authenticator app.",
+                                text = "你的账号已开启两步验证，请输入 6 位验证码" +
+                                    "（来自你的验证器应用）。",
                                 style = MaterialTheme.typography.bodyLarge,
                                 color = colors.onSurfaceVariant,
                             )
@@ -133,7 +133,7 @@ internal fun LoginCodeScreen(
                             LoginField(
                                 value = state.code,
                                 onValueChange = onCodeChange,
-                                label = "Code",
+                                label = "验证码",
                                 icon = Icons.Outlined.Pin,
                                 isError = state.error != null,
                                 errorText = state.error.orEmpty(),
@@ -146,19 +146,19 @@ internal fun LoginCodeScreen(
                             )
                             Spacer(Modifier.height(8.dp))
                             Text(
-                                text = "No access to the app? One of your 8-digit recovery codes works here too.",
+                                text = "无法访问验证器应用？也可以输入 8 位恢复码。",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = colors.onSurfaceVariant,
                             )
                             Spacer(Modifier.height(18.dp))
-                            LoginButton(onClickLoginButton = onVerify, text = "Verify")
+                            LoginButton(onClickLoginButton = onVerify, text = "验证")
                             TextButton(
                                 onClick = onBack,
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .heightIn(min = 48.dp)
                             ) {
-                                Text("Back to sign in", fontWeight = FontWeight.Bold)
+                                Text("返回登录", fontWeight = FontWeight.Bold)
                             }
                         }
                     }
@@ -182,7 +182,7 @@ private fun LoginCodeScreenPreview() {
 private fun LoginCodeScreenErrorDarkPreview() {
     MaterialTheme(colorScheme = darkColorScheme()) {
         LoginCodeScreen(
-            LoginUiState.CodeRequired(code = "123456", error = "That code isn't right."),
+            LoginUiState.CodeRequired(code = "123456", error = "验证码不正确。"),
             onCodeChange = {}, onVerify = {}, onBack = {},
         )
     }

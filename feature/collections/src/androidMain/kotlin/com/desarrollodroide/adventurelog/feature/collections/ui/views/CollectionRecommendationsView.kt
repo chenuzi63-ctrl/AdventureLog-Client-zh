@@ -140,13 +140,13 @@ private fun SearchCard(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text(
-                text = "Find places nearby",
+                text = "探索周边地点",
                 style = AdventureType.display(28.sp)
             )
 
             if (anchors.isNotEmpty()) {
                 Text(
-                    text = "Look around",
+                    text = "四周看看",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -175,14 +175,14 @@ private fun SearchCard(
                 value = state.query,
                 onValueChange = onQueryChanged,
                 modifier = Modifier.fillMaxWidth(),
-                label = { Text(if (anchors.isEmpty()) "Where to look" else "Or somewhere else") },
-                placeholder = { Text("A city, an address, a landmark") },
+                label = { Text(if (anchors.isEmpty()) "搜索中心" else "或输入其他位置") },
+                placeholder = { Text("城市、地址或地标") },
                 singleLine = true,
                 shape = RoundedCornerShape(14.dp)
             )
 
             Text(
-                text = "What to look for",
+                text = "想找什么",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -201,7 +201,7 @@ private fun SearchCard(
             }
 
             Text(
-                text = "How far",
+                text = "搜索半径",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -230,7 +230,7 @@ private fun SearchCard(
                     contentDescription = null,
                     modifier = Modifier.size(18.dp)
                 )
-                Text(text = "Search", modifier = Modifier.padding(start = 8.dp))
+                Text(text = "搜索", modifier = Modifier.padding(start = 8.dp))
             }
         }
     }
@@ -283,13 +283,13 @@ private fun ResultCard(
                 isAdding -> LoadingIndicator(modifier = Modifier.size(32.dp))
                 isAdded -> Icon(
                     imageVector = Icons.Default.Check,
-                    contentDescription = "Already added",
+                    contentDescription = "已添加",
                     tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(24.dp)
                 )
                 // The row is the button; this only says what a tap does.
                 else -> Text(
-                    text = "Add",
+                    text = "添加",
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSecondaryContainer,
                     modifier = Modifier
@@ -312,14 +312,14 @@ private fun EmptyResults(hasSearched: Boolean) {
         ) {
             CookieBadge(icon = Icons.Default.Explore, container = MaterialTheme.colorScheme.secondaryContainer, content = MaterialTheme.colorScheme.onSecondaryContainer, size = 72.dp)
             Text(
-                text = if (hasSearched) "Nothing found around there"
-                else "Nothing searched for yet",
+                text = if (hasSearched) "附近未找到相关地点"
+                else "还没有开始搜索",
                 style = MaterialTheme.typography.titleLarge,
                 textAlign = TextAlign.Center
             )
             Text(
-                text = if (hasSearched) "Try a wider radius, or a different kind of place."
-                else "Pick one of this trip's places, or type somewhere, and search.",
+                text = if (hasSearched) "试试扩大搜索半径，或换一种地点类型。"
+                else "选择行程中的某个地点，或直接输入地名开始搜索。",
                 style = MaterialTheme.typography.bodyMedium,
                 textAlign = TextAlign.Center,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -372,9 +372,9 @@ private fun radiusLabel(metres: Int): String =
 private fun distanceLabel(km: Double): String {
     if (km < 1.0) {
         val metres = (km * 1000).toInt()
-        return "$metres m away"
+        return "距离 $metres 米"
     }
     val whole = km.toInt()
     val tenths = ((km - whole) * 10).toInt()
-    return "$whole.$tenths km away"
+    return "距离 $whole.$tenths 公里"
 }

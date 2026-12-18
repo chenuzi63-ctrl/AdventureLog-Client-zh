@@ -49,7 +49,7 @@ fun MapView(
             contentAlignment = Alignment.Center
         ) {
             Text(
-                text = "Search for a place above and it will appear here.",
+                text = "在上方搜索地点，结果会显示在这里。",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center
@@ -71,8 +71,8 @@ fun MapView(
     }
 
     val markers = listOfNotNull(
-        origin?.let { MapMarker(key = "from", position = it, title = "From") },
-        destination?.let { MapMarker(key = "to", position = it, title = "To") },
+        origin?.let { MapMarker(key = "from", position = it, title = "出发地") },
+        destination?.let { MapMarker(key = "to", position = it, title = "目的地") },
     )
     val line = if (origin != null && destination != null) {
         listOf(MapPolyline(listOf(origin, destination), MaterialTheme.colorScheme.primary, 2.5.dp))

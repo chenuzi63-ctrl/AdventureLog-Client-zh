@@ -460,8 +460,8 @@ private fun MarkerLabel(marker: MapMarker, modifier: Modifier = Modifier) {
 @Composable
 private fun ZoomButtons(onZoomIn: () -> Unit, onZoomOut: () -> Unit, modifier: Modifier = Modifier) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        FilledTonalIconButton(onClick = onZoomIn) { Icon(Icons.Filled.Add, contentDescription = "Zoom in") }
-        FilledTonalIconButton(onClick = onZoomOut) { Icon(Icons.Filled.Remove, contentDescription = "Zoom out") }
+        FilledTonalIconButton(onClick = onZoomIn) { Icon(Icons.Filled.Add, contentDescription = "放大") }
+        FilledTonalIconButton(onClick = onZoomOut) { Icon(Icons.Filled.Remove, contentDescription = "缩小") }
     }
 }
 

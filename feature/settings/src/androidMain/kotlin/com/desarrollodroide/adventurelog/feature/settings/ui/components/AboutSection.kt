@@ -45,61 +45,61 @@ fun AboutSection(
         SettingsGroup(
         segmented = true,
         iconContainer = MaterialTheme.colorScheme.surfaceContainerHighest,
-        title = "About") {
+        title = "关于") {
             SettingsRow(
-                title = "Server",
+                title = "服务器",
                 icon = Icons.Outlined.Dns,
-                supporting = serverUrl.ifBlank { "Not connected" },
+                supporting = serverUrl.ifBlank { "未连接" },
                 showChevron = false
             )
             user?.let {
                 SettingsRowDivider()
                 SettingsRow(
-                    title = "Account",
+                    title = "账号",
                     icon = Icons.Outlined.Badge,
                     supporting = buildString {
-                        append(if (it.isStaff) "Staff" else "Basic user")
+                        append(if (it.isStaff) "管理员" else "普通用户")
                         // "28 Aug 2026", as dates read everywhere else in the app, not ISO.
                         val joined = readableDay(it.dateJoined)
-                        if (joined.isNotBlank()) append(" · joined $joined")
+                        if (joined.isNotBlank()) append(" · 加入于 $joined")
                     },
                     showChevron = false
                 )
             }
             SettingsRowDivider()
             SettingsRow(
-                title = "App version",
+                title = "应用版本",
                 icon = Icons.Outlined.Info,
-                supporting = appVersion.ifBlank { "Unknown" },
+                supporting = appVersion.ifBlank { "未知" },
                 showChevron = false
             )
             SettingsRowDivider(inset = false)
             SettingsRow(
-                title = "Server setup guide",
+                title = "服务器搭建指南",
                 icon = Icons.Outlined.MenuBook,
                 onClick = onNavigateToServerGuide
             )
             SettingsRowDivider()
             SettingsRow(
-                title = "Source code",
+                title = "源代码",
                 icon = Icons.Outlined.Code,
                 onClick = onNavigateToSourceCode
             )
             SettingsRowDivider()
             SettingsRow(
-                title = "Send feedback",
+                title = "发送反馈",
                 icon = Icons.Outlined.Feedback,
                 onClick = onSendFeedbackEmail
             )
             SettingsRowDivider()
             SettingsRow(
-                title = "Terms of use",
+                title = "使用条款",
                 icon = Icons.Outlined.Gavel,
                 onClick = onNavigateToTermsOfUse
             )
             SettingsRowDivider()
             SettingsRow(
-                title = "Privacy policy",
+                title = "隐私政策",
                 icon = Icons.Outlined.Security,
                 onClick = onNavigateToPrivacyPolicy
             )
@@ -120,7 +120,7 @@ fun AboutSection(
     }
 }
 
-private val MonthNames = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+private val MonthNames = listOf("1月", "2月", "3月", "4月", "5月", "6月", "7月", "8月", "9月", "10月", "11月", "12月")
 
 /** "28 Aug 2026" from an ISO date or date-time; blank when it is not one. */
 private fun readableDay(iso: String): String {

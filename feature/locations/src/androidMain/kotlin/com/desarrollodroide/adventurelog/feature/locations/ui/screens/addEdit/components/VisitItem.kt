@@ -44,7 +44,7 @@ internal fun VisitItem(
             ) {
                 Icon(
                     imageVector = Icons.Default.PlayArrow,
-                    contentDescription = "Start",
+                    contentDescription = "开始",
                     tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(20.dp)
                 )
@@ -66,7 +66,7 @@ internal fun VisitItem(
             ) {
                 Icon(
                     imageVector = Icons.Default.Stop,
-                    contentDescription = "End",
+                    contentDescription = "结束",
                     tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(20.dp)
                 )
@@ -93,7 +93,7 @@ internal fun VisitItem(
                 )
                 if (visit.isAllDay) {
                     VisitBadge(
-                        text = "All day",
+                        text = "全天",
                         container = MaterialTheme.colorScheme.tertiaryContainer,
                         content = MaterialTheme.colorScheme.onTertiaryContainer
                     )
@@ -124,11 +124,11 @@ internal fun VisitItem(
                 ) {
                     Icon(
                         imageVector = Icons.Default.Edit,
-                        contentDescription = "Edit",
+                        contentDescription = "编辑",
                         modifier = Modifier.size(16.dp)
                     )
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text("Edit")
+                    Text("编辑")
                 }
                 
                 TextButton(
@@ -140,11 +140,11 @@ internal fun VisitItem(
                 ) {
                     Icon(
                         imageVector = Icons.Default.Delete,
-                        contentDescription = "Delete",
+                        contentDescription = "删除",
                         modifier = Modifier.size(16.dp)
                     )
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text("Delete")
+                    Text("删除")
                 }
             }
         }

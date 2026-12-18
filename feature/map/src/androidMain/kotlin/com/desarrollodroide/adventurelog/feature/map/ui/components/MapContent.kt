@@ -52,7 +52,7 @@ fun MapContent(
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Text(
-                        text = "Error loading map data",
+                        text = "加载地图数据失败",
                         style = MaterialTheme.typography.headlineSmall,
                         textAlign = TextAlign.Center
                     )
@@ -67,7 +67,7 @@ fun MapContent(
                     // Without this the map was a dead screen for the rest of the session: nothing
                     // reloaded it, not even leaving the tab and coming back (measured).
                     Button(onClick = onRetry) {
-                        Text("Try again")
+                        Text("重试")
                     }
                 }
             }

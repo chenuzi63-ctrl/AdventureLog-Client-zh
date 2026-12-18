@@ -52,7 +52,7 @@ fun AccountHeader(
     onClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
     actionIcon: ImageVector = Icons.Outlined.Edit,
-    actionDescription: String = "Edit your name and username"
+    actionDescription: String = "编辑姓名和用户名"
 ) {
     val displayName = listOfNotNull(
         user?.firstName?.takeIf { it.isNotBlank() },
@@ -80,7 +80,7 @@ fun AccountHeader(
             Spacer(Modifier.width(16.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = displayName.ifBlank { "Signed in" },
+                    text = displayName.ifBlank { "已登录" },
                     style = AdventureType.display(28.sp),
                     color = MaterialTheme.colorScheme.inverseOnSurface,
                     maxLines = 1,

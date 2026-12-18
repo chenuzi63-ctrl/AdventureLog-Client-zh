@@ -237,7 +237,7 @@ fun HomeScreenContent(
     }
 
     // User name to display
-    val userName = userDetails?.fullName ?: "User"
+    val userName = userDetails?.fullName ?: "用户"
 
     // Track current screen
     var currentScreen by remember { mutableStateOf(CurrentScreen.HOME) }
@@ -270,9 +270,9 @@ fun HomeScreenContent(
             if (isCollectionDetail) {
                 // Get the collection name from the backstack entry
                 currentBackStackEntry?.savedStateHandle?.get<String>("collectionName")
-                    ?: "Collection"
+                    ?: "行程"
             } else {
-                "Collection"
+                "行程"
             }
         }
     }
@@ -421,7 +421,7 @@ fun HomeScreenContent(
                 primaryActionContent = {
                     if (!compact) {
                         val action = shellActions.action ?: if (currentScreen == CurrentScreen.HOME) {
-                            ShellAction(Icons.Default.Add, "Add a place") {
+                            ShellAction(Icons.Default.Add, "添加地点") {
                                 navController.navigate(NavigationRoutes.Locations.add) { launchSingleTop = true }
                             }
                         } else null
@@ -475,7 +475,7 @@ fun HomeScreenContent(
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.ChevronLeft,
-                                        contentDescription = "Back"
+                                        contentDescription = "返回"
                                     )
                                 }
                             }
@@ -498,7 +498,7 @@ fun HomeScreenContent(
                                         // Home icon instead of text
                                         Icon(
                                             imageVector = Icons.Default.Home,
-                                            contentDescription = "Home",
+                                            contentDescription = "首页",
                                             modifier = Modifier
                                                 .clickable {
                                                     // Reset scroll behavior when navigating from collection detail to home
@@ -561,7 +561,7 @@ fun HomeScreenContent(
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
                                         imageVector = Icons.Default.Search,
-                                        contentDescription = "Search everything",
+                                        contentDescription = "全局搜索",
                                         modifier = Modifier.size(20.dp),
                                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -1269,7 +1269,7 @@ private fun HomeScreenSuccessPreview() {
 private fun HomeScreenErrorPreview() {
     MaterialTheme {
         HomeScreenContent(
-            homeUiState = HomeUiState.Error("Could not load your dashboard. Please try again."),
+            homeUiState = HomeUiState.Error("无法加载首页仪表盘，请重试。"),
             userDetails = null
         )
     }
@@ -1330,7 +1330,7 @@ private fun MapSearchPill(
             Icon(Icons.Default.Search, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.width(12.dp))
             Text(
-                text = "Search everything",
+                text = "全局搜索",
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.weight(1f),

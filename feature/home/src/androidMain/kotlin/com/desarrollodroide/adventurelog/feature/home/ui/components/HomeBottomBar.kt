@@ -85,14 +85,14 @@ internal enum class Destination(
     val icon: ImageVector,
     val selectedIcon: ImageVector
 ) {
-    HOME(CurrentScreen.HOME, "Home", Icons.Outlined.Home, Icons.Filled.Home),
-    PLACES(CurrentScreen.PLACES, "Places", Icons.Outlined.Explore, Icons.Filled.Explore),
+    HOME(CurrentScreen.HOME, "首页", Icons.Outlined.Home, Icons.Filled.Home),
+    PLACES(CurrentScreen.PLACES, "地点", Icons.Outlined.Explore, Icons.Filled.Explore),
     COLLECTIONS(
         CurrentScreen.COLLECTIONS,
-        "Collections",
+        "行程",
         Icons.Outlined.Collections,
         Icons.Filled.Collections
     ),
-    MAP(CurrentScreen.MAP, "Map", Icons.Outlined.Map, Icons.Filled.Map),
-    WORLD(CurrentScreen.TRAVEL, "World", Icons.Outlined.Public, Icons.Filled.Public)
+    MAP(CurrentScreen.MAP, "地图", Icons.Outlined.Map, Icons.Filled.Map),
+    WORLD(CurrentScreen.TRAVEL, "足迹", Icons.Outlined.Public, Icons.Filled.Public)
 }

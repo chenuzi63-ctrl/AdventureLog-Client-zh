@@ -79,7 +79,7 @@ fun AddEditLodgingScreen(
     HideShellChrome()
     val leave = rememberDiscardGuard(
         hasChanges = !state.isLoading && viewModel.hasChanges(state),
-        thing = "stay",
+        thing = "住宿",
         isEditing = existingLodging != null,
         onLeave = onCancel
     )
@@ -101,8 +101,8 @@ fun AddEditLodgingScreen(
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     Text(text = state.loadError!!, style = MaterialTheme.typography.bodyLarge)
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        TextButton(onClick = onCancel) { Text("Cancel") }
-                        Button(onClick = { viewModel.retryLoad(collectionId) }) { Text("Try again") }
+                        TextButton(onClick = onCancel) { Text("取消") }
+                        Button(onClick = { viewModel.retryLoad(collectionId) }) { Text("重试") }
                     }
                 }
             }
@@ -120,7 +120,7 @@ fun AddEditLodgingScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     FormHeader(
-                        title = if (existingLodging == null) "New lodging" else "Edit lodging",
+                        title = if (existingLodging == null) "新建住宿" else "编辑住宿",
                         onClose = leave
                     )
 
@@ -128,7 +128,7 @@ fun AddEditLodgingScreen(
                         // The rows below it already sit inside the form's 16dp; the card added its own and
                         // came out narrower than everything else on the page.
                         inset = 0.dp,
-                        title = "The stay",
+                        title = "住宿",
                         icon = Icons.Default.Hotel,
                         expanded = stayOpen,
                         onExpandedChange = { stayOpen = it }
@@ -137,12 +137,12 @@ fun AddEditLodgingScreen(
                     StyledTextField(
                         value = state.name,
                         onValueChange = viewModel::onNameChange,
-                        label = "Name",
+                        label = "名称",
                         icon = Icons.Default.Title,
                         modifier = Modifier.fillMaxWidth()
                     )
 
-                    Text("Type", style = MaterialTheme.typography.labelLarge)
+                    Text("类型", style = MaterialTheme.typography.labelLarge)
 
                     @OptIn(ExperimentalLayoutApi::class)
                     FlowRow(
@@ -161,14 +161,14 @@ fun AddEditLodgingScreen(
 
                     // Stacked: side by side on a phone there is no room for a date and its clear button.
                     DatePickerField(
-                        label = "Check-in",
+                        label = "入住",
                         value = state.checkIn,
                         onValueChange = viewModel::onCheckInChange,
                         withTime = true,
                         modifier = Modifier.fillMaxWidth()
                     )
                     DatePickerField(
-                        label = "Check-out",
+                        label = "退房",
                         value = state.checkOut,
                         onValueChange = viewModel::onCheckOutChange,
                         earliest = state.checkIn,
@@ -179,7 +179,7 @@ fun AddEditLodgingScreen(
                     StyledTextField(
                         value = state.location,
                         onValueChange = viewModel::onLocationChange,
-                        label = "Where it is",
+                        label = "位置",
                         icon = Icons.Default.Place,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -188,7 +188,7 @@ fun AddEditLodgingScreen(
                     StyledTextField(
                         value = state.reservationNumber,
                         onValueChange = viewModel::onReservationChange,
-                        label = "Reservation",
+                        label = "预订号",
                         icon = Icons.Default.ConfirmationNumber,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -197,7 +197,7 @@ fun AddEditLodgingScreen(
                         onValueChange = viewModel::onPriceChange,
                         // Not a dollar sign over a price in euros: the currency the stay is in, by its
                         // code, and a plain money icon.
-                        label = state.priceCurrency.takeIf { it.isNotBlank() }?.let { "Price ($it)" } ?: "Price",
+                        label = state.priceCurrency.takeIf { it.isNotBlank() }?.let { "价格 ($it)" } ?: "价格",
                         icon = Icons.Outlined.Payments,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -205,7 +205,7 @@ fun AddEditLodgingScreen(
                     StyledTextField(
                         value = state.link,
                         onValueChange = viewModel::onLinkChange,
-                        label = "Booking link",
+                        label = "预订链接",
                         icon = Icons.Default.Link,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -216,7 +216,7 @@ fun AddEditLodgingScreen(
                     StyledTextField(
                         value = state.description,
                         onValueChange = viewModel::onDescriptionChange,
-                        label = "Notes",
+                        label = "笔记",
                         icon = Icons.Default.Notes,
                         singleLine = false,
                         minLines = 4,
@@ -232,7 +232,7 @@ fun AddEditLodgingScreen(
                         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                     ) {
                         PublicSwitchRow(
-                            title = "Public",
+                            title = "公开",
                             checked = state.isPublic,
                             onCheckedChange = viewModel::onPublicChange
                         )
@@ -242,7 +242,7 @@ fun AddEditLodgingScreen(
                 // Save and Cancel pinned under the form, as the canvas draws it.
                 FormActionBar(
                     onClick = { viewModel.save(collectionId) },
-                    text = if (state.isSaving) "Saving…" else "Save",
+                    text = if (state.isSaving) "保存中…" else "保存",
                     enabled = state.canSave,
                     onCancel = leave
                 )

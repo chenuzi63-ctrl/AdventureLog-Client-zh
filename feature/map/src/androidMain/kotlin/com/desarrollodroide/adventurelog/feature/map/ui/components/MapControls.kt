@@ -72,9 +72,9 @@ fun MapVisibilityGroup(
 ) {
     val colors = MaterialTheme.colorScheme
     val options = listOf(
-        Triple(MapVisibility.ALL, "All", if (visitedCount != null && plannedCount != null) visitedCount + plannedCount else null),
-        Triple(MapVisibility.VISITED, "Visited", visitedCount),
-        Triple(MapVisibility.PLANNED, "Planned", plannedCount),
+        Triple(MapVisibility.ALL, "全部", if (visitedCount != null && plannedCount != null) visitedCount + plannedCount else null),
+        Triple(MapVisibility.VISITED, "已去过", visitedCount),
+        Triple(MapVisibility.PLANNED, "计划去", plannedCount),
     )
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
         options.forEachIndexed { index, (choice, label, count) ->
@@ -97,7 +97,7 @@ fun MapVisibilityGroup(
                     .weight(1f)
                     .heightIn(min = 48.dp)
                     .semantics {
-                        contentDescription = if (count == null) label else "$label, $count ${if (count == 1) "place" else "places"}"
+                        contentDescription = if (count == null) label else "$label，$count 个地点"
                     },
             ) {
                 Text("$label ${statText(count)}", style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -135,7 +135,7 @@ fun MapPlaceCard(
                     showActions = false,
                     modifier = Modifier.weight(1f),
                 )
-                IconButton(onClick = onDismiss, shapes = IconButtonDefaults.shapes()) { Icon(Icons.Default.Close, contentDescription = "Close") }
+                IconButton(onClick = onDismiss, shapes = IconButtonDefaults.shapes()) { Icon(Icons.Default.Close, contentDescription = "关闭") }
             }
             Row(
                 modifier = Modifier.padding(horizontal = 16.dp),
@@ -144,12 +144,12 @@ fun MapPlaceCard(
                 if (onDirections != null) {
                     FilledTonalButton(onClick = onDirections, shapes = ButtonDefaults.shapes(), modifier = Modifier.weight(1f)) {
                         Icon(Icons.Default.Directions, contentDescription = null)
-                        Text("Directions", modifier = Modifier.padding(start = 8.dp))
+                        Text("导航路线", modifier = Modifier.padding(start = 8.dp))
                     }
                 }
                 Button(onClick = onOpen, shapes = ButtonDefaults.shapes(), modifier = Modifier.weight(1f)) {
                     Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null)
-                    Text("Open", modifier = Modifier.padding(start = 8.dp))
+                    Text("打开", modifier = Modifier.padding(start = 8.dp))
                 }
             }
         }

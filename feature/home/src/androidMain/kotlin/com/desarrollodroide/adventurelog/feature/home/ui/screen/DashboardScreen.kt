@@ -110,7 +110,7 @@ fun DashboardScreen(
                     textAlign = TextAlign.Center
                 )
                 Spacer(Modifier.height(8.dp))
-                TextButton(onClick = onRetry) { Text("Try again") }
+                TextButton(onClick = onRetry) { Text("重试") }
             }
 
             is HomeUiState.Success -> Column(Modifier.fillMaxSize()) {
@@ -288,8 +288,8 @@ private fun MainColumn(
                 SectionHeader(
                     // Not the library total: the strip shows a handful, and "(22)" over three cards read as a
                     // count of what was there. "See all" is the way to the rest.
-                    title = "Recently updated",
-                    trailing = "See all",
+                    title = "最近更新",
+                    trailing = "查看全部",
                     onTrailingClick = onSeeAllPlaces
                 )
             }
@@ -334,8 +334,8 @@ private fun DataRail(
         val comingUp = comingUpEntries(otherTrips, dashboard.upcomingEvents, today, onTripClick, featuredTripId, onOpenEvent)
         if (comingUp.isNotEmpty()) {
             SectionHeader(
-                title = "Coming up",
-                trailing = "See all",
+                title = "即将出行",
+                trailing = "查看全部",
                 onTrailingClick = onSeeCalendar
             )
             comingUp.forEach { ComingUpRow(it) }
@@ -363,13 +363,13 @@ private fun DataRail(
                     )
                     Spacer(Modifier.height(3.dp))
                     Text(
-                        text = "${toPlan.adventureCount} places planned so far.",
+                        text = "目前已规划 ${toPlan.adventureCount} 个地点。",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSecondaryContainer
                     )
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        text = "Plan the trip \u2192",
+                        text = "规划行程 →",
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.primary
@@ -420,8 +420,8 @@ private fun StackedDashboard(
         if (comingUp.isNotEmpty()) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 SectionHeader(
-                    title = "Coming up",
-                    trailing = "See all",
+                    title = "即将出行",
+                    trailing = "查看全部",
                     onTrailingClick = onSeeCalendar
                 )
                 comingUp.forEach { ComingUpRow(it) }
@@ -433,8 +433,8 @@ private fun StackedDashboard(
                 SectionHeader(
                     // Not the library total: the strip shows a handful, and "(22)" over three cards read as a
                     // count of what was there. "See all" is the way to the rest.
-                    title = "Recently updated",
-                    trailing = "See all",
+                    title = "最近更新",
+                    trailing = "查看全部",
                     onTrailingClick = onSeeAllPlaces
                 )
                 RecentPlacesCarousel(dashboard.recentLocations, onClick = onAdventureClick)
@@ -468,15 +468,15 @@ private fun FirstRun(
         )
         Spacer(Modifier.height(20.dp))
         Text(
-            text = "Your journal starts here",
+            text = "你的旅行手账从这里开始",
             style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.Bold,
             textAlign = TextAlign.Center
         )
         Spacer(Modifier.height(10.dp))
         Text(
-            text = "Add somewhere you have been, or somewhere you are going. Once a trip takes " +
-                "shape, group its places into a collection.",
+            text = "添加你去过或计划去的地点。等行程有了" +
+                "雏形，就可以把这些地点整理成一个行程。",
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center
@@ -486,14 +486,14 @@ private fun FirstRun(
             onClick = onAddPlace,
             modifier = Modifier.fillMaxWidth()
         ) {
-            Text("Add a place")
+            Text("添加地点")
         }
         Spacer(Modifier.height(10.dp))
         OutlinedButton(
             onClick = onAddCollection,
             modifier = Modifier.fillMaxWidth()
         ) {
-            Text("Create a collection")
+            Text("创建行程")
         }
     }
 }
@@ -531,11 +531,11 @@ private fun SectionHeader(
 }
 
 private fun tripSubtitle(trip: UltraSlimCollection): String = when {
-    trip.status == TripStatus.IN_PROGRESS -> "Happening now"
-    trip.daysUntilStart == 0 -> "Starts today"
-    trip.daysUntilStart == 1 -> "Starts tomorrow"
-    trip.daysUntilStart != null -> "In ${trip.daysUntilStart} days"
-    else -> "Upcoming"
+    trip.status == TripStatus.IN_PROGRESS -> "正在进行"
+    trip.daysUntilStart == 0 -> "今天出发"
+    trip.daysUntilStart == 1 -> "明天出发"
+    trip.daysUntilStart != null -> "还有 ${trip.daysUntilStart} 天出发"
+    else -> "即将出行"
 }
 
 /**
@@ -546,26 +546,25 @@ data class HomeHeadline(val lead: String, val emphasis: String, val tail: String
 
 /** The headline for [trip] (in progress or the next one), or for no trip at all. */
 internal fun homeHeadline(firstName: String?, trip: UltraSlimCollection?, visitedPlaces: Int): HomeHeadline {
-    val hi = "Hi ${firstName?.trim()?.takeIf { it.isNotEmpty() } ?: "there"}, "
+    val hi = "你好，${firstName?.trim()?.takeIf { it.isNotEmpty() } ?: "旅行者"}，"
     if (trip == null) {
-        val places = if (visitedPlaces == 1) "1 place" else "$visitedPlaces places"
-        return HomeHeadline(hi, places, " visited so far")
+        return HomeHeadline(hi, "$visitedPlaces 个地点", " 已去过")
     }
-    if (trip.status == TripStatus.IN_PROGRESS) return HomeHeadline("${hi}you are in ", trip.name)
+    if (trip.status == TripStatus.IN_PROGRESS) return HomeHeadline("${hi}你正在 ", trip.name)
     return when (val days = trip.daysUntilStart) {
-        null -> HomeHeadline("${hi}your next trip is ", trip.name)
-        0 -> HomeHeadline("${hi}your next trip starts ", "today")
-        1 -> HomeHeadline("${hi}your next trip starts ", "tomorrow")
-        else -> HomeHeadline("${hi}your next trip starts in ", "$days days")
+        null -> HomeHeadline("${hi}下一趟行程是 ", trip.name)
+        0 -> HomeHeadline("${hi}下一趟行程", "今天出发")
+        1 -> HomeHeadline("${hi}下一趟行程", "明天出发")
+        else -> HomeHeadline("${hi}下一趟行程还有 ", "$days 天", " 出发")
     }
 }
 
 /** "5 SEP", as a ticket prints a date; null when there is no date to print. */
 internal fun ticketDate(date: String?): String? {
     val parts = date?.substringBefore('T')?.split("-")?.takeIf { it.size == 3 } ?: return null
-    val month = parts[1].toIntOrNull()?.let { MONTHS.getOrNull(it - 1) } ?: return null
+    val month = parts[1].toIntOrNull()?.takeIf { it in 1..12 } ?: return null
     val day = parts[2].toIntOrNull() ?: return null
-    return "$day $month"
+    return "${month}月${day}日"
 }
 
 /** The headline: condensed and heavy, the changing part in the primary colour. */
@@ -597,9 +596,9 @@ private fun FeaturedTrip(
     val image = trip.featuredImage?.takeIf { it.isNotBlank() }
     val imageLoader = LocalImageLoader.current
     val stubs = listOfNotNull(
-        ticketDate(trip.startDate)?.let { TicketStub("FROM", it) },
-        ticketDate(trip.endDate)?.takeIf { trip.endDate != trip.startDate }?.let { TicketStub("TO", it) },
-        TicketStub("PLACES", trip.adventureCount.toString()),
+        ticketDate(trip.startDate)?.let { TicketStub("出发", it) },
+        ticketDate(trip.endDate)?.takeIf { trip.endDate != trip.startDate }?.let { TicketStub("返程", it) },
+        TicketStub("地点", trip.adventureCount.toString()),
     )
     TicketCard(
         onClick = onClick,
@@ -626,7 +625,7 @@ private fun FeaturedTrip(
             // A "+" alone, where the canvas has the status chip: with its words the button took
             // half the row and broke the trip's name over two lines.
             FilledTonalIconButton(onClick = onAddPlace, modifier = Modifier.size(48.dp)) {
-                Icon(Icons.Default.Add, contentDescription = "Add a place")
+                Icon(Icons.Default.Add, contentDescription = "添加地点")
             }
         }
     )
@@ -640,7 +639,7 @@ private fun FeaturedTrip(
 @Composable
 private fun YourMap(dashboard: Dashboard, onSeeWorld: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SectionHeader(title = "Your map", trailing = "See world", onTrailingClick = onSeeWorld)
+        SectionHeader(title = "你的地图", trailing = "查看足迹", onTrailingClick = onSeeWorld)
         MapSoFarTiles(dashboard.stats)
     }
 }
@@ -690,7 +689,7 @@ internal fun comingUpEntries(
             detail = listOfNotNull(
                 tripSubtitle(trip),
                 trip.adventureCount.takeIf { it > 0 }
-                    ?.let { if (it == 1) "1 place" else "$it places" }
+                    ?.let { "$it 个地点" }
             ).joinToString(" \u00b7 "),
             onClick = { onTripClick(trip) }
         )
@@ -709,7 +708,7 @@ internal fun comingUpEntries(
 }
 
 private val MONTHS = listOf(
-    "JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"
+    "1月", "2月", "3月", "4月", "5月", "6月", "7月", "8月", "9月", "10月", "11月", "12月"
 )
 
 /** A dated row: the day and month in a narrow column, then what happens on it. */

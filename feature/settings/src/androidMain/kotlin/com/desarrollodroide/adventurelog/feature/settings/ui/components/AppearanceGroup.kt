@@ -48,12 +48,12 @@ fun AppearanceGroup(
     SettingsGroup(
         segmented = true,
         iconContainer = MaterialTheme.colorScheme.secondaryContainer,
-        title = "Appearance",
+        title = "外观",
         modifier = modifier,
-        caption = "Kept on this phone only."
+        caption = "仅保存在本机。"
     ) {
         SettingsRow(
-            title = "Theme",
+            title = "主题",
             icon = when (themeMode) {
                 ThemeMode.DARK -> Icons.Outlined.DarkMode
                 ThemeMode.LIGHT -> Icons.Outlined.LightMode
@@ -64,16 +64,16 @@ fun AppearanceGroup(
         )
         SettingsRowDivider()
         SettingsSwitchRow(
-            title = "Dynamic colours",
+            title = "动态取色",
             icon = Icons.Outlined.FormatColorFill,
-            supporting = "Take the palette from your wallpaper",
+            supporting = "根据手机壁纸自动取色",
             checked = dynamicColors,
             onCheckedChange = onDynamicColorsChanged
         )
         if (canChooseEngine) {
             SettingsRowDivider()
             SettingsRow(
-                title = "Map engine",
+                title = "地图引擎",
                 icon = Icons.Outlined.Map,
                 supporting = engineLabel(mapEngine),
                 onClick = { engineSheetOpen = true }
@@ -84,28 +84,28 @@ fun AppearanceGroup(
     if (engineSheetOpen) {
         val googleReady = mapEngine.googleStatus == GoogleMapsStatus.AVAILABLE
         SettingsChoiceSheet(
-            title = "Map engine",
-            note = "Which engine draws the maps in the app.",
+            title = "地图引擎",
+            note = "选择应用内渲染地图的引擎。",
             selected = mapEngine.preference.name,
             entries = listOf(
                 ChoiceEntry(
                     value = MapEngine.AUTO.name,
-                    label = "Automatic",
-                    supporting = "Google Maps where it can run, MapLibre otherwise",
+                    label = "自动",
+                    supporting = "优先使用 Google Maps，不可用时自动切至 MapLibre",
                     icon = Icons.Outlined.PhoneAndroid
                 ),
                 ChoiceEntry(
                     value = MapEngine.GOOGLE.name,
                     label = "Google Maps",
-                    supporting = if (googleReady) "Google's maps and satellite imagery"
-                    else "Needs Google Play services, which this phone does not have",
+                    supporting = if (googleReady) "Google 地图与卫星影像"
+                    else "需要 Google Play 服务（当前设备未安装）",
                     icon = Icons.Outlined.Map,
                     enabled = googleReady
                 ),
                 ChoiceEntry(
                     value = MapEngine.MAPLIBRE.name,
                     label = "MapLibre",
-                    supporting = "Open-source maps that draw your account's map style",
+                    supporting = "开源地图引擎，按账号配置的地图样式渲染",
                     icon = Icons.Outlined.Layers
                 )
             ),
@@ -119,23 +119,23 @@ fun AppearanceGroup(
 
     if (themeSheetOpen) {
         SettingsChoiceSheet(
-            title = "Theme",
+            title = "主题",
             selected = themeMode.name,
             entries = listOf(
                 ChoiceEntry(
                     value = ThemeMode.AUTO.name,
-                    label = "Follow the system",
-                    supporting = "Light or dark, whichever the phone is using",
+                    label = "跟随系统",
+                    supporting = "自动跟随手机系统的深浅色模式",
                     icon = Icons.Outlined.PhoneAndroid
                 ),
                 ChoiceEntry(
                     value = ThemeMode.LIGHT.name,
-                    label = "Light",
+                    label = "浅色",
                     icon = Icons.Outlined.LightMode
                 ),
                 ChoiceEntry(
                     value = ThemeMode.DARK.name,
-                    label = "Dark",
+                    label = "深色",
                     icon = Icons.Outlined.DarkMode
                 )
             ),
@@ -149,16 +149,16 @@ fun AppearanceGroup(
 }
 
 private fun themeLabel(mode: ThemeMode) = when (mode) {
-    ThemeMode.AUTO -> "Follow the system"
-    ThemeMode.LIGHT -> "Light"
-    ThemeMode.DARK -> "Dark"
+    ThemeMode.AUTO -> "跟随系统"
+    ThemeMode.LIGHT -> "浅色"
+    ThemeMode.DARK -> "深色"
 }
 
 private fun engineLabel(choice: MapEngineChoice): String {
     val drawnBy = if (choice.renderer == MapRenderer.GOOGLE) "Google Maps" else "MapLibre"
     return when (choice.preference) {
-        MapEngine.AUTO -> "Automatic - $drawnBy"
-        MapEngine.GOOGLE -> if (choice.renderer == MapRenderer.GOOGLE) "Google Maps" else "Google Maps unavailable - using MapLibre"
+        MapEngine.AUTO -> "自动 - $drawnBy"
+        MapEngine.GOOGLE -> if (choice.renderer == MapRenderer.GOOGLE) "Google Maps" else "Google Maps 不可用 - 已切换至 MapLibre"
         MapEngine.MAPLIBRE -> "MapLibre"
     }
 }

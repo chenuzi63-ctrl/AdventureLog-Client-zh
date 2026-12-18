@@ -26,7 +26,7 @@ import org.jetbrains.compose.ui.tooling.preview.Preview
 @Composable
 fun LoginButton(
     onClickLoginButton: () -> Unit,
-    text: String = "Sign in",
+    text: String = "登录",
 ) {
     Button(
         onClick = onClickLoginButton,

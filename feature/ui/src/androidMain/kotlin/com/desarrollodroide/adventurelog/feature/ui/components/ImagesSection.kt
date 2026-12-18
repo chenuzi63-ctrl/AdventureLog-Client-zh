@@ -88,7 +88,7 @@ fun ImagesSection(
     var showCameraCapture by remember { mutableStateOf(false) }
 
     SectionCard(
-        title = "Images (${images.size})",
+        title = "图片 (${images.size})",
         icon = Icons.Outlined.Image,
         expanded = expanded,
         onExpandedChange = { expanded = it }
@@ -98,7 +98,7 @@ fun ImagesSection(
         ) {
             // Where the image comes from: a connected group, one chosen.
             ImageSourceChoice(
-                options = listOf("Upload", "URL", "Wikipedia"),
+                options = listOf("上传", "URL", "Wikipedia"),
                 selectedIndex = selectedTab,
                 onSelect = { selectedTab = it }
             )
@@ -121,7 +121,7 @@ fun ImagesSection(
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
-                                    text = "Maximum of 10 images reached",
+                                    text = "最多可添加 10 张图片",
                                     style = MaterialTheme.typography.bodyMedium
                                 )
                             }
@@ -133,13 +133,13 @@ fun ImagesSection(
                         ) {
                             SourceTile(
                                 icon = Icons.Outlined.PhotoLibrary,
-                                label = "Gallery",
+                                label = "相册",
                                 onClick = { showImagePicker = true },
                                 modifier = Modifier.weight(1f)
                             )
                             SourceTile(
                                 icon = Icons.Outlined.PhotoCamera,
-                                label = "Camera",
+                                label = "拍照",
                                 onClick = { showCameraCapture = true },
                                 modifier = Modifier.weight(1f)
                             )
@@ -161,7 +161,7 @@ fun ImagesSection(
                                 urlInput = it
                                 urlError = null
                             },
-                            label = { Text("Image URL") },
+                            label = { Text("图片链接") },
                             placeholder = { Text("https://example.com/image.jpg") },
                             modifier = Modifier.fillMaxWidth(),
                             keyboardOptions = KeyboardOptions(
@@ -182,7 +182,7 @@ fun ImagesSection(
                                     // URL validation will be handled in a composable effect
                                 }
                             },
-                            text = if (isValidatingUrl) "Validating..." else "Add image",
+                            text = if (isValidatingUrl) "校验中..." else "添加图片",
                             enabled = urlInput.isNotBlank() && images.size < 10 && !isValidatingUrl
                         )
 
@@ -215,7 +215,7 @@ fun ImagesSection(
                                     },
                                     error = {
                                         LaunchedEffect(Unit) {
-                                            urlError = "Failed to load image. Please check the URL."
+                                            urlError = "图片加载失败，请检查链接是否有效。"
                                             isValidatingUrl = false
                                         }
                                         Box(
@@ -236,7 +236,7 @@ fun ImagesSection(
                                                     tint = MaterialTheme.colorScheme.onErrorContainer
                                                 )
                                                 Text(
-                                                    text = "Failed to load image",
+                                                    text = "图片加载失败",
                                                     style = MaterialTheme.typography.bodyMedium,
                                                     color = MaterialTheme.colorScheme.onErrorContainer
                                                 )
@@ -296,8 +296,8 @@ fun ImagesSection(
                                     onResetWikipediaState()
                                 }
                             },
-                            label = { Text("Search Wikipedia") },
-                            placeholder = { Text("Search for images...") },
+                            label = { Text("搜索维基百科") },
+                            placeholder = { Text("搜索图片...") },
                             modifier = Modifier.fillMaxWidth(),
                             keyboardOptions = KeyboardOptions(
                                 imeAction = ImeAction.Search
@@ -312,8 +312,8 @@ fun ImagesSection(
                         PrimaryButton(
                             onClick = search,
                             text = when (wikipediaImageState) {
-                                is WikipediaImageResult.Loading -> "Searching..."
-                                else -> "Search and add image"
+                                is WikipediaImageResult.Loading -> "搜索中..."
+                                else -> "搜索并添加图片"
                             },
                             enabled = canSearch
                         )
@@ -334,7 +334,7 @@ fun ImagesSection(
                             }
 
                             is WikipediaImageResult.NotFound -> {
-                                SearchProblem("No image found for \"$wikipediaQuery\"")
+                                SearchProblem("未找到“$wikipediaQuery”的相关图片")
                             }
 
                             is WikipediaImageResult.Error -> {
@@ -351,7 +351,7 @@ fun ImagesSection(
             if (images.isNotEmpty()) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
-                        text = "Selected images (${images.size})",
+                        text = "已选图片 (${images.size})",
                         style = MaterialTheme.typography.titleSmall,
                         color = MaterialTheme.colorScheme.primary
                     )
@@ -387,7 +387,7 @@ fun ImagesSection(
                 }
             } else {
                 Text(
-                    text = "No images",
+                    text = "暂无图片",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -508,7 +508,7 @@ private fun ImageItem(
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize(),
                         onError = {
-                            logger.e { "Error loading local image: ${image.uri}" }
+                            logger.e { "加载本地图片失败：${image.uri}" }
                         }
                     )
                 }
@@ -527,7 +527,7 @@ private fun ImageItem(
             ) {
                 Icon(
                     imageVector = Icons.Default.Close,
-                    contentDescription = "Delete",
+                    contentDescription = "删除",
                     tint = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.size(16.dp)
                 )
@@ -546,7 +546,7 @@ private fun ImageItem(
                         .padding(horizontal = 8.dp, vertical = 4.dp)
                 ) {
                     Text(
-                        text = "Primary",
+                        text = "主要",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onPrimary
                     )

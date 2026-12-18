@@ -36,10 +36,10 @@ fun ServerUrlTextField(
     LoginField(
         value = serverUrl,
         onValueChange = onValueChange,
-        label = "Server",
+        label = "服务器",
         icon = Icons.Outlined.Language,
         isError = serverErrorState,
-        errorText = "Invalid server url",
+        errorText = "服务器地址无效",
         helperText = if (isUnencrypted(serverUrl)) UNENCRYPTED_CONNECTION else null,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Next),
         modifier = Modifier.onFocusChanged { focusState ->

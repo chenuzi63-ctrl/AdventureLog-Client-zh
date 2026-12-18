@@ -38,7 +38,7 @@ import org.jetbrains.compose.ui.tooling.preview.Preview
 @Composable
 fun LoadingDialog(
     isLoading: Boolean,
-    message: String = "Loading...",
+    message: String = "加载中...",
     showMessage: Boolean = true,
     modifier: Modifier = Modifier
 ) {
@@ -90,7 +90,7 @@ fun LoadingDialog(
  */
 @Composable
 fun LoadingCard(
-    message: String = "Loading...",
+    message: String = "加载中...",
     showOverlay: Boolean = false,
     modifier: Modifier = Modifier
 ) {
@@ -187,7 +187,7 @@ private fun LoadingCardWithoutOverlayPreview() {
                 contentAlignment = Alignment.Center
             ) {
                 LoadingCard(
-                    message = "Syncing...",
+                    message = "同步中...",
                     showOverlay = false
                 )
             }
@@ -204,7 +204,7 @@ private fun LoadingCardWithOverlayPreview() {
             color = MaterialTheme.colorScheme.background
         ) {
             LoadingCard(
-                message = "Processing...",
+                message = "处理中...",
                 showOverlay = true
             )
         }

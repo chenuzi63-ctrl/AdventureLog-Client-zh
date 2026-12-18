@@ -61,14 +61,14 @@ fun ChangePasswordDialog(
     AlertDialog(
         onDismissRequest = { if (!isSaving) onDismiss() },
         icon = { DialogBadge(Icons.Outlined.Key) },
-        title = { Text("Change password", textAlign = TextAlign.Center) },
+        title = { Text("修改密码", textAlign = TextAlign.Center) },
         text = {
             Column {
                 if (requiresCurrentPassword) {
                     PasswordField(
                         value = current,
                         onValueChange = { current = it },
-                        label = "Current password",
+                        label = "当前密码",
                         reveal = reveal,
                         onToggleReveal = { reveal = !reveal }
                     )
@@ -77,7 +77,7 @@ fun ChangePasswordDialog(
                 PasswordField(
                     value = newPassword,
                     onValueChange = { newPassword = it },
-                    label = "New password",
+                    label = "新密码",
                     reveal = reveal,
                     onToggleReveal = { reveal = !reveal }
                 )
@@ -85,11 +85,11 @@ fun ChangePasswordDialog(
                 PasswordField(
                     value = confirmation,
                     onValueChange = { confirmation = it },
-                    label = "Confirm new password",
+                    label = "确认新密码",
                     reveal = reveal,
                     onToggleReveal = { reveal = !reveal },
                     isError = mismatch,
-                    supportingText = if (mismatch) "The passwords do not match." else null
+                    supportingText = if (mismatch) "两次输入的密码不一致。" else null
                 )
             }
         },
@@ -103,12 +103,12 @@ fun ChangePasswordDialog(
                     LoadingIndicator(modifier = Modifier.size(24.dp), color = LocalContentColor.current)
                     Spacer(Modifier.size(8.dp))
                 }
-                Text("Change password")
+                Text("修改密码")
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss, enabled = !isSaving, shapes = ButtonDefaults.shapes()) {
-                Text("Cancel")
+                Text("取消")
             }
         }
     )
@@ -141,7 +141,7 @@ private fun PasswordField(
             IconButton(onClick = onToggleReveal, shapes = IconButtonDefaults.shapes()) {
                 Icon(
                     imageVector = if (reveal) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                    contentDescription = if (reveal) "Hide password" else "Show password"
+                    contentDescription = if (reveal) "隐藏密码" else "显示密码"
                 )
             }
         },

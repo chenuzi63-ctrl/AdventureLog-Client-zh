@@ -44,7 +44,7 @@ fun MapInViewSheet(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.Bottom,
             ) {
-                Text("In view", style = AdventureType.display(28.sp))
+                Text("当前视野内", style = AdventureType.display(28.sp))
                 Text(
                     "${places.size} of $total",
                     style = MaterialTheme.typography.labelLarge,
@@ -53,7 +53,7 @@ fun MapInViewSheet(
             }
             if (places.isEmpty()) {
                 Text(
-                    "Nothing here. Zoom out or move the map to find your places.",
+                    "当前视野暂无地点，请缩小或拖动地图查看。",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 16.dp),

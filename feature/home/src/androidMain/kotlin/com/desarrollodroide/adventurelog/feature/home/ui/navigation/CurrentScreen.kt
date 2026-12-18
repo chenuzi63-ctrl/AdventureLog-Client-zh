@@ -3,17 +3,17 @@ package com.desarrollodroide.adventurelog.feature.home.ui.navigation
 import com.desarrollodroide.adventurelog.core.common.navigation.NavigationRoutes
 
 enum class CurrentScreen(val route: String, val index: Int, val title: String) {
-    HOME(NavigationRoutes.Home.screen, 0, "Home"),
+    HOME(NavigationRoutes.Home.screen, 0, "首页"),
     // One word for one thing. The bottom bar said Places, this said Locations, and the
     // cards said "3 places" - the web has the same split, calling them Lugares in its nav and
     // ubicaciones in the heading, which is no reason to inherit it.
-    PLACES(NavigationRoutes.Locations.route, 1, "Places"),
-    COLLECTIONS(NavigationRoutes.Collections.route, 2, "Collections"),
-    TRAVEL(NavigationRoutes.Travel.route, 3, "World"),
-    MAP(NavigationRoutes.Map.route, 4, "Map"),
-    CALENDAR(NavigationRoutes.Calendar.route, 5, "Calendar"),
-    SETTINGS(NavigationRoutes.Settings.route, 6, "Settings"),
-    USERS(NavigationRoutes.Users.route, 7, "People");
+    PLACES(NavigationRoutes.Locations.route, 1, "地点"),
+    COLLECTIONS(NavigationRoutes.Collections.route, 2, "行程"),
+    TRAVEL(NavigationRoutes.Travel.route, 3, "足迹"),
+    MAP(NavigationRoutes.Map.route, 4, "地图"),
+    CALENDAR(NavigationRoutes.Calendar.route, 5, "日历"),
+    SETTINGS(NavigationRoutes.Settings.route, 6, "设置"),
+    USERS(NavigationRoutes.Users.route, 7, "旅伴");
 
     companion object {
         fun fromRoute(route: String): CurrentScreen {
@@ -50,7 +50,7 @@ enum class CurrentScreen(val route: String, val index: Int, val title: String) {
     
     fun getTitle(userName: String = ""): String {
         return when (this) {
-            HOME -> "Hi, $userName!"
+            HOME -> "你好，$userName！"
             else -> title
         }
     }

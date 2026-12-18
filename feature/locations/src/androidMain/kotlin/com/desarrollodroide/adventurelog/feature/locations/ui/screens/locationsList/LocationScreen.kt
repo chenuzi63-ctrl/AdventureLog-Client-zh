@@ -253,12 +253,12 @@ fun LocationListScreen(
             is LocationsViewModel.DeleteState.Success -> {
                 onPlaceDeleted(state.locationId)
                 pagingItems.refresh()
-                snackbarHostState.showSnackbar("Place deleted")
+                snackbarHostState.showSnackbar("地点已删除")
                 viewModel.clearDeleteState()
             }
 
             is LocationsViewModel.DeleteState.Error -> {
-                snackbarHostState.showSnackbar("Error: ${state.message}")
+                snackbarHostState.showSnackbar("错误：${state.message}")
                 viewModel.clearDeleteState()
             }
 
@@ -270,12 +270,12 @@ fun LocationListScreen(
         when (val state = updateCollectionsState) {
             is LocationsViewModel.UpdateCollectionsState.Success -> {
                 pagingItems.refresh()
-                snackbarHostState.showSnackbar("Collections updated successfully")
+                snackbarHostState.showSnackbar("行程已更新")
                 viewModel.clearUpdateCollectionsState()
             }
 
             is LocationsViewModel.UpdateCollectionsState.Error -> {
-                snackbarHostState.showSnackbar("Error updating collections: ${state.message}")
+                snackbarHostState.showSnackbar("更新行程失败：${state.message}")
                 viewModel.clearUpdateCollectionsState()
             }
 
@@ -286,12 +286,12 @@ fun LocationListScreen(
     LaunchedEffect(categoryOperationState) {
         when (val state = categoryOperationState) {
             is LocationsViewModel.CategoryOperationState.Success -> {
-                snackbarHostState.showSnackbar("Category operation successful")
+                snackbarHostState.showSnackbar("分类操作成功")
                 viewModel.clearCategoryOperationState()
             }
 
             is LocationsViewModel.CategoryOperationState.Error -> {
-                snackbarHostState.showSnackbar("Error: ${state.message}")
+                snackbarHostState.showSnackbar("错误：${state.message}")
                 viewModel.clearCategoryOperationState()
             }
 
@@ -353,7 +353,7 @@ private fun AdventureListContent(
 ) {
     val pullToRefreshState = rememberPullToRefreshState()
 
-    val handedToShell = rememberShellAction(Icons.Default.Add, "Add a place", onAddAdventureClick)
+    val handedToShell = rememberShellAction(Icons.Default.Add, "添加地点", onAddAdventureClick)
     val (view, onViewChange) = rememberPlacesView()
     Scaffold(
         modifier = modifier,
@@ -365,11 +365,11 @@ private fun AdventureListContent(
                 Text(
                     text = buildString {
                         append(counts.locationCount)
-                        append(if (counts.locationCount == 1) " place" else " places")
+                        append(" 个地点")
                         if (counts.visitedCountryCount > 0) {
                             append(" · ")
                             append(counts.visitedCountryCount)
-                            append(if (counts.visitedCountryCount == 1) " country visited" else " countries visited")
+                            append(if (counts.visitedCountryCount == 1) " 个已访国家" else " 个已访国家")
                         }
                     },
                     style = MaterialTheme.typography.labelLarge,
@@ -393,7 +393,7 @@ private fun AdventureListContent(
                     onSearchQueryChange = onSearchQueryChange,
                     onSearchSubmit = onSearchSubmit,
                     appliedQuery = actualSearchQuery,
-                    placeholder = "Search places",
+                    placeholder = "搜索地点",
                     modifier = Modifier.weight(1f)
                 )
                 Spacer(Modifier.width(10.dp))
@@ -428,7 +428,7 @@ private fun AdventureListContent(
             ) {
                 Icon(
                     imageVector = Icons.Default.Add,
-                    contentDescription = "Add a place"
+                    contentDescription = "添加地点"
                 )
             }
         },
@@ -491,7 +491,7 @@ private fun AdventureListContent(
                         contentAlignment = Alignment.Center
                     ) {
                         LoadingCard(
-                            message = "Loading places...",
+                            message = "正在加载地点...",
                             showOverlay = false
                         )
                     }
@@ -722,12 +722,12 @@ private fun EmptyState() {
                 tint = MaterialTheme.colorScheme.primary
             )
             Text(
-                text = "No places yet",
+                text = "暂无地点",
                 style = MaterialTheme.typography.headlineSmall,
                 color = MaterialTheme.colorScheme.onSurface
             )
             Text(
-                text = "Tap + to add the first one - somewhere you have been, or somewhere you are going.",
+                text = "点击 + 添加第一个地点——去过的地方，或计划要去的地方。",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center
@@ -753,9 +753,9 @@ private fun NoSearchResultsState(
         ) {
             Text(
                 text = when {
-                    searchQuery.isNotEmpty() && hasFilters -> "No results for \"$searchQuery\" with current filters"
-                    searchQuery.isNotEmpty() -> "No results for \"$searchQuery\""
-                    else -> "No results with current filters"
+                    searchQuery.isNotEmpty() && hasFilters -> "当前筛选条件下未找到“$searchQuery”的相关结果"
+                    searchQuery.isNotEmpty() -> "未找到“$searchQuery”的相关结果"
+                    else -> "当前筛选条件下暂无结果"
                 },
                 style = MaterialTheme.typography.headlineSmall,
                 color = MaterialTheme.colorScheme.onSurface,
@@ -763,8 +763,8 @@ private fun NoSearchResultsState(
             )
             Text(
                 text = when {
-                    hasFilters -> "Try adjusting your filters or search terms"
-                    else -> "Try searching with different keywords"
+                    hasFilters -> "试试调整筛选条件或搜索词"
+                    else -> "试试换个关键词搜索"
                 },
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,

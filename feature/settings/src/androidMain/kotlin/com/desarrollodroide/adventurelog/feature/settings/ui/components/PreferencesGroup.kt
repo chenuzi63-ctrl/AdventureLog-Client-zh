@@ -43,40 +43,40 @@ fun PreferencesGroup(
     SettingsGroup(
         segmented = true,
         iconContainer = MaterialTheme.colorScheme.tertiaryContainer,
-        title = "Preferences",
+        title = "偏好设置",
         modifier = modifier,
         busy = state.isSaving,
-        caption = "Stored on your account, so the web client reads the same values."
+        caption = "保存在你的账号中，与网页端保持同步。"
     ) {
         SettingsSwitchRow(
-            title = "Public profile",
+            title = "公开个人主页",
             icon = if (form.publicProfile) Icons.Outlined.Public else Icons.Outlined.Lock,
             supporting = if (form.publicProfile) {
-                "Other users can find you and see your public places"
+                "其他用户可以搜到你并查看你的公开地点"
             } else {
-                "Only you can see your profile"
+                "仅自己可见"
             },
             checked = form.publicProfile,
             onCheckedChange = { value -> onChange { it.copy(publicProfile = value) } }
         )
         SettingsRowDivider()
         SettingsRow(
-            title = "Units",
+            title = "单位",
             icon = Icons.Outlined.Straighten,
-            supporting = if (form.imperialUnits) "Imperial - miles and pounds"
-            else "Metric - kilometres and kilograms",
+            supporting = if (form.imperialUnits) "英制 - 英里与磅"
+            else "公制 - 公里与千克",
             onClick = { openSheet = PreferenceSheet.UNITS }
         )
         SettingsRowDivider()
         SettingsRow(
-            title = "Currency",
+            title = "货币",
             icon = Icons.Outlined.Payments,
             supporting = "${form.currency} - ${Currencies.labelFor(form.currency)}",
             onClick = { openSheet = PreferenceSheet.CURRENCY }
         )
         SettingsRowDivider()
         SettingsRow(
-            title = "Map style",
+            title = "地图样式",
             icon = Icons.Outlined.Layers,
             supporting = MapStyles.labelFor(form.mapStyle),
             onClick = { openSheet = PreferenceSheet.MAP_STYLE }
@@ -85,18 +85,18 @@ fun PreferencesGroup(
 
     when (openSheet) {
         PreferenceSheet.UNITS -> SettingsChoiceSheet(
-            title = "Units",
+            title = "单位",
             selected = if (form.imperialUnits) IMPERIAL else METRIC,
             entries = listOf(
                 ChoiceEntry(
                     value = METRIC,
-                    label = "Metric",
-                    supporting = "Kilometres, metres and kilograms"
+                    label = "公制（公里/米）",
+                    supporting = "公里、米、千克"
                 ),
                 ChoiceEntry(
                     value = IMPERIAL,
-                    label = "Imperial",
-                    supporting = "Miles, feet and pounds"
+                    label = "英制（英里/英尺）",
+                    supporting = "英里、英尺、磅"
                 )
             ),
             onSelect = { value ->
@@ -107,7 +107,7 @@ fun PreferencesGroup(
         )
 
         PreferenceSheet.CURRENCY -> SettingsChoiceSheet(
-            title = "Currency",
+            title = "货币",
             selected = form.currency,
             entries = Currencies.options.map { (code, name) ->
                 ChoiceEntry(value = code, label = code, supporting = name)
@@ -120,9 +120,9 @@ fun PreferencesGroup(
         )
 
         PreferenceSheet.MAP_STYLE -> SettingsChoiceSheet(
-            title = "Map style",
-            note = "Used as the base map everywhere. MapLibre draws the style you pick; Google " +
-                "Maps draws its closest equivalent.",
+            title = "地图样式",
+            note = "用作全局默认底图。MapLibre 会按所选样式渲染，Google " +
+                "Maps 会匹配最接近的样式。",
             selected = form.mapStyle,
             entries = MapStyles.options.map { option ->
                 ChoiceEntry(value = option.code, label = option.label, group = option.group)

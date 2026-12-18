@@ -75,8 +75,8 @@ fun NoSearchResultsState(
         icon = Icons.Default.SearchOff,
         container = MaterialTheme.colorScheme.secondaryContainer,
         content = MaterialTheme.colorScheme.onSecondaryContainer,
-        title = "No results found",
-        body = "No results match \"$searchQuery\"",
+        title = "未找到相关结果",
+        body = "没有匹配“$searchQuery”的结果",
         modifier = modifier,
     )
 }
@@ -92,7 +92,7 @@ fun ErrorState(
         icon = Icons.Default.SentimentDissatisfied,
         container = MaterialTheme.colorScheme.errorContainer,
         content = MaterialTheme.colorScheme.onErrorContainer,
-        title = "Something went wrong",
+        title = "出了点问题",
         body = message,
         modifier = modifier,
     ) {
@@ -100,7 +100,7 @@ fun ErrorState(
             Spacer(Modifier.height(4.dp))
             Button(onClick = onRetry, shapes = ButtonDefaults.shapes(), modifier = Modifier.height(48.dp)) {
                 Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
-                Text("Try Again", modifier = Modifier.padding(start = 8.dp))
+                Text("重试", modifier = Modifier.padding(start = 8.dp))
             }
         }
     }

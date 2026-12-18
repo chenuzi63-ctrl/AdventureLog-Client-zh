@@ -96,21 +96,21 @@ fun LocationActionsSheet(
             // cannot be taken back on its own.
             ActionGroup(
                 buildList {
-                    add(PlaceAction(Icons.Outlined.Info, "Open details", onOpenDetails))
-                    add(PlaceAction(Icons.Outlined.Edit, "Edit place", onEdit))
-                    onAddPhoto?.let { add(PlaceAction(Icons.Outlined.AddAPhoto, "Add photo", it)) }
-                    add(PlaceAction(Icons.Outlined.ContentCopy, "Duplicate", onDuplicate))
-                    add(PlaceAction(Icons.Outlined.Share, "Share externally", onShare))
+                    add(PlaceAction(Icons.Outlined.Info, "查看详情", onOpenDetails))
+                    add(PlaceAction(Icons.Outlined.Edit, "编辑地点", onEdit))
+                    onAddPhoto?.let { add(PlaceAction(Icons.Outlined.AddAPhoto, "添加照片", it)) }
+                    add(PlaceAction(Icons.Outlined.ContentCopy, "复制", onDuplicate))
+                    add(PlaceAction(Icons.Outlined.Share, "对外分享", onShare))
                 }
             )
             if (isOwner) {
                 ActionGroup(
                     buildList {
-                        add(PlaceAction(Icons.Outlined.FolderOpen, "Manage collections", onManageCollections))
-                        onRemoveFromCollection?.let { add(PlaceAction(Icons.Outlined.FolderOff, "Remove from collection", it)) }
+                        add(PlaceAction(Icons.Outlined.FolderOpen, "管理所属行程", onManageCollections))
+                        onRemoveFromCollection?.let { add(PlaceAction(Icons.Outlined.FolderOff, "从行程中移除", it)) }
                     }
                 )
-                ActionGroup(listOf(PlaceAction(Icons.Outlined.Delete, "Delete", onDelete, destructive = true)))
+                ActionGroup(listOf(PlaceAction(Icons.Outlined.Delete, "删除", onDelete, destructive = true)))
             }
         }
     }

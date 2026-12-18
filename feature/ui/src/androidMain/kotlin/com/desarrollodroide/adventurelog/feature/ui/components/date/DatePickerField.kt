@@ -88,7 +88,7 @@ fun DatePickerField(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(55.dp)
-                .clickable(role = Role.Button, onClickLabel = "Choose $label") { picking = true }
+                .clickable(role = Role.Button, onClickLabel = "选择$label") { picking = true }
         ) {
             Row(
                 modifier = Modifier.padding(start = 16.dp, end = 4.dp),
@@ -101,7 +101,7 @@ fun DatePickerField(
                 )
                 Spacer(Modifier.width(12.dp))
                 Text(
-                    text = if (day.isBlank()) "Not set" else formatDateForDisplay(day),
+                    text = if (day.isBlank()) "未设置" else formatDateForDisplay(day),
                     style = MaterialTheme.typography.bodyLarge,
                     color = if (day.isBlank()) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
@@ -110,12 +110,12 @@ fun DatePickerField(
                 )
                 if (withTime && day.isNotBlank()) {
                     TextButton(onClick = { pickingTime = true }, shapes = ButtonDefaults.shapes()) {
-                        Text(time.ifBlank { "Add time" })
+                        Text(time.ifBlank { "添加时间" })
                     }
                 }
                 if (day.isNotBlank()) {
                     IconButton(onClick = { onValueChange("") }, shapes = IconButtonDefaults.shapes()) {
-                        Icon(Icons.Default.Close, contentDescription = "Clear $label", modifier = Modifier.size(20.dp))
+                        Icon(Icons.Default.Close, contentDescription = "清除$label", modifier = Modifier.size(20.dp))
                     }
                 }
             }
@@ -144,9 +144,9 @@ fun DatePickerField(
                         // A new day keeps the time already set.
                         onValueChange(if (withTime && time.isNotBlank()) "${picked}T$time" else picked)
                     }
-                }) { Text("OK") }
+                }) { Text("确定") }
             },
-            dismissButton = { TextButton(onClick = { picking = false }, shapes = ButtonDefaults.shapes()) { Text("Cancel") } }
+            dismissButton = { TextButton(onClick = { picking = false }, shapes = ButtonDefaults.shapes()) { Text("取消") } }
         ) {
             DatePicker(state = state)
         }

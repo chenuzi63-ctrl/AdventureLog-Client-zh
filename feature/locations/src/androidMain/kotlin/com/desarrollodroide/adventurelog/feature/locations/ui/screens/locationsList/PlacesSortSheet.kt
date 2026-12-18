@@ -78,7 +78,7 @@ internal fun PlacesSortSheet(
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text("Sort", style = AdventureType.display(34.sp))
+                Text("排序", style = AdventureType.display(34.sp))
                 Text(
                     sortSummary(sortField, sortDirection),
                     style = MaterialTheme.typography.bodyMedium,
@@ -100,7 +100,7 @@ internal fun PlacesSortSheet(
                 }
             }
 
-            FilterSection("Direction") {
+            FilterSection("排序方向") {
                 val (ascending, descending) = directionLabels(sortField)
                 ConnectedChoice(
                     options = listOf(SortDirection.ASCENDING to ascending, SortDirection.DESCENDING to descending),
@@ -113,7 +113,7 @@ internal fun PlacesSortSheet(
                 onClick = onDismiss,
                 shapes = ButtonDefaults.shapes(),
                 modifier = Modifier.fillMaxWidth().height(56.dp),
-            ) { Text("Done") }
+            ) { Text("完成") }
         }
     }
 }

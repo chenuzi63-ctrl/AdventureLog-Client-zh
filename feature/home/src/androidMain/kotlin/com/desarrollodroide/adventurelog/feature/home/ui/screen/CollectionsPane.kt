@@ -112,7 +112,7 @@ fun CollectionsPane(
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
-                                    text = "Pick a collection to see what is in it.",
+                                    text = "选择一个行程以查看详情。",
                                     style = MaterialTheme.typography.bodyLarge,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     textAlign = TextAlign.Center

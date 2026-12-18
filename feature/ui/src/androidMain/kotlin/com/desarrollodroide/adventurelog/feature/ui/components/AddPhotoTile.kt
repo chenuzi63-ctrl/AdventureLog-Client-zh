@@ -57,7 +57,7 @@ fun AddPhotoTile(
                     ),
                 )
             }
-            .clickable(role = Role.Button, onClickLabel = "Pick a photo") { picking = true },
+            .clickable(role = Role.Button, onClickLabel = "选择照片") { picking = true },
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -69,9 +69,9 @@ fun AddPhotoTile(
         )
         Text(
             text = when (photoCount) {
-                0 -> "Add photo"
-                1 -> "Add photo · 1 added"
-                else -> "Add photo · $photoCount added"
+                0 -> "添加照片"
+                1 -> "添加照片 · 已添 1 张"
+                else -> "添加照片 · 已添 $photoCount 张"
             },
             style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.Bold,

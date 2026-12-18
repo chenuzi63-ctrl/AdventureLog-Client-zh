@@ -87,7 +87,7 @@ fun AddEditChecklistScreen(
     HideShellChrome()
     val leave = rememberDiscardGuard(
         hasChanges = !state.isLoading && viewModel.hasChanges(state),
-        thing = "checklist",
+        thing = "清单",
         isEditing = existingChecklist != null,
         onLeave = onCancel
     )
@@ -109,8 +109,8 @@ fun AddEditChecklistScreen(
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     Text(text = state.loadError!!, style = MaterialTheme.typography.bodyLarge)
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        TextButton(onClick = onCancel) { Text("Cancel") }
-                        Button(onClick = { viewModel.retryLoad(collectionId) }) { Text("Try again") }
+                        TextButton(onClick = onCancel) { Text("取消") }
+                        Button(onClick = { viewModel.retryLoad(collectionId) }) { Text("重试") }
                     }
                 }
             }
@@ -129,7 +129,7 @@ fun AddEditChecklistScreen(
                 ) {
                     Row(verticalAlignment = Alignment.Bottom) {
                         FormHeader(
-                            title = if (existingChecklist == null) "New checklist" else "Edit checklist",
+                            title = if (existingChecklist == null) "新建清单" else "编辑清单",
                             onClose = leave,
                             modifier = Modifier.weight(1f)
                         )
@@ -147,7 +147,7 @@ fun AddEditChecklistScreen(
                         // The rows below it already sit inside the form's 16dp; the card added its own and
                         // came out narrower than everything else on the page.
                         inset = 0.dp,
-                        title = "The list",
+                        title = "清单",
                         icon = Icons.Default.Checklist,
                         expanded = listOpen,
                         onExpandedChange = { listOpen = it }
@@ -156,7 +156,7 @@ fun AddEditChecklistScreen(
                     StyledTextField(
                         value = state.name,
                         onValueChange = viewModel::onNameChange,
-                        label = "Title",
+                        label = "标题",
                         icon = Icons.Default.Title,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -181,7 +181,7 @@ fun AddEditChecklistScreen(
 
                             if (state.lines.isEmpty()) {
                                 Text(
-                                    text = "Nothing on the list yet.",
+                                    text = "清单里还没有项目。",
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
@@ -194,7 +194,7 @@ fun AddEditChecklistScreen(
                         StyledTextField(
                             value = state.draft,
                             onValueChange = viewModel::onDraftChange,
-                            label = "Add an item",
+                            label = "添加项目",
                             icon = Icons.Default.Add,
                             modifier = Modifier.weight(1f)
                         )
@@ -204,7 +204,7 @@ fun AddEditChecklistScreen(
                             enabled = state.draft.isNotBlank(),
                             shape = RoundedCornerShape(22.dp)
                         ) {
-                            Text("Add")
+                            Text("添加")
                         }
                     }
 
@@ -212,7 +212,7 @@ fun AddEditChecklistScreen(
                     }
 
                     DatePickerField(
-                        label = "Date (optional)",
+                        label = "日期（可选）",
                         value = state.date,
                         onValueChange = viewModel::onDateChange,
                         modifier = Modifier.fillMaxWidth()
@@ -227,7 +227,7 @@ fun AddEditChecklistScreen(
                         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                     ) {
                         PublicSwitchRow(
-                            title = "Public checklist",
+                            title = "公开清单",
                             checked = state.isPublic,
                             onCheckedChange = viewModel::onPublicChange
                         )
@@ -237,7 +237,7 @@ fun AddEditChecklistScreen(
                 // Save and Cancel pinned under the form, as the canvas draws it.
                 FormActionBar(
                     onClick = { viewModel.save(collectionId) },
-                    text = if (state.isSaving) "Saving…" else "Save",
+                    text = if (state.isSaving) "保存中…" else "保存",
                     enabled = state.canSave,
                     onCancel = leave
                 )
@@ -285,7 +285,7 @@ internal fun ChecklistLineRow(
         IconButton(onClick = onRemove) {
             Icon(
                 imageVector = Icons.Default.Close,
-                contentDescription = "Remove $name",
+                contentDescription = "移除$name",
                 modifier = Modifier.size(18.dp),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant
             )

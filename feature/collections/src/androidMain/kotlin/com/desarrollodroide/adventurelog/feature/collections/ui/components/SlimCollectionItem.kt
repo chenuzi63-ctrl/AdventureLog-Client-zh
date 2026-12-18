@@ -58,11 +58,9 @@ import com.desarrollodroide.adventurelog.feature.ui.theme.AdventureType
 
 private val PhotoWidth = 112.dp
 
-private val MONTHS = listOf("JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC")
-
-private fun dayMonth(date: String?): Pair<Int, String>? {
+private fun dayMonth(date: String?): Pair<Int, Int>? {
     val parts = date?.substringBefore('T')?.split("-")?.takeIf { it.size == 3 } ?: return null
-    val month = parts[1].toIntOrNull()?.let { MONTHS.getOrNull(it - 1) } ?: return null
+    val month = parts[1].toIntOrNull()?.takeIf { it in 1..12 } ?: return null
     val day = parts[2].toIntOrNull() ?: return null
     return day to month
 }
@@ -72,9 +70,9 @@ fun ticketDateRange(start: String?, end: String?): String? {
     val (fromDay, fromMonth) = dayMonth(start) ?: return null
     val to = dayMonth(end)
     return when {
-        to == null || (to.first == fromDay && to.second == fromMonth) -> "$fromDay $fromMonth"
-        to.second == fromMonth -> "$fromDay–${to.first} $fromMonth"
-        else -> "$fromDay $fromMonth – ${to.first} ${to.second}"
+        to == null || (to.first == fromDay && to.second == fromMonth) -> "${fromMonth}月${fromDay}日"
+        to.second == fromMonth -> "${fromMonth}月${fromDay}–${to.first}日"
+        else -> "${fromMonth}月${fromDay}日 – ${to.second}月${to.first}日"
     }
 }
 
@@ -83,13 +81,13 @@ fun ticketDateRange(start: String?, end: String?): String? {
  * an archived one says it is archived, which is what matters on that tab.
  */
 fun collectionBadge(collection: UltraSlimCollection): String? = when {
-    collection.isArchived -> "ARCHIVED"
-    collection.status == TripStatus.IN_PROGRESS -> "NOW"
+    collection.isArchived -> "已归档"
+    collection.status == TripStatus.IN_PROGRESS -> "进行中"
     collection.status == TripStatus.UPCOMING -> when (val days = collection.daysUntilStart) {
-        null -> "PLANNED"
-        0 -> "TODAY"
-        1 -> "TOMORROW"
-        else -> "IN $days DAYS"
+        null -> "计划中"
+        0 -> "今天"
+        1 -> "明天"
+        else -> "$days 天后"
     }
     else -> null
 }
@@ -190,19 +188,19 @@ fun SlimCollectionItem(
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.padding(end = 8.dp)
                         )
-                        collectionBadge(collection)?.let { Badge(it, highlighted = it != "ARCHIVED") }
+                        collectionBadge(collection)?.let { Badge(it, highlighted = it != "已归档") }
                     }
                     IconButton(onClick = { showMenu = true }) {
-                        Icon(Icons.Default.MoreVert, contentDescription = "More options", tint = colors.onSurfaceVariant)
+                        Icon(Icons.Default.MoreVert, contentDescription = "更多选项", tint = colors.onSurfaceVariant)
                     }
                 }
                 // Dates are the wide stub; a gap keeps "10–22 OCT" from running into the count
                 // when the list is a narrow pane (measured on a tablet: "10–22 OCT3").
                 Row(Modifier.padding(top = 8.dp, end = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     ticketDateRange(collection.startDate, collection.endDate)?.let { dates ->
-                        Stub("DATES", dates, Modifier.weight(1.6f))
+                        Stub("日期", dates, Modifier.weight(1.6f))
                     }
-                    Stub("PLACES", collection.adventureCount.toString(), Modifier.weight(1f))
+                    Stub("地点", collection.adventureCount.toString(), Modifier.weight(1f))
                 }
             }
         }

@@ -19,8 +19,7 @@ import com.desarrollodroide.adventurelog.core.model.visitLocalDateTime
 import com.desarrollodroide.adventurelog.feature.ui.components.DateTile
 import com.desarrollodroide.adventurelog.feature.ui.components.SegmentedList
 
-private val MONTHS = listOf("JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC")
-private val MONTH_NAMES = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+private val MONTH_NAMES = listOf("1月", "2月", "3月", "4月", "5月", "6月", "7月", "8月", "9月", "10月", "11月", "12月")
 
 /** "5 Jul 2026", from an ISO date or date-time; the raw value when it is not one. */
 internal fun longDate(iso: String): String {
@@ -52,7 +51,7 @@ private fun VisitRow(visit: Visit, highlighted: Boolean) {
     val start = visitLocalDateTime(visit.startDate, zone)
     val end = visitLocalDateTime(visit.endDate, zone)
     val parts = start?.substringBefore('T')?.split("-").orEmpty()
-    val month = parts.getOrNull(1)?.toIntOrNull()?.let { MONTHS.getOrNull(it - 1) }
+    val month = parts.getOrNull(1)?.toIntOrNull()?.let { MONTH_NAMES.getOrNull(it - 1) }
     val day = parts.getOrNull(2)?.toIntOrNull()
 
     Row(
@@ -64,16 +63,16 @@ private fun VisitRow(visit: Visit, highlighted: Boolean) {
         Column(Modifier.weight(1f)) {
             Text(
                 text = when {
-                    start == null -> "No date"
+                    start == null -> "无日期"
                     allDay -> longDate(start)
                     // With its time: a timed visit showed only its dates once (measured).
-                    else -> "From ${visitBoundText(start)}"
+                    else -> "自 ${visitBoundText(start)}"
                 },
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold
             )
             val detail = listOfNotNull(
-                if (allDay) "All day" else end?.let { "To ${visitBoundText(it)}" },
+                if (allDay) "全天" else end?.let { "至 ${visitBoundText(it)}" },
                 visit.timezone?.takeIf { it.isNotBlank() }?.substringAfterLast('/')?.replace('_', ' '),
             ).joinToString(" · ")
             if (detail.isNotEmpty()) {

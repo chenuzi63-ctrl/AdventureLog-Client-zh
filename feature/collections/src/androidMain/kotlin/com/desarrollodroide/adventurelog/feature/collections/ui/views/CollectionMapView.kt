@@ -67,12 +67,12 @@ fun CollectionMapView(
                         modifier = Modifier.size(40.dp)
                     )
                     Text(
-                        text = "Nothing to put on a map",
+                        text = "暂无可显示在地图上的地点",
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Text(
-                        text = "None of this collection's places has coordinates yet.",
+                        text = "此行程中的地点均尚未设置坐标。",
                         style = MaterialTheme.typography.bodyMedium,
                         textAlign = TextAlign.Center,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -98,8 +98,8 @@ fun CollectionMapView(
 
         if (missing > 0) {
             Text(
-                text = if (missing == 1) "1 place has no coordinates and is not shown"
-                else "$missing places have no coordinates and are not shown",
+                text = if (missing == 1) "有 1 个地点未设置坐标，暂未在地图显示"
+                else "有 $missing 个地点未设置坐标，暂未在地图显示",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

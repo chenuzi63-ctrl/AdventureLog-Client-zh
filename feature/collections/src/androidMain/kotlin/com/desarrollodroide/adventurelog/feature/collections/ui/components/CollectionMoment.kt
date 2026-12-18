@@ -44,9 +44,9 @@ fun collectionMoment(start: String?, end: String?, today: LocalDate): Collection
     val from = day(start) ?: return CollectionMoment(null, null)
     val to = day(end) ?: from
     return when {
-        today < from -> CollectionMoment("PLANNED", (from.toEpochDays() - today.toEpochDays()).toInt())
-        today <= to -> CollectionMoment("HAPPENING NOW", null)
-        else -> CollectionMoment("COMPLETED", null)
+        today < from -> CollectionMoment("计划中", (from.toEpochDays() - today.toEpochDays()).toInt())
+        today <= to -> CollectionMoment("正在进行", null)
+        else -> CollectionMoment("已完成", null)
     }
 }
 
@@ -59,22 +59,20 @@ data class TicketStub(val figure: String, val label: String)
  * many places are in it. Always something, so the ticket always has its stub.
  */
 fun ticketStub(start: String?, end: String?, today: LocalDate, places: Int): TicketStub {
-    val from = day(start) ?: return TicketStub(places.toString(), if (places == 1) "PLACE" else "PLACES")
+    val from = day(start) ?: return TicketStub(places.toString(), "地点")
     val to = day(end) ?: from
     val length = (to.toEpochDays() - from.toEpochDays()).toInt() + 1
     return when {
         today < from -> {
             val days = (from.toEpochDays() - today.toEpochDays()).toInt()
-            TicketStub(days.toString(), if (days == 1) "DAY TO GO" else "DAYS TO GO")
+            TicketStub(days.toString(), "天后出发")
         }
-        today <= to -> TicketStub(((today.toEpochDays() - from.toEpochDays()).toInt() + 1).toString(), "DAY OF $length")
-        else -> TicketStub(length.toString(), if (length == 1) "DAY" else "DAYS")
+        today <= to -> TicketStub(((today.toEpochDays() - from.toEpochDays()).toInt() + 1).toString(), "天 / 共 $length 天")
+        else -> TicketStub(length.toString(), "天")
     }
 }
 
-private val MONTHS = listOf("JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC")
-
-private fun stamp(date: LocalDate) = "${date.day} ${MONTHS[date.month.ordinal]}"
+private fun stamp(date: LocalDate) = "${date.monthNumber}月${date.dayOfMonth}日"
 
 /** "5 SEP → 9 SEP", as the canvas prints a trip's span; one date when it is one day. */
 fun arrowDates(start: String?, end: String?): String? {
@@ -101,7 +99,7 @@ fun AddToCollectionMenu(
     icon: ImageVector = Icons.Filled.Add,
     /** On the itinerary: put something the trip already holds on the day picked. */
     fromTrip: (() -> Unit)? = null,
-    description: String = "Add to collection",
+    description: String = "添加到行程",
     /** The navigation scene the page is in. The menu starts over, closed, when the page moves. */
     scene: Any? = null,
 ) {
@@ -114,12 +112,12 @@ fun AddToCollectionMenu(
         var expanded by rememberSaveable { mutableStateOf(false) }
         BackHandler(expanded) { expanded = false }
         val items: List<Triple<String, ImageVector, () -> Unit>> = listOfNotNull(
-            fromTrip?.let { Triple("From this trip", Icons.Outlined.EventAvailable, it) },
-            Triple("Place", Icons.Outlined.Place, onAddPlace),
-            Triple("Transport", Icons.Outlined.DirectionsBus, onAddTransportation),
-            Triple("Lodging", Icons.Outlined.Hotel, onAddLodging),
-            Triple("Note", Icons.AutoMirrored.Outlined.Notes, onAddNote),
-            Triple("Checklist", Icons.Outlined.Checklist, onAddChecklist),
+            fromTrip?.let { Triple("来自本次行程", Icons.Outlined.EventAvailable, it) },
+            Triple("地点", Icons.Outlined.Place, onAddPlace),
+            Triple("交通", Icons.Outlined.DirectionsBus, onAddTransportation),
+            Triple("住宿", Icons.Outlined.Hotel, onAddLodging),
+            Triple("笔记", Icons.AutoMirrored.Outlined.Notes, onAddNote),
+            Triple("清单", Icons.Outlined.Checklist, onAddChecklist),
         )
         FloatingActionButtonMenu(
             expanded = expanded,

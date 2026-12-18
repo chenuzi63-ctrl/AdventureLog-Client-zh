@@ -55,7 +55,7 @@ fun CollectionsTabs(
     ) {
         CollectionTab.entries.forEach { tab ->
             CollectionTabChip(
-                text = tab.title,
+                text = tab.zhTitle(),
                 count = counts[tab],
                 isSelected = selectedTab == tab,
                 isEnabled = tab.isEnabled,
@@ -146,4 +146,14 @@ private fun CollectionsTabsPreview() {
             CollectionTab.CHECKLISTS to 1
         )
     )
+}
+
+private fun CollectionTab.zhTitle(): String = when (this.title) {
+    "All" -> "全部"
+    "Places" -> "地点"
+    "Transport", "Transportations" -> "交通"
+    "Lodging" -> "住宿"
+    "Notes" -> "笔记"
+    "Checklists" -> "清单"
+    else -> this.title
 }

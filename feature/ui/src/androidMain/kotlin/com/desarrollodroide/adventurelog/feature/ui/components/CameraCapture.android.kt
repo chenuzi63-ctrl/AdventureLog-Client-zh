@@ -89,10 +89,10 @@ fun CameraCapture(
                     size = 56.dp,
                 )
             },
-            title = { Text(text = "Camera permission required", textAlign = TextAlign.Center) },
+            title = { Text(text = "需要相机权限", textAlign = TextAlign.Center) },
             text = {
                 Text(
-                    text = "This app needs camera permission to take photos. Please grant the permission in app settings.",
+                    text = "拍照需要相机权限，请在系统应用设置中开启。",
                     textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -105,7 +105,7 @@ fun CameraCapture(
                     },
                     shapes = ButtonDefaults.shapes(),
                 ) {
-                    Text("OK")
+                    Text("确定")
                 }
             }
         )

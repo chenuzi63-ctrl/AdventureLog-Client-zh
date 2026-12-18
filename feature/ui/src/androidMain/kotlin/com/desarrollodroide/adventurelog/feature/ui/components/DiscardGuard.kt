@@ -66,13 +66,13 @@ fun DiscardChangesDialog(thing: String, isEditing: Boolean, onDiscard: () -> Uni
                 size = 56.dp,
             )
         },
-        title = { Text(if (isEditing) "Discard changes?" else "Discard this $thing?", textAlign = TextAlign.Center) },
+        title = { Text(if (isEditing) "放弃更改？" else "放弃此$thing？", textAlign = TextAlign.Center) },
         text = {
             Text(
                 if (isEditing) {
-                    "The changes you have made will not be saved."
+                    "你所做的修改将不会被保存。"
                 } else {
-                    "Nothing has been created yet, and what you have typed will be lost."
+                    "尚未创建，已输入的内容将会丢失。"
                 },
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth(),
@@ -86,10 +86,10 @@ fun DiscardChangesDialog(thing: String, isEditing: Boolean, onDiscard: () -> Uni
                     containerColor = MaterialTheme.colorScheme.error,
                     contentColor = MaterialTheme.colorScheme.onError,
                 ),
-            ) { Text("Discard") }
+            ) { Text("放弃修改") }
         },
         dismissButton = {
-            TextButton(onClick = onKeepEditing, shapes = ButtonDefaults.shapes()) { Text("Keep editing") }
+            TextButton(onClick = onKeepEditing, shapes = ButtonDefaults.shapes()) { Text("继续编辑") }
         }
     )
 }

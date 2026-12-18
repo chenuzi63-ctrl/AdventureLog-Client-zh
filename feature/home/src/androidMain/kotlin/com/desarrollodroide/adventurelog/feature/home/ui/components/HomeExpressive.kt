@@ -68,19 +68,19 @@ internal fun MapSoFarTiles(stats: UserStats, modifier: Modifier = Modifier) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             ShapeStat(
                 value = stats.visitedCountryCount, total = stats.totalCountries,
-                singular = "country", plural = "countries",
+                singular = "国家", plural = "国家",
                 polygon = MaterialShapes.Cookie9Sided, container = colors.primary, content = colors.onPrimary,
                 modifier = Modifier.weight(1f),
             )
             ShapeStat(
                 value = stats.visitedRegionCount, total = stats.totalRegions,
-                singular = "region", plural = "regions",
+                singular = "地区", plural = "地区",
                 polygon = MaterialShapes.Clover4Leaf, container = colors.tertiaryContainer, content = colors.onTertiaryContainer,
                 modifier = Modifier.weight(1f),
             )
             ShapeStat(
                 value = stats.visitedCityCount, total = stats.totalCities,
-                singular = "city", plural = "cities",
+                singular = "城市", plural = "城市",
                 polygon = MaterialShapes.Sunny, container = colors.secondaryContainer, content = colors.onSecondaryContainer,
                 modifier = Modifier.weight(1f),
             )
@@ -124,14 +124,14 @@ private fun PlacesVisitedCard(visited: Int, total: Int) {
             Column {
                 Text(
                     text = when {
-                        total == 0 -> "nothing saved yet"
-                        remaining == 0 -> "all visited"
-                        else -> "still to visit"
+                        total == 0 -> "暂无收藏"
+                        remaining == 0 -> "全部已打卡"
+                        else -> "待打卡"
                     },
                     style = AdventureType.display(28.sp),
                 )
                 Text(
-                    text = "${visited.groupedThousands()} of ${total.groupedThousands()} visited",
+                    text = "已访 ${visited.groupedThousands()} / ${total.groupedThousands()}",
                     style = MaterialTheme.typography.bodyLarge,
                     color = colors.onPrimaryContainer.copy(alpha = 0.8f),
                 )
@@ -175,7 +175,7 @@ private fun ShapeStat(
             modifier = Modifier.padding(top = 8.dp),
         )
         Text(
-            text = "of ${total.groupedThousands()}",
+            text = "/ ${total.groupedThousands()}",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -210,7 +210,7 @@ internal fun RecentPlacesCarousel(
             Modifier
                 .fillMaxSize()
                 .maskClip(MaterialTheme.shapes.extraLarge)
-                .clickable(role = Role.Button, onClickLabel = "Open") { onClick(location) }
+                .clickable(role = Role.Button, onClickLabel = "打开") { onClick(location) }
                 .clearAndSetSemantics { contentDescription = location.name },
         ) {
             if (photo != null) {

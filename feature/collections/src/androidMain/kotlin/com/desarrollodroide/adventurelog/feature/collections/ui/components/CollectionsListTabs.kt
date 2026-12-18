@@ -74,11 +74,11 @@ fun CollectionsListTabs(
                     .semantics {
                         role = Role.Tab
                         this.selected = selected == tab
-                        contentDescription = if (count > 0) "${tab.label}, $count waiting" else tab.label
+                        contentDescription = if (count > 0) "${tab.zhLabel()}，$count 条待处理" else tab.zhLabel()
                     },
             ) {
                 Text(
-                    text = tab.label,
+                    text = tab.zhLabel(),
                     style = MaterialTheme.typography.labelLarge,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -100,4 +100,11 @@ fun CollectionsListTabs(
             }
         }
     }
+}
+
+private fun CollectionsTab.zhLabel(): String = when (this) {
+    CollectionsTab.MINE -> "我的"
+    CollectionsTab.SHARED -> "共享"
+    CollectionsTab.ARCHIVED -> "已归档"
+    CollectionsTab.INVITES -> "邀请"
 }

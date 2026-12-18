@@ -211,8 +211,8 @@ fun AddEditLocationContent(
                         textAlign = TextAlign.Center
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        OutlinedButton(onClick = onNavigateBack) { Text("Go back") }
-                        Button(onClick = onRetryLoad) { Text("Try again") }
+                        OutlinedButton(onClick = onNavigateBack) { Text("返回") }
+                        Button(onClick = onRetryLoad) { Text("重试") }
                     }
                 }
             }
@@ -254,7 +254,7 @@ fun AddEditLocationContent(
     if (confirmDiscard) {
         // The same question every form asks, in the same Expressive dialog.
         DiscardChangesDialog(
-            thing = "place",
+            thing = "地点",
             isEditing = isEditMode,
             onDiscard = {
                 confirmDiscard = false
@@ -298,7 +298,7 @@ fun AddEditLocationContent(
             Spacer(modifier = Modifier.height(16.dp))
 
             FormHeader(
-                title = if (isEditMode) "Edit place" else "New place",
+                title = if (isEditMode) "编辑地点" else "新建地点",
                 onClose = { leave() },
                 modifier = Modifier.padding(horizontal = 16.dp)
             )
@@ -365,9 +365,9 @@ fun AddEditLocationContent(
         FormActionBar(
             onClick = { onSave(formData) },
             text = when {
-                isSaving -> "Saving…"
-                isEditMode -> "Save changes"
-                else -> "Create place"
+                isSaving -> "保存中…"
+                isEditMode -> "保存修改"
+                else -> "创建地点"
             },
             // Held while a save runs: nothing showed one was under way, and a second tap made a
             // second place.

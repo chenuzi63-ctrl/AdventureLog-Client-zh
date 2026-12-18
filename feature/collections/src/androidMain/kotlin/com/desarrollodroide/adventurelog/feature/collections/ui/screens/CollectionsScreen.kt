@@ -221,12 +221,12 @@ fun CollectionsScreen(
             is CollectionsViewModel.DeleteState.Success -> {
                 onCollectionDeleted(state.collectionId)
                 pagingItems.refresh()
-                snackbarHostState.showSnackbar("Collection deleted successfully")
+                snackbarHostState.showSnackbar("行程已删除")
                 viewModel.clearDeleteState()
             }
 
             is CollectionsViewModel.DeleteState.Error -> {
-                snackbarHostState.showSnackbar("Error: ${state.message}")
+                snackbarHostState.showSnackbar("错误：${state.message}")
                 viewModel.clearDeleteState()
             }
 
@@ -238,8 +238,8 @@ fun CollectionsScreen(
     collectionToDelete?.let { collection ->
         AlertDialog(
             onDismissRequest = { collectionToDelete = null },
-            title = { Text("Delete Collection") },
-            text = { Text("Are you sure you want to delete \"${collection.name}\"? This action cannot be undone.") },
+            title = { Text("删除行程") },
+            text = { Text("确定要删除“${collection.name}”吗？此操作无法撤销。") },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -247,12 +247,12 @@ fun CollectionsScreen(
                         collectionToDelete = null
                     }
                 ) {
-                    Text("Delete", color = MaterialTheme.colorScheme.error)
+                    Text("删除", color = MaterialTheme.colorScheme.error)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { collectionToDelete = null }) {
-                    Text("Cancel")
+                    Text("取消")
                 }
             }
         )
@@ -294,7 +294,7 @@ private fun CollectionsContent(
 ) {
     val pullToRefreshState = rememberPullToRefreshState()
 
-    val handedToShell = rememberShellAction(Icons.Default.Add, "Add collection", onAddCollectionClick)
+    val handedToShell = rememberShellAction(Icons.Default.Add, "新建行程", onAddCollectionClick)
     Scaffold(
         modifier = modifier,
         topBar = {
@@ -316,7 +316,7 @@ private fun CollectionsContent(
                 SimpleSearchBar(
                     searchQuery = searchQuery,
                     onSearchQueryChange = onSearchQueryChange,
-                    placeholder = "Search collections",
+                    placeholder = "搜索行程",
                     modifier = Modifier.weight(1f)
                 )
                 Spacer(Modifier.width(10.dp))
@@ -324,7 +324,7 @@ private fun CollectionsContent(
                 val sheetFilterCount = activeFilterCount - if (tab != CollectionsTab.MINE) 1 else 0
                 SearchBarAction(
                     icon = Icons.Default.Tune,
-                    contentDescription = "Filter and sort",
+                    contentDescription = "筛选与排序",
                     active = sheetFilterCount > 0,
                     badgeCount = sheetFilterCount,
                     onClick = onShowSort
@@ -358,7 +358,7 @@ private fun CollectionsContent(
             ) {
                 Icon(
                     imageVector = Icons.Default.Add,
-                    contentDescription = "Add collection"
+                    contentDescription = "新建行程"
                 )
             }
         },
@@ -424,7 +424,7 @@ private fun CollectionsContent(
                         contentAlignment = Alignment.Center
                     ) {
                         LoadingCard(
-                            message = "Loading collections...",
+                            message = "正在加载行程...",
                             showOverlay = false
                         )
                     }
@@ -570,12 +570,12 @@ private fun EmptyState() {
                 tint = MaterialTheme.colorScheme.primary
             )
             Text(
-                text = "No collections yet",
+                text = "暂无行程",
                 style = MaterialTheme.typography.headlineSmall,
                 color = MaterialTheme.colorScheme.onSurface
             )
             Text(
-                text = "Create your first collection to group the places you visit.",
+                text = "创建你的第一个行程，把想去的地点整理到一起。",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center
@@ -587,10 +587,10 @@ private fun EmptyState() {
 @Composable
 private fun NoSearchResultsState(searchQuery: String, statusFilter: TripStatus? = null) {
     val statusLabel = when (statusFilter) {
-        TripStatus.FOLDER -> "folders"
-        TripStatus.UPCOMING -> "upcoming trips"
-        TripStatus.IN_PROGRESS -> "trips in progress"
-        TripStatus.COMPLETED -> "completed trips"
+        TripStatus.FOLDER -> "文件夹"
+        TripStatus.UPCOMING -> "即将出发的行程"
+        TripStatus.IN_PROGRESS -> "进行中的行程"
+        TripStatus.COMPLETED -> "已完成的行程"
         null -> null
     }
 
@@ -602,10 +602,10 @@ private fun NoSearchResultsState(searchQuery: String, statusFilter: TripStatus? 
             Text(
                 text = when {
                     searchQuery.isNotEmpty() && statusLabel != null ->
-                        "No $statusLabel matching \"$searchQuery\""
-                    searchQuery.isNotEmpty() -> "No results for \"$searchQuery\""
-                    statusLabel != null -> "No $statusLabel"
-                    else -> "Nothing to show"
+                        "未找到匹配“$searchQuery”的$statusLabel"
+                    searchQuery.isNotEmpty() -> "未找到“$searchQuery”的相关结果"
+                    statusLabel != null -> "暂无$statusLabel"
+                    else -> "暂无内容"
                 },
                 style = MaterialTheme.typography.headlineSmall,
                 color = MaterialTheme.colorScheme.onSurface,
@@ -613,9 +613,9 @@ private fun NoSearchResultsState(searchQuery: String, statusFilter: TripStatus? 
             )
             Text(
                 text = if (searchQuery.isNotEmpty()) {
-                    "Try searching with different keywords"
+                    "试试换个关键词搜索"
                 } else {
-                    "Nothing here has that status yet"
+                    "当前状态下暂无行程"
                 },
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -697,14 +697,14 @@ private fun TabContentList(
         }
 
         tab == CollectionsTab.INVITES && content.invites.isEmpty() ->
-            TabEmpty("No invitations", "Collections other people invite you to appear here.")
+            TabEmpty("暂无邀请", "其他人邀请你加入的行程会显示在这里。")
 
         tab != CollectionsTab.INVITES && content.collections.isEmpty() -> TabEmpty(
-            title = if (tab == CollectionsTab.ARCHIVED) "Nothing archived" else "Nothing shared",
+            title = if (tab == CollectionsTab.ARCHIVED) "暂无已归档行程" else "暂无共享行程",
             body = if (tab == CollectionsTab.ARCHIVED) {
-                "Collections you archive are kept here."
+                "你归档的行程会保存在这里。"
             } else {
-                "Collections other people share with you appear here."
+                "其他人分享给你的行程会显示在这里。"
             }
         )
 
@@ -777,7 +777,7 @@ private fun InviteCard(
                 fontWeight = FontWeight.Bold
             )
             Text(
-                text = "Shared by ${invite.ownerDisplayName}",
+                text = "由 ${invite.ownerDisplayName} 分享",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -785,9 +785,9 @@ private fun InviteCard(
                 modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
                 horizontalArrangement = Arrangement.End
             ) {
-                TextButton(onClick = { onRespond(invite, false) }) { Text("Decline") }
+                TextButton(onClick = { onRespond(invite, false) }) { Text("拒绝") }
                 Spacer(Modifier.width(8.dp))
-                Button(onClick = { onRespond(invite, true) }) { Text("Accept") }
+                Button(onClick = { onRespond(invite, true) }) { Text("接受") }
             }
         }
     }

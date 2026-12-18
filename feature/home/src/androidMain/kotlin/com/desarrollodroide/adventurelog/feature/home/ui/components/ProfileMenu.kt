@@ -107,9 +107,9 @@ fun ProfileMenu(
                     // of the five slots in the bottom bar - but it does have to be reachable from
                     // more than the one link on Home.
                     SettingsRow(
-                        title = "Calendar",
+                        title = "日历",
                         icon = Icons.Outlined.CalendarMonth,
-                        supporting = "Everything with a date on it",
+                        supporting = "所有带日期的安排",
                         onClick = {
                             open = false
                             onCalendar()
@@ -118,18 +118,18 @@ fun ProfileMenu(
                     // The web has this as a top-level section; here it sits beside the calendar,
                     // since browsing other travellers is something you do occasionally, not daily.
                     SettingsRow(
-                        title = "People",
+                        title = "旅伴",
                         icon = Icons.Outlined.Group,
-                        supporting = "Travellers with a public profile",
+                        supporting = "公开主页的旅伴",
                         onClick = {
                             open = false
                             onUsers()
                         }
                     )
                     SettingsRow(
-                        title = "Settings",
+                        title = "设置",
                         icon = Icons.Outlined.Settings,
-                        supporting = "Your profile, sign-in and how the app looks",
+                        supporting = "个人资料、登录与外观设置",
                         onClick = {
                             open = false
                             onSettings()
@@ -137,7 +137,7 @@ fun ProfileMenu(
                     )
                     if (serverUrl.isNotBlank()) {
                         SettingsRow(
-                            title = "Server",
+                            title = "服务器",
                             icon = Icons.Outlined.Dns,
                             supporting = serverUrl,
                             showChevron = false
@@ -209,7 +209,7 @@ private fun SignOutRow(onClick: () -> Unit, modifier: Modifier = Modifier) {
                 modifier = Modifier.size(22.dp)
             )
         }
-        Text("Sign out", style = MaterialTheme.typography.bodyLarge, color = colors.error)
+        Text("退出登录", style = MaterialTheme.typography.bodyLarge, color = colors.error)
     }
 }
 
@@ -227,7 +227,7 @@ private fun Avatar(user: UserDetails?, userName: String, serverUrl: String) {
         if (picture != null) {
             Image(
                 painter = rememberAsyncImagePainter(model = picture),
-                contentDescription = "Your account",
+                contentDescription = "你的账号",
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.size(34.dp).clip(CircleShape)
             )

@@ -37,7 +37,7 @@ fun FormHeader(
                 contentColor = MaterialTheme.colorScheme.onSurface,
             ),
         ) {
-            Icon(Icons.Default.Close, contentDescription = "Close")
+            Icon(Icons.Default.Close, contentDescription = "关闭")
         }
         Text(
             text = title,

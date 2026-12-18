@@ -65,7 +65,7 @@ fun TimezoneDropdown(
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
-            text = "Timezone",
+            text = "时区",
             style = MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.Medium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -76,7 +76,7 @@ fun TimezoneDropdown(
             onValueChange = { },
             placeholder = { 
                 Text(
-                    text = "Select timezone",
+                    text = "选择时区",
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             },
@@ -152,7 +152,7 @@ private fun TimezoneBottomSheet(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(text = "Timezone", style = AdventureType.display(34.sp))
+                Text(text = "时区", style = AdventureType.display(34.sp))
                 if (currentTimezone.isNotBlank()) {
                     Text(
                         text = currentTimezone,
@@ -165,14 +165,14 @@ private fun TimezoneBottomSheet(
             StandardSearchField(
                 value = searchQuery,
                 onValueChange = { searchQuery = it },
-                placeholder = "Search timezone..."
+                placeholder = "搜索时区..."
             )
 
             // The device's zone, and the one in use when it is another: the two most often wanted.
             val shortcuts = buildList {
-                add(Triple(systemTimezone, "System default", Icons.Outlined.PhoneAndroid))
+                add(Triple(systemTimezone, "跟随系统", Icons.Outlined.PhoneAndroid))
                 if (currentTimezone.isNotBlank() && currentTimezone != systemTimezone) {
-                    add(Triple(currentTimezone, "Current", Icons.Outlined.History))
+                    add(Triple(currentTimezone, "当前", Icons.Outlined.History))
                 }
             }
             Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(SegmentedListDefaults.Gap)) {

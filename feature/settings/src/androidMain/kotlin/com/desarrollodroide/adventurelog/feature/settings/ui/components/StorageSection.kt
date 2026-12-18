@@ -41,7 +41,7 @@ fun StorageSection(
     onRetry: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    SettingsGroup(title = "Media storage", modifier = modifier) {
+    SettingsGroup(title = "媒体存储", modifier = modifier) {
         val usage = state.usage
         when {
             state.isLoading && usage == null -> Row(
@@ -52,11 +52,11 @@ fun StorageSection(
             }
 
             usage == null -> SettingsRow(
-                title = "Storage usage unavailable",
+                title = "无法获取存储空间信息",
                 supporting = state.error,
                 tint = MaterialTheme.colorScheme.error,
                 showChevron = false,
-                trailing = { TextButton(onClick = onRetry, shapes = ButtonDefaults.shapes()) { Text("Retry") } }
+                trailing = { TextButton(onClick = onRetry, shapes = ButtonDefaults.shapes()) { Text("重试") } }
             )
 
             else -> UsageBody(usage)
@@ -75,15 +75,15 @@ fun StorageSection(
 @Composable
 private fun UsageBody(usage: MediaUsage) {
     val slices = listOf(
-        Slice("Images", usage.imagesBytes, usage.imagesFiles, MaterialTheme.colorScheme.primary),
+        Slice("图片", usage.imagesBytes, usage.imagesFiles, MaterialTheme.colorScheme.primary),
         Slice(
-            "Attachments",
+            "附件",
             usage.attachmentsBytes,
             usage.attachmentsFiles,
             MaterialTheme.colorScheme.tertiary
         ),
         Slice(
-            "Profile picture",
+            "头像",
             usage.profilePicsBytes,
             usage.profilePicsFiles,
             MaterialTheme.colorScheme.secondary
@@ -99,10 +99,10 @@ private fun UsageBody(usage: MediaUsage) {
         )
         Text(
             text = buildString {
-                append(if (limit == null) "used, no limit set" else "of ${formatBytes(limit)} used")
+                append(if (limit == null) "已用（无配额限制）" else "/ ${formatBytes(limit)} 已用")
                 append(" · ")
                 append(grouped(usage.totalFiles))
-                append(if (usage.totalFiles == 1) " file" else " files")
+                append(" 个文件")
             },
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant

@@ -118,7 +118,7 @@ private fun CountryPlaceholder() {
         contentAlignment = Alignment.Center
     ) {
         Text(
-            text = "Pick a country to see its regions here.",
+            text = "选择一个国家以查看其地区。",
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center

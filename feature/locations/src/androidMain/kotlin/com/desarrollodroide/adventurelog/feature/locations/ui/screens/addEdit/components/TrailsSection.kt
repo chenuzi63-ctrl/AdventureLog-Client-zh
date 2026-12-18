@@ -58,7 +58,7 @@ fun TrailsSection(
     var link by remember { mutableStateOf("") }
 
     SectionCard(
-        title = "Trails (${formData.trails.size})",
+        title = "轨迹 (${formData.trails.size})",
         icon = Icons.Outlined.Hiking,
         expanded = expanded,
         onExpandedChange = { expanded = it },
@@ -68,7 +68,7 @@ fun TrailsSection(
             StyledTextField(
                 value = name,
                 onValueChange = { name = it },
-                label = "Trail name",
+                label = "轨迹名称",
                 icon = Icons.Outlined.Hiking,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next)
             )
@@ -76,7 +76,7 @@ fun TrailsSection(
             StyledTextField(
                 value = link,
                 onValueChange = { link = it },
-                label = "External link (AllTrails, Trailforks, ...)",
+                label = "外部链接（AllTrails、两步路等）",
                 icon = Icons.Outlined.Link,
                 keyboardOptions = KeyboardOptions(
                     keyboardType = KeyboardType.Uri,
@@ -108,7 +108,7 @@ fun TrailsSection(
                 ) {
                     Icon(
                         imageVector = Icons.Default.Add,
-                        contentDescription = "Add trail"
+                        contentDescription = "添加轨迹"
                     )
                 }
             }
@@ -183,7 +183,7 @@ private fun TrailRow(
             IconButton(onClick = onRemove, shapes = IconButtonDefaults.shapes()) {
                 Icon(
                     imageVector = Icons.Default.Delete,
-                    contentDescription = "Remove trail",
+                    contentDescription = "移除轨迹",
                     tint = MaterialTheme.colorScheme.error,
                     modifier = Modifier.size(20.dp)
                 )

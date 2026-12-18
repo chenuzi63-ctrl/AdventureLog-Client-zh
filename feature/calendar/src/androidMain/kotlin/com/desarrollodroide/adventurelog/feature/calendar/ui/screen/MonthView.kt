@@ -94,8 +94,8 @@ fun spannedDays(days: List<CalendarDay>): Set<LocalDate> = buildSet {
 }
 
 private val MONTH_NAMES = listOf(
-    "January", "February", "March", "April", "May", "June",
-    "July", "August", "September", "October", "November", "December",
+    "1月", "2月", "3月", "4月", "5月", "6月",
+    "7月", "8月", "9月", "10月", "11月", "12月",
 )
 
 /** Agenda | Month, as a connected pair of toggle buttons. */
@@ -104,7 +104,7 @@ private val MONTH_NAMES = listOf(
 fun CalendarModeToggle(mode: CalendarMode, onMode: (CalendarMode) -> Unit, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
-        listOf(CalendarMode.AGENDA to "Agenda", CalendarMode.MONTH to "Month").forEachIndexed { index, (value, label) ->
+        listOf(CalendarMode.AGENDA to "日程列表", CalendarMode.MONTH to "月视图").forEachIndexed { index, (value, label) ->
             ToggleButton(
                 checked = mode == value,
                 onCheckedChange = { if (it) onMode(value) },
@@ -157,14 +157,14 @@ fun MonthView(state: CalendarUiState, onOpen: (EventTarget) -> Unit, modifier: M
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 6.dp, top = 6.dp, bottom = 8.dp)) {
             Text("${MONTH_NAMES[month - 1]} $year", style = AdventureType.display(28.sp), modifier = Modifier.weight(1f))
             FilledTonalIconButton(onClick = { shift(-1) }) {
-                Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "Previous month")
+                Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "上个月")
             }
             FilledTonalIconButton(onClick = { shift(1) }) {
-                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Next month")
+                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "下个月")
             }
         }
         Row(Modifier.fillMaxWidth().padding(bottom = 6.dp)) {
-            listOf("MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN").forEach {
+            listOf("一", "二", "三", "四", "五", "六", "日").forEach {
                 Text(
                     it, modifier = Modifier.weight(1f).clearAndSetSemantics { }, textAlign = TextAlign.Center,
                     fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, color = colors.onSurfaceVariant,
@@ -200,7 +200,7 @@ fun MonthView(state: CalendarUiState, onOpen: (EventTarget) -> Unit, modifier: M
                             // The chosen day springs up inside a cookie from Material's shape library;
                             // today keeps a ring when something else is chosen.
                             val grow by animateFloatAsState(
-                                if (isSelected) 1f else 0f, MaterialTheme.motionScheme.fastSpatialSpec(), label = "day"
+                                if (isSelected) 1f else 0f, MaterialTheme.motionScheme.fastSpatialSpec(), label = "天"
                             )
                             if (grow > 0f) {
                                 Box(
@@ -257,7 +257,7 @@ fun MonthView(state: CalendarUiState, onOpen: (EventTarget) -> Unit, modifier: M
             )
             val events = byDate[day]?.events.orEmpty()
             if (events.isEmpty()) {
-                Text("Nothing on this day.", style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+                Text("这一天还没有安排。", style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
             } else {
                 Column(verticalArrangement = Arrangement.spacedBy(SegmentedListDefaults.Gap)) {
                     events.forEachIndexed { i, event -> EventCard(event, onOpen, SegmentedListDefaults.shapeFor(i, events.size)) }

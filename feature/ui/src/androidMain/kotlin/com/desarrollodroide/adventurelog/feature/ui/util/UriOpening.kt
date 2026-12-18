@@ -20,4 +20,4 @@ fun UriHandler.tryOpenUri(uri: String): Boolean = try {
  */
 fun UriHandler.tryOpenWebLink(url: String): Boolean = isWebLink(url) && tryOpenUri(url.trim())
 
-const val CANNOT_OPEN_LINK = "Nothing on this device can open this link."
+const val CANNOT_OPEN_LINK = "此设备上没有可打开该链接的应用。"

@@ -133,19 +133,19 @@ fun LocalNetworkGate(storedServerUrl: suspend () -> String?, content: @Composabl
         }
         AlertDialog(
             onDismissRequest = { open = true },
-            title = { Text("Your server is on the local network") },
+            title = { Text("你的服务器位于局域网内") },
             text = {
                 Text(
-                    "Android only lets AdventureLog reach it with the Nearby devices permission. " +
-                        "Without it, nothing will load."
+                    "Android 需要「附近设备」权限才能让 AdventureLog 访问局域网服务器。" +
+                        "未授权将无法加载数据。"
                 )
             },
             confirmButton = {
                 Button(onClick = { openAppSettings(context) }, shapes = ButtonDefaults.shapes()) {
-                    Text("Open settings")
+                    Text("打开设置")
                 }
             },
-            dismissButton = { TextButton(onClick = { open = true }) { Text("Not now") } },
+            dismissButton = { TextButton(onClick = { open = true }) { Text("暂不") } },
         )
         return
     }

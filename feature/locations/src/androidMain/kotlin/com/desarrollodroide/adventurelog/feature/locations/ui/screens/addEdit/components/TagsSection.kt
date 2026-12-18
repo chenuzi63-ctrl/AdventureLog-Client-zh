@@ -49,7 +49,7 @@ fun TagsSection(
     val shown = formData.tags.userTags()
 
     SectionCard(
-        title = "Tags (${shown.size})",
+        title = "标签 (${shown.size})",
         icon = Icons.Outlined.Tag,
         expanded = expanded,
         onExpandedChange = { expanded = it }
@@ -68,7 +68,7 @@ fun TagsSection(
                     StyledTextField(
                         value = tagInput,
                         onValueChange = { tagInput = it },
-                        label = "Add tag",
+                        label = "添加标签",
                         icon = Icons.Outlined.Tag,
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(
@@ -102,7 +102,7 @@ fun TagsSection(
                 ) {
                     Icon(
                         imageVector = Icons.Default.Add,
-                        contentDescription = "Add tag",
+                        contentDescription = "添加标签",
                         tint = MaterialTheme.colorScheme.onPrimary,
                         modifier = Modifier.size(24.dp)
                     )
@@ -131,7 +131,7 @@ fun TagsSection(
                 }
             } else {
                 Text(
-                    text = "No tags added",
+                    text = "暂无标签",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(vertical = 8.dp)

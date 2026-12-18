@@ -48,7 +48,7 @@ fun LocationTransportationSection(
     var showToLocationSearch by remember { mutableStateOf(false) }
 
     SectionCard(
-        title = "Location information",
+        title = "位置信息",
         icon = Icons.Outlined.LocationOn,
         expanded = expanded,
         onExpandedChange = { expanded = it }
@@ -67,7 +67,7 @@ fun LocationTransportationSection(
                     onValueChange = { 
                         onFormDataChange(formData.copy(fromLocation = it))
                     },
-                    label = "From location",
+                    label = "出发地点",
                     icon = Icons.Outlined.FlightTakeoff,
                     modifier = Modifier.weight(1f)
                 )
@@ -78,7 +78,7 @@ fun LocationTransportationSection(
                     shapes = IconButtonDefaults.shapes(),
                     modifier = Modifier.size(56.dp),
                 ) {
-                    Icon(Icons.Outlined.Search, contentDescription = "Search location")
+                    Icon(Icons.Outlined.Search, contentDescription = "搜索地点")
                 }
             }
 
@@ -93,7 +93,7 @@ fun LocationTransportationSection(
                     onValueChange = { 
                         onFormDataChange(formData.copy(toLocation = it))
                     },
-                    label = "To location",
+                    label = "目的地点",
                     icon = Icons.Outlined.FlightLand,
                     modifier = Modifier.weight(1f)
                 )
@@ -104,12 +104,12 @@ fun LocationTransportationSection(
                     shapes = IconButtonDefaults.shapes(),
                     modifier = Modifier.size(56.dp),
                 ) {
-                    Icon(Icons.Outlined.Search, contentDescription = "Search location")
+                    Icon(Icons.Outlined.Search, contentDescription = "搜索地点")
                 }
             }
 
             Text(
-                text = "Route map",
+                text = "路线地图",
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurface
             )

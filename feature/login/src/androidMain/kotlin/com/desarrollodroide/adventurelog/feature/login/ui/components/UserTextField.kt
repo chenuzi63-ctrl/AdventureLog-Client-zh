@@ -25,10 +25,10 @@ fun UserTextField(
     LoginField(
         value = user,
         onValueChange = onUserChange,
-        label = "Username",
+        label = "用户名",
         icon = Icons.Outlined.Person,
         isError = userError,
-        errorText = "Invalid username",
+        errorText = "用户名无效",
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
     )
 }

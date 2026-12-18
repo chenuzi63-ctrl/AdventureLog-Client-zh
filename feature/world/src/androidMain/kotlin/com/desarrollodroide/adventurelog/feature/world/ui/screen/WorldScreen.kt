@@ -130,7 +130,7 @@ private fun WorldScreenContent(
                     contentAlignment = Alignment.Center
                 ) {
                     LoadingCard(
-                        message = "Loading countries...",
+                        message = "正在加载国家列表...",
                         showOverlay = false
                     )
                 }
@@ -172,13 +172,13 @@ private fun WorldScreenContent(
                             SimpleSearchBar(
                                 searchQuery = uiState.searchQuery,
                                 onSearchQueryChange = onSearchQueryChange,
-                                placeholder = "Search countries",
+                                placeholder = "搜索国家 / 地区",
                                 modifier = Modifier.weight(1f)
                             )
                             Spacer(Modifier.width(10.dp))
                             SearchBarAction(
                                 icon = Icons.Default.Map,
-                                contentDescription = "Map view",
+                                contentDescription = "地图视图",
                                 onClick = onMapClick
                             )
                         }
@@ -287,7 +287,7 @@ private fun FilterChipsRow(
             ) {
                 Icon(
                     imageVector = Icons.Default.FilterList,
-                    contentDescription = "Filter",
+                    contentDescription = "筛选",
                     modifier = Modifier
                         .padding(start = 16.dp)
                         .size(24.dp),
@@ -366,10 +366,10 @@ private fun EmptyState(
             )
             Text(
                 text = when {
-                    searchQuery.isNotEmpty() && hasFilters -> "No countries found for \"$searchQuery\" with current filters"
-                    searchQuery.isNotEmpty() -> "No countries found for \"$searchQuery\""
-                    hasFilters -> "No countries found with current filters"
-                    else -> "No countries available"
+                    searchQuery.isNotEmpty() && hasFilters -> "当前筛选下未找到匹配“$searchQuery”的国家"
+                    searchQuery.isNotEmpty() -> "未找到匹配“$searchQuery”的国家"
+                    hasFilters -> "当前筛选下未找到国家"
+                    else -> "暂无国家数据"
                 },
                 style = MaterialTheme.typography.headlineSmall,
                 color = MaterialTheme.colorScheme.onSurface,
@@ -377,8 +377,8 @@ private fun EmptyState(
             )
             Text(
                 text = when {
-                    hasFilters -> "Try adjusting your filters or search terms"
-                    else -> "Try searching with different keywords"
+                    hasFilters -> "试试调整筛选条件或搜索词"
+                    else -> "试试换个关键词搜索"
                 },
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,

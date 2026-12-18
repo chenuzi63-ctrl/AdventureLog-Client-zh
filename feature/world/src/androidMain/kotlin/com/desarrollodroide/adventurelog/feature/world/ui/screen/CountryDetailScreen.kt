@@ -117,7 +117,7 @@ fun CountryDetailScreen(
                     textAlign = TextAlign.Center
                 )
                 Spacer(Modifier.height(8.dp))
-                TextButton(onClick = viewModel::retry) { Text("Try again") }
+                TextButton(onClick = viewModel::retry) { Text("重试") }
             }
 
             else -> ContentColumn {
@@ -147,7 +147,7 @@ fun CountryDetailScreen(
                                     contentColor = MaterialTheme.colorScheme.onSurface
                                 )
                             ) {
-                                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
                             }
                         }
                     }
@@ -166,7 +166,7 @@ fun CountryDetailScreen(
                             SimpleSearchBar(
                                 searchQuery = state.searchQuery,
                                 onSearchQueryChange = viewModel::onSearchQueryChanged,
-                                placeholder = "Search regions",
+                                placeholder = "搜索省 / 州",
                                 modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)
                             )
                         }
@@ -175,7 +175,7 @@ fun CountryDetailScreen(
                     if (state.regions.isEmpty()) {
                         item(span = { GridItemSpan(maxLineSpan) }) {
                             Text(
-                                text = "This country has no regions listed.",
+                                text = "该国家暂无下级地区列表。",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(vertical = 24.dp)
@@ -245,7 +245,7 @@ private fun CountryHeader(
                     Text(visited.toString(), style = AdventureType.display(56.sp), color = colors.inversePrimary)
                     Text("/ $total", style = AdventureType.display(26.sp), color = colors.inverseOnSurface.copy(alpha = 0.7f),
                         modifier = Modifier.padding(bottom = 6.dp))
-                    Text("regions visited", style = MaterialTheme.typography.bodyMedium,
+                    Text("个已访地区", style = MaterialTheme.typography.bodyMedium,
                         color = colors.inverseOnSurface.copy(alpha = 0.7f), modifier = Modifier.padding(bottom = 9.dp))
                 }
                 LinearWavyProgressIndicator(
@@ -289,7 +289,7 @@ private fun RegionCard(row: RegionRow, shape: androidx.compose.ui.graphics.Shape
                 )
                 if (row.region.numCities > 0) {
                     Text(
-                        text = if (row.region.numCities == 1) "1 city" else "${row.region.numCities} cities",
+                        text = "${row.region.numCities} 座城市",
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.onSurfaceVariant
                     )
@@ -321,6 +321,6 @@ private fun VisitedPill(visited: Boolean) {
         horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         if (visited) Icon(Icons.Default.Check, contentDescription = null, tint = ink, modifier = Modifier.size(16.dp))
-        Text(if (visited) "Visited" else "Mark visited", style = MaterialTheme.typography.labelLarge, color = ink)
+        Text(if (visited) "已去过" else "标记为已去过", style = MaterialTheme.typography.labelLarge, color = ink)
     }
 }

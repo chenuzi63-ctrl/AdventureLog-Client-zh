@@ -26,7 +26,7 @@ class AndroidPlatformActions(private val context: Context) : PlatformActions {
     override fun sendFeedbackEmail(): Boolean {
         val intent = Intent(Intent.ACTION_SENDTO).apply {
             data = Uri.parse("mailto:$FEEDBACK_ADDRESS")
-            putExtra(Intent.EXTRA_SUBJECT, "AdventureLog feedback")
+            putExtra(Intent.EXTRA_SUBJECT, "AdventureLog 意见反馈")
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         return try {
@@ -42,7 +42,7 @@ class AndroidPlatformActions(private val context: Context) : PlatformActions {
             val packageInfo = context.packageManager.getPackageInfo(context.packageName, 0)
             "${packageInfo.versionName} (${packageInfo.versionCode})"
         } catch (e: PackageManager.NameNotFoundException) {
-            "Unknown"
+            "未知"
         }
     }
 }

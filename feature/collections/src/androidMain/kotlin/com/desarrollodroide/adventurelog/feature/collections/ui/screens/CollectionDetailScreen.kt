@@ -204,7 +204,7 @@ fun CollectionDetailScreen(
                 viewModel.clearDeleteState()
             }
             is DeleteState.Error -> {
-                snackbarHostState.showSnackbar("Error: ${state.message}")
+                snackbarHostState.showSnackbar("错误：${state.message}")
                 viewModel.clearDeleteState()
             }
             else -> {}
@@ -215,11 +215,11 @@ fun CollectionDetailScreen(
     LaunchedEffect(updateCollectionsState) {
         when (val state = updateCollectionsState) {
             is UpdateCollectionsState.Success -> {
-                snackbarHostState.showSnackbar("Collections updated successfully")
+                snackbarHostState.showSnackbar("行程已更新")
                 viewModel.clearUpdateCollectionsState()
             }
             is UpdateCollectionsState.Error -> {
-                snackbarHostState.showSnackbar("Error updating collections: ${state.message}")
+                snackbarHostState.showSnackbar("更新行程失败：${state.message}")
                 viewModel.clearUpdateCollectionsState()
             }
             else -> {}
@@ -250,7 +250,7 @@ fun CollectionDetailScreen(
             }
             uiState.errorMessage != null -> {
                 Text(
-                    text = "Error: ${uiState.errorMessage}",
+                    text = "错误：${uiState.errorMessage}",
                     modifier = Modifier
                         .align(Alignment.Center)
                         .padding(16.dp),
@@ -354,7 +354,7 @@ fun CollectionDetailScreen(
                 onAddChecklist = { onAddChecklist(collectionId) },
                 modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding(),
                 fromTrip = addToItineraryDay,
-                description = "Add to ${addLabel(itinerary.days.firstOrNull { it.dayNumber == itineraryDay })}",
+                description = "添加到${addLabel(itinerary.days.firstOrNull { it.dayNumber == itineraryDay })}",
                 scene = scene,
             )
         }
@@ -582,7 +582,7 @@ fun CollectionDetailContent(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "Places",
+                            text = "地点",
                             style = MaterialTheme.typography.headlineSmall,
                             fontWeight = FontWeight.Bold
                         )
@@ -592,7 +592,7 @@ fun CollectionDetailContent(
                         IconButton(onClick = onAddPlace) {
                             Icon(
                                 imageVector = Icons.Default.Add,
-                                contentDescription = "Add place"
+                                contentDescription = "添加地点"
                             )
                         }
                     }
@@ -620,12 +620,12 @@ fun CollectionDetailContent(
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                                 Text(
-                                    text = "No places in this collection yet",
+                                    text = "这个行程里还没有地点",
                                     style = MaterialTheme.typography.titleMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                                 Text(
-                                    text = "Tap + to add a new one, or add a place you already have from its menu in Places.",
+                                    text = "点击 + 新建，或在「地点」页的菜单中把已有地点加入行程。",
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     textAlign = TextAlign.Center
@@ -664,7 +664,7 @@ fun CollectionDetailContent(
                     // sat at the end of every trip without journeys, while Lodging, Notes and
                     // Checklists were left out of All altogether.
                     if (transportations.isNotEmpty()) {
-                        item { TabHeading("Transport", onAdd = onAddTransportation) }
+                        item { TabHeading("交通", onAdd = onAddTransportation) }
                     
                         items(transportations) { transportation ->
                             TransportationItemCard(
@@ -682,15 +682,15 @@ fun CollectionDetailContent(
                     }
 
                     if (collection.lodging.isNotEmpty()) {
-                        item { TabHeading("Lodging", onAdd = onAddLodging) }
+                        item { TabHeading("住宿", onAdd = onAddLodging) }
                         lodgingItems(collection.lodging, onEditLodging, onDeleteLodging)
                     }
                     if (collection.notes.isNotEmpty()) {
-                        item { TabHeading("Notes", onAdd = onAddNote) }
+                        item { TabHeading("笔记", onAdd = onAddNote) }
                         noteItems(collection.notes, onEditNote, onDeleteNote)
                     }
                     if (collection.checklists.isNotEmpty()) {
-                        item { TabHeading("Checklists", onAdd = onAddChecklist) }
+                        item { TabHeading("清单", onAdd = onAddChecklist) }
                         checklistItems(collection.checklists, onEditChecklist, onDeleteChecklist)
                     }
                 }
@@ -704,14 +704,14 @@ fun CollectionDetailContent(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "Transport",
+                            text = "交通",
                             style = MaterialTheme.typography.headlineSmall,
                             fontWeight = FontWeight.Bold
                         )
                         IconButton(onClick = onAddTransportation) {
                             Icon(
                                 imageVector = Icons.Default.Add,
-                                contentDescription = "Add transportation"
+                                contentDescription = "添加交通"
                             )
                         }
                     }
@@ -741,12 +741,12 @@ fun CollectionDetailContent(
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                                 Text(
-                                    text = "No transportations yet",
+                                    text = "暂无交通记录",
                                     style = MaterialTheme.typography.titleMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                                 Text(
-                                    text = "Start adding transportation methods to your collection",
+                                    text = "开始为你的行程添加交通方式",
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     textAlign = TextAlign.Center
@@ -772,27 +772,27 @@ fun CollectionDetailContent(
             }
             
             CollectionTab.LODGING -> {
-                item { TabHeading("Lodging", onAdd = onAddLodging) }
+                item { TabHeading("住宿", onAdd = onAddLodging) }
                 if (collection.lodging.isEmpty()) {
-                    item { EmptyTab("No lodging in this collection yet.") }
+                    item { EmptyTab("该行程还没有住宿记录。") }
                 } else {
                     lodgingItems(collection.lodging, onEditLodging, onDeleteLodging)
                 }
             }
 
             CollectionTab.NOTES -> {
-                item { TabHeading("Notes", onAdd = onAddNote) }
+                item { TabHeading("笔记", onAdd = onAddNote) }
                 if (collection.notes.isEmpty()) {
-                    item { EmptyTab("No notes in this collection yet.") }
+                    item { EmptyTab("该行程还没有笔记。") }
                 } else {
                     noteItems(collection.notes, onEditNote, onDeleteNote)
                 }
             }
 
             CollectionTab.CHECKLISTS -> {
-                item { TabHeading("Checklists", onAdd = onAddChecklist) }
+                item { TabHeading("清单", onAdd = onAddChecklist) }
                 if (collection.checklists.isEmpty()) {
-                    item { EmptyTab("No checklists in this collection yet.") }
+                    item { EmptyTab("该行程还没有清单。") }
                 } else {
                     checklistItems(collection.checklists, onEditChecklist, onDeleteChecklist)
                 }
@@ -820,12 +820,12 @@ fun CollectionDetailContent(
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Text(
-                                text = "Coming Soon",
+                                text = "敬请期待",
                                 style = MaterialTheme.typography.titleMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Text(
-                                text = "${selectedTab.title} functionality will be available in a future update",
+                                text = "${selectedTab.title}功能将在后续版本中上线",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 textAlign = TextAlign.Center
@@ -872,13 +872,13 @@ fun CollectionHeader(
                             contentColor = colors.onSurface
                         )
                     ) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
                     }
                 }
                 Spacer(Modifier.weight(1f))
                 if (onEditCollection != null) {
                     FilledTonalIconButton(onClick = onEditCollection) {
-                        Icon(Icons.Default.Edit, contentDescription = "Edit collection")
+                        Icon(Icons.Default.Edit, contentDescription = "编辑行程")
                     }
                 }
             }
@@ -941,11 +941,11 @@ fun CollectionHeader(
                     Modifier.weight(1f).padding(horizontal = 20.dp, vertical = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Text(dates ?: "No dates", style = AdventureType.display(24.sp))
+                    Text(dates ?: "未设日期", style = AdventureType.display(24.sp))
                     if (checklist != null) {
                         val done = checklist.items.count { it.isChecked }
                         Text(
-                            text = "${checklist.name} \u00b7 $done of ${checklist.items.size}",
+                            text = "${checklist.name} · 已完成 $done/${checklist.items.size}",
                             style = MaterialTheme.typography.bodyMedium,
                             color = colors.onSurfaceVariant,
                             maxLines = 1,
@@ -959,7 +959,7 @@ fun CollectionHeader(
                     } else {
                         val places = collection.locations.size
                         Text(
-                            text = if (places == 1) "1 place" else "$places places",
+                            text = "$places 个地点",
                             style = MaterialTheme.typography.bodyMedium,
                             color = colors.onSurfaceVariant
                         )
@@ -983,7 +983,7 @@ fun CollectionHeader(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable(onClickLabel = "Show the whole description") { expanded = true },
+                        .clickable(onClickLabel = "展开全部描述") { expanded = true },
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -996,7 +996,7 @@ fun CollectionHeader(
                         modifier = Modifier.weight(1f, fill = false)
                     )
                     Text(
-                        text = "More",
+                        text = "更多",
                         style = MaterialTheme.typography.bodyLarge,
                         fontWeight = FontWeight.SemiBold,
                         color = colors.primary
@@ -1012,14 +1012,14 @@ fun CollectionHeader(
             verticalAlignment = Alignment.CenterVertically
         ) {
             MetaChip(
-                text = if (collection.isPublic) "\uD83C\uDF0D Public" else "\uD83D\uDD12 Private",
+                text = if (collection.isPublic) "🌍 公开" else "🔒 私密",
                 // Private is the default, not a problem: the error container shouted it in red at night.
                 tone = ChipTone.NEUTRAL
             )
             // Archived only when it is: "✅ Active" was every trip's default, and beside a
             // COMPLETED status it read as a contradiction.
             if (collection.isArchived) {
-                MetaChip(text = "\uD83D\uDCE6 Archived", tone = ChipTone.NEUTRAL)
+                MetaChip(text = "📦 已归档", tone = ChipTone.NEUTRAL)
             }
         }
     }
@@ -1132,7 +1132,7 @@ fun TransportationItemCard(
                     // Not in itinerary date range tag
                     if (transportation.isNotInItineraryDateRange) {
                         MetaChip(
-                            text = "Not in itinerary date range",
+                            text = "不在日程日期范围内",
                             tone = ChipTone.WARNING
                         )
                     }
@@ -1156,7 +1156,7 @@ fun TransportationItemCard(
                     ) {
                         Icon(
                             imageVector = Icons.Default.MoreVert,
-                            contentDescription = "More options",
+                            contentDescription = "更多选项",
                             tint = Color.White,
                             modifier = Modifier.size(20.dp)
                         )
@@ -1168,7 +1168,7 @@ fun TransportationItemCard(
                     onDismissRequest = { showDropdownMenu = false }
                 ) {
                     DropdownMenuItem(
-                        text = { Text("Edit Transportation") },
+                        text = { Text("编辑交通") },
                         onClick = {
                             onEdit()
                             showDropdownMenu = false
@@ -1178,7 +1178,7 @@ fun TransportationItemCard(
                     DropdownMenuItem(
                         text = {
                             Text(
-                                "Delete",
+                                "删除",
                                 color = Color(0xFFFF3B30)
                             )
                         },
@@ -1196,8 +1196,8 @@ fun TransportationItemCard(
     if (showDeleteDialog) {
         AlertDialog(
             onDismissRequest = { showDeleteDialog = false },
-            title = { Text("Delete Transportation") },
-            text = { Text("Are you sure you want to delete \"${transportation.name}\"? This action cannot be undone.") },
+            title = { Text("删除交通") },
+            text = { Text("确定要删除“${transportation.name}”吗？此操作无法撤销。") },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -1205,12 +1205,12 @@ fun TransportationItemCard(
                         showDeleteDialog = false
                     }
                 ) {
-                    Text("Delete", color = Color(0xFFFF3B30))
+                    Text("删除", color = Color(0xFFFF3B30))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showDeleteDialog = false }) {
-                    Text("Cancel")
+                    Text("取消")
                 }
             }
         )
@@ -1462,7 +1462,7 @@ private fun TabHeading(title: String, onAdd: (() -> Unit)? = null) {
         )
         if (onAdd != null) {
             IconButton(onClick = onAdd) {
-                Icon(imageVector = Icons.Default.Add, contentDescription = "Add $title")
+                Icon(imageVector = Icons.Default.Add, contentDescription = "添加$title")
             }
         }
     }
@@ -1503,8 +1503,8 @@ private fun SimpleEntryCard(
     markdown: String? = null,
     onClick: (() -> Unit)? = null,
     onDelete: (() -> Unit)? = null,
-    /** What the card is, for the confirmation: "note", "checklist", "stay". */
-    kind: String = "item"
+    /** What the card is, for the confirmation. */
+    kind: String = "项目"
 ) {
     // One tap on the bin used to delete it outright. Places, collections and
     // transports all ask first; these now do too.
@@ -1512,14 +1512,14 @@ private fun SimpleEntryCard(
     if (confirmDelete && onDelete != null) {
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
-            title = { Text("Delete this $kind?") },
-            text = { Text("\"$title\" will be deleted. This cannot be undone.") },
+            title = { Text("确定删除此$kind吗？") },
+            text = { Text("“$title”将被删除，此操作无法撤销。") },
             confirmButton = {
                 TextButton(onClick = { confirmDelete = false; onDelete() }) {
-                    Text("Delete", color = MaterialTheme.colorScheme.error)
+                    Text("删除", color = MaterialTheme.colorScheme.error)
                 }
             },
-            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel") } }
+            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("取消") } }
         )
     }
 
@@ -1551,7 +1551,7 @@ private fun SimpleEntryCard(
                     IconButton(onClick = { confirmDelete = true }) {
                         Icon(
                             imageVector = Icons.Default.DeleteOutline,
-                            contentDescription = "Delete",
+                            contentDescription = "删除",
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
@@ -1598,13 +1598,13 @@ private fun LazyListScope.lodgingItems(
         SimpleEntryCard(
             onClick = { onEdit(stay) },
             onDelete = { onDelete(stay) },
-            kind = "stay",
+            kind = "住宿",
             title = stay.name,
             lines = listOfNotNull(
                 stay.location?.takeIf { it.isNotBlank() },
                 lodgingDates(stay.checkIn, stay.checkOut),
                 stay.reservationNumber?.takeIf { it.isNotBlank() }
-                    ?.let { "Reservation $it" }
+                    ?.let { "预订号 $it" }
             ),
             badge = stay.type.replaceFirstChar { c -> c.uppercase() }
         )
@@ -1628,7 +1628,7 @@ private fun LazyListScope.noteItems(
             badge = null,
             onClick = { onEdit(note) },
             onDelete = { onDelete(note) },
-            kind = "note"
+            kind = "笔记"
         )
     }
 }
@@ -1643,12 +1643,12 @@ private fun LazyListScope.checklistItems(
         SimpleEntryCard(
             onClick = { onEdit(checklist) },
             onDelete = { onDelete(checklist) },
-            kind = "checklist",
+            kind = "清单",
             title = checklist.name,
             lines = checklist.items.take(4).map { item ->
                 (if (item.isChecked) "✓ " else "○ ") + item.name
             } + listOfNotNull(
-                "and ${checklist.items.size - 4} more"
+                "还有 ${checklist.items.size - 4} 项"
                     .takeIf { checklist.items.size > 4 }
             ),
             badge = if (checklist.items.isEmpty()) null else "$done / ${checklist.items.size}"

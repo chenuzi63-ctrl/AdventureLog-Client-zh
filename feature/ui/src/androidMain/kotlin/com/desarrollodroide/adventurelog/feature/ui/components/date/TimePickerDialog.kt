@@ -18,7 +18,7 @@ fun TimePickerDialog(
     
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Select time") },
+        title = { Text("选择时间") },
         text = {
             TimePicker(state = timePickerState)
         },
@@ -29,12 +29,12 @@ fun TimePickerDialog(
                 },
                 shapes = ButtonDefaults.shapes()
             ) {
-                Text("OK")
+                Text("确定")
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss, shapes = ButtonDefaults.shapes()) {
-                Text("Cancel")
+                Text("取消")
             }
         }
     )

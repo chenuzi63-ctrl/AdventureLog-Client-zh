@@ -36,7 +36,7 @@ fun RatingBar(
                 modifier = Modifier.size(24.dp)
             )
             Text(
-                text = "Rating",
+                text = "评分",
                 style = MaterialTheme.typography.bodyLarge,
                 fontWeight = FontWeight.Medium,
                 color = MaterialTheme.colorScheme.onSurface
@@ -53,7 +53,7 @@ fun RatingBar(
                 ) {
                     Icon(
                         imageVector = if (i <= rating) Icons.Filled.Star else Icons.Outlined.StarBorder,
-                        contentDescription = "Rating $i",
+                        contentDescription = "评分 $i 星",
                         tint = if (i <= rating) 
                             MaterialTheme.colorScheme.primary 
                         else 

@@ -164,7 +164,7 @@ private fun PlaceholderPane() {
         contentAlignment = Alignment.Center
     ) {
         Text(
-            text = "Pick a place to see it here.",
+            text = "选择一个地点以查看详情。",
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center

@@ -102,7 +102,7 @@ fun BasicInfoSection(
     }
     
     SectionCard(
-        title = "Basic information",
+        title = "基本信息",
         icon = Icons.Outlined.Description,
         expanded = expanded,
         onExpandedChange = { expanded = it },
@@ -114,7 +114,7 @@ fun BasicInfoSection(
             ) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = "Go back",
+                    contentDescription = "返回",
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(20.dp)
                 )
@@ -129,7 +129,7 @@ fun BasicInfoSection(
                 onValueChange = {
                     onFormDataChange(formData.copy(name = it))
                 },
-                label = "Name of the place",
+                label = "地点名称",
                 icon = Icons.Outlined.Title,
                 keyboardOptions = KeyboardOptions(
                     imeAction = ImeAction.Next
@@ -175,7 +175,7 @@ fun BasicInfoSection(
                     onFormDataChange(formData.copy(link = newValue))
                     validateUrl(newValue)
                 },
-                label = "Website link",
+                label = "网站链接",
                 icon = Icons.Outlined.Link,
                 keyboardOptions = KeyboardOptions(
                     keyboardType = KeyboardType.Uri,
@@ -213,19 +213,19 @@ fun BasicInfoSection(
                                 color = LocalContentColor.current
                             )
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text("Generating...")
+                            Text("生成中...")
                         }
                     } else {
                         PrimaryButton(
                             onClick = onGenerateDescription,
-                            text = "Generate Description from Wikipedia",
+                            text = "从维基百科生成简介",
                             enabled = !isGeneratingDescription
                         )
                     }
                 }
             }
             
-            PublicToggleRow(title = "Public place", checked = formData.isPublic,
+            PublicToggleRow(title = "公开地点", checked = formData.isPublic,
                 onCheckedChange = { onFormDataChange(formData.copy(isPublic = it)) }
             )
         }
@@ -258,7 +258,7 @@ private fun PriceField(
                     .replace(',', '.')
                 if (cleaned.count { it == '.' } <= 1) onPriceChange(cleaned)
             },
-            label = "Price",
+            label = "价格",
             icon = Icons.Outlined.Payments,
             keyboardOptions = KeyboardOptions(
                 keyboardType = KeyboardType.Decimal,
@@ -274,7 +274,7 @@ private fun PriceField(
                 Text(text = currency)
                 Icon(
                     imageVector = Icons.Default.ArrowDropDown,
-                    contentDescription = "Choose currency"
+                    contentDescription = "选择货币"
                 )
             }
             DropdownMenu(

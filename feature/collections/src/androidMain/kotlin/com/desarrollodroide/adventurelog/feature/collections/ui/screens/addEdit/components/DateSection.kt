@@ -56,7 +56,7 @@ fun DateSection(
     var showEndDatePicker by remember { mutableStateOf(false) }
     
     SectionCard(
-        title = "Date information",
+        title = "日期信息",
         icon = Icons.Outlined.CalendarMonth,
         expanded = expanded,
         onExpandedChange = { expanded = it }
@@ -67,7 +67,7 @@ fun DateSection(
             // Start date
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    text = "Start date",
+                    text = "开始日期",
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.Medium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -75,7 +75,7 @@ fun DateSection(
                 
                 DateField(
                     date = formData.startDate,
-                    placeholder = "dd/mm/yyyy",
+                    placeholder = "年/月/日",
                     onDateClick = { showStartDatePicker = true }
                 )
             }
@@ -83,7 +83,7 @@ fun DateSection(
             // End date
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    text = "End date",
+                    text = "结束日期",
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.Medium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -91,7 +91,7 @@ fun DateSection(
                 
                 DateField(
                     date = formData.endDate,
-                    placeholder = "dd/mm/yyyy",
+                    placeholder = "年/月/日",
                     onDateClick = { showEndDatePicker = true }
                 )
             }
@@ -138,12 +138,12 @@ fun DateSection(
                         showStartDatePicker = false
                     }
                 ) {
-                    Text("OK")
+                    Text("确定")
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showStartDatePicker = false }, shapes = ButtonDefaults.shapes()) {
-                    Text("Cancel")
+                    Text("取消")
                 }
             }
         ) {
@@ -197,12 +197,12 @@ fun DateSection(
                         showEndDatePicker = false
                     }
                 ) {
-                    Text("OK")
+                    Text("确定")
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showEndDatePicker = false }, shapes = ButtonDefaults.shapes()) {
-                    Text("Cancel")
+                    Text("取消")
                 }
             }
         ) {
@@ -253,7 +253,7 @@ private fun DateField(
         ) {
             Icon(
                 imageVector = Icons.Outlined.CalendarToday,
-                contentDescription = "Select date",
+                contentDescription = "选择日期",
                 modifier = Modifier.size(22.dp)
             )
         }

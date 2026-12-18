@@ -36,11 +36,11 @@ fun VisitedFilterGroup(
     modifier: Modifier = Modifier,
 ) {
     val options = listOf(
-        Triple(VisitedFilter.ALL, "All", counts?.locationCount),
-        Triple(VisitedFilter.VISITED, "Visited", counts?.visitedLocationCount),
+        Triple(VisitedFilter.ALL, "全部", counts?.locationCount),
+        Triple(VisitedFilter.VISITED, "已去过", counts?.visitedLocationCount),
         Triple(
             VisitedFilter.NOT_VISITED,
-            "Planned",
+            "计划去",
             counts?.let { (it.locationCount - it.visitedLocationCount).coerceAtLeast(0) },
         ),
     )
@@ -70,7 +70,7 @@ fun VisitedFilterGroup(
                     .heightIn(min = 48.dp)
                     .semantics {
                         contentDescription = if (count == null) label else {
-                            "$label, $count ${if (count == 1) "place" else "places"}"
+                            "$label，$count 个地点"
                         }
                     },
             ) {

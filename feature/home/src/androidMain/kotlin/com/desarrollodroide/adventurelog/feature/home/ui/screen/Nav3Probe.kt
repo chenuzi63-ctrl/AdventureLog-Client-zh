@@ -44,7 +44,7 @@ internal fun Nav3ListDetailProbe() {
         entryProvider = entryProvider {
             entry<ProbeList>(
                 metadata = ListDetailSceneStrategy.listPane(
-                    detailPlaceholder = { Text("Pick something on the left") }
+                    detailPlaceholder = { Text("请在左侧选择一项") }
                 )
             ) { Text("list") }
 

@@ -146,7 +146,7 @@ fun AdventureDetailScreenRoute(
             ) {
                 Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
                     Text(
-                        text = "Could not load this place",
+                        text = "无法加载该地点",
                         style = MaterialTheme.typography.titleMedium
                     )
                     Spacer(modifier = Modifier.height(8.dp))
@@ -156,7 +156,7 @@ fun AdventureDetailScreenRoute(
                     )
                     Spacer(modifier = Modifier.height(16.dp))
                     Button(onClick = onBackClick) {
-                        Text("Go Back")
+                        Text("返回")
                     }
                 }
             }
@@ -241,7 +241,7 @@ fun AdventureDetailScreen(
                         }
 
                         location.description?.takeIf { it.isNotBlank() }?.let { description ->
-                            DetailSection(title = "About") {
+                            DetailSection(title = "关于") {
                                 AboutBody(description = description)
                             }
                         }
@@ -249,7 +249,7 @@ fun AdventureDetailScreen(
                         // The hero already shows one photograph; the strip is for browsing several and
                         // opening them full screen.
                         if (location.images.size > 1) {
-                            DetailSection(title = "Photos (${location.images.size})") {
+                            DetailSection(title = "照片 (${location.images.size})") {
                                 AdventurePhotosCarousel(images = location.images)
                             }
                         }
@@ -257,7 +257,7 @@ fun AdventureDetailScreen(
                         // A place with a GPX track has a map even without coordinates of its own.
                         val tracks = remember(location) { location.tracks }
                         if (hasCoordinates || tracks.isNotEmpty()) {
-                            DetailSection(title = "Where") {
+                            DetailSection(title = "地点") {
                                 MapBody(
                                     latitude = lat,
                                     longitude = lon,
@@ -269,14 +269,14 @@ fun AdventureDetailScreen(
                         }
 
                         if (location.visits.isNotEmpty()) {
-                            DetailSection(title = if (location.visits.size == 1) "Visit" else "Visits") {
+                            DetailSection(title = if (location.visits.size == 1) "到访" else "到访") {
                                 VisitsSection(visits = location.visits)
                             }
                         }
 
                         // One trip is the TRIP stub above; several are listed here.
                         if (collections.size > 1) {
-                            DetailSection(title = "Collections") {
+                            DetailSection(title = "行程") {
                                 CollectionsSection(
                                     collections = collections,
                                     onCollectionClick = onCollectionClick
@@ -286,7 +286,7 @@ fun AdventureDetailScreen(
 
                         if (location.attachments.isNotEmpty()) {
                             DetailSection(
-                                title = if (location.attachments.size == 1) "Attachment" else "Attachments"
+                                title = if (location.attachments.size == 1) "附件" else "附件"
                             ) {
                                 AttachmentsSection(
                                     attachments = location.attachments,
@@ -297,24 +297,24 @@ fun AdventureDetailScreen(
                         }
 
                         if (location.trails.isNotEmpty()) {
-                            DetailSection(title = if (location.trails.size == 1) "Trail" else "Trails") {
+                            DetailSection(title = if (location.trails.size == 1) "轨迹" else "轨迹") {
                                 TrailsSection(trails = location.trails, onOpenTrail = onOpenLink)
                             }
                         }
 
                         // The short facts that never deserved a heading each: a price, and two dates.
-                        DetailSection(title = "Details") {
+                        DetailSection(title = "详情") {
                             location.price?.let { price ->
                                 val code = location.priceCurrency?.takeIf { it.isNotBlank() }
                                     ?: Currencies.DEFAULT
                                 FactRow(
-                                    label = "Price",
+                                    label = "价格",
                                     value = "${Currencies.formatAmount(price)} $code"
                                 )
                             }
                             // Dates as the rest of the page writes them ("9 Nov 2025"), not ISO.
-                            FactRow(label = "Added", value = longDate(location.createdAt))
-                            FactRow(label = "Last updated", value = longDate(location.updatedAt))
+                            FactRow(label = "已添加", value = longDate(location.createdAt))
+                            FactRow(label = "最近更新", value = longDate(location.updatedAt))
                         }
                     }
                 }

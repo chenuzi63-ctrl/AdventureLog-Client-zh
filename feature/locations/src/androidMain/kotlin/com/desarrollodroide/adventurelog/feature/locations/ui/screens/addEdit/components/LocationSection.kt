@@ -52,7 +52,7 @@ fun LocationSection(
     }
 
     SectionCard(
-        title = "Where it is",
+        title = "位置",
         icon = Icons.Outlined.LocationOn,
         expanded = expanded,
         onExpandedChange = { expanded = it }
@@ -66,7 +66,7 @@ fun LocationSection(
                 onValueChange = {
                     onFormDataChange(formData.copy(location = it))
                 },
-                label = "Location",
+                label = "位置",
                 icon = Icons.Default.LocationOn,
                 singleLine = true
             )
@@ -84,7 +84,7 @@ fun LocationSection(
                             searchQuery = it
                             // Debounced search is handled by LaunchedEffect
                         },
-                        label = "Search the map",
+                        label = "搜索地图",
                         icon = Icons.Default.Search,
                         singleLine = true
                     )
@@ -99,7 +99,7 @@ fun LocationSection(
                                 onSearchLocation(searchQuery)
                                 showSearchResults = true
                             },
-                            text = "Search",
+                            text = "搜索",
                             modifier = Modifier.padding(top = 4.dp)
                         )
                     }
@@ -110,7 +110,7 @@ fun LocationSection(
             if (showSearchResults && locationSearchResults.isNotEmpty()) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
-                        text = "Search results",
+                        text = "搜索结果",
                         style = MaterialTheme.typography.titleSmall,
                         color = MaterialTheme.colorScheme.primary
                     )
@@ -215,16 +215,16 @@ fun LocationSection(
                             verticalArrangement = Arrangement.spacedBy(2.dp)
                         ) {
                             Text(
-                                text = "Location set",
+                                text = "已设置位置",
                                 style = MaterialTheme.typography.titleMedium
                             )
                             Text(
-                                text = "Latitude: ${formData.latitude}",
+                                text = "纬度：${formData.latitude}",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Text(
-                                text = "Longitude: ${formData.longitude}",
+                                text = "经度：${formData.longitude}",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -247,7 +247,7 @@ fun LocationSection(
                         ) {
                             Icon(
                                 imageVector = Icons.Outlined.CleaningServices,
-                                contentDescription = "Clear location",
+                                contentDescription = "清除位置",
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }

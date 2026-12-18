@@ -82,12 +82,12 @@ fun OpenInMapsSheet(
         })
     }
     val copies = buildList {
-        add(MapChoice(Icons.Outlined.ContentCopy, "Copy coordinates") {
+        add(MapChoice(Icons.Outlined.ContentCopy, "复制坐标") {
             clipboard.setText(AnnotatedString(coordinates))
             onDismiss()
         })
         if (!shareUrl.isNullOrBlank()) {
-            add(MapChoice(Icons.Outlined.Link, "Copy link") {
+            add(MapChoice(Icons.Outlined.Link, "复制链接") {
                 clipboard.setText(AnnotatedString(shareUrl))
                 onDismiss()
             })

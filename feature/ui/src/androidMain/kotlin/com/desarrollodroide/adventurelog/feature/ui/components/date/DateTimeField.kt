@@ -34,7 +34,7 @@ fun DateTimeField(
                 onValueChange = { },
                 placeholder = {
                     Text(
-                        text = "dd/mm/yyyy",
+                        text = "年/月/日",
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 },
@@ -52,7 +52,7 @@ fun DateTimeField(
             )
             
             // Date button
-            PickerButton(Icons.Outlined.CalendarToday, "Select date", onDateClick)
+            PickerButton(Icons.Outlined.CalendarToday, "选择日期", onDateClick)
         }
     } else {
         // For timed events, show combined field with two buttons
@@ -70,7 +70,7 @@ fun DateTimeField(
                 onValueChange = { },
                 placeholder = {
                     Text(
-                        text = "dd/mm/yyyy, --:--",
+                        text = "年/月/日, --:--",
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 },
@@ -89,10 +89,10 @@ fun DateTimeField(
             )
             
             // Date button
-            PickerButton(Icons.Outlined.CalendarToday, "Select date", onDateClick)
+            PickerButton(Icons.Outlined.CalendarToday, "选择日期", onDateClick)
             
             // Time button
-            PickerButton(Icons.Outlined.Schedule, "Select time", onTimeClick)
+            PickerButton(Icons.Outlined.Schedule, "选择时间", onTimeClick)
         }
     }
 }

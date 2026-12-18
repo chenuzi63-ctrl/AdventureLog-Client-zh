@@ -31,7 +31,7 @@ fun RememberSessionSection(
             onCheckedChange = null
         )
         Text(
-            text = "Remember me",
+            text = "记住登录状态",
             modifier = Modifier.padding(horizontal = 10.dp)
         )
     }

@@ -78,7 +78,7 @@ internal fun FilterSection(
 @Composable
 internal fun VisitChoice(visitedFilter: VisitedFilter, onChange: (VisitedFilter) -> Unit) {
     ConnectedChoice(
-        options = listOf(VisitedFilter.ALL to "All", VisitedFilter.VISITED to "Visited", VisitedFilter.NOT_VISITED to "Planned"),
+        options = listOf(VisitedFilter.ALL to "全部", VisitedFilter.VISITED to "已去过", VisitedFilter.NOT_VISITED to "计划去"),
         selected = visitedFilter,
         onSelect = onChange,
     )
@@ -146,18 +146,18 @@ internal fun naturalDirection(field: LocationSortField): SortDirection =
     if (field == LocationSortField.NAME || field == LocationSortField.COUNTRY) SortDirection.ASCENDING else SortDirection.DESCENDING
 
 internal fun fieldLabel(field: LocationSortField) = when (field) {
-    LocationSortField.UPDATED_AT -> "Recently updated"
-    LocationSortField.VISIT_DATE -> "Visit date"
-    LocationSortField.NAME -> "Name"
-    LocationSortField.RATING -> "Rating"
-    LocationSortField.COUNTRY -> "Country"
+    LocationSortField.UPDATED_AT -> "最近更新"
+    LocationSortField.VISIT_DATE -> "到访日期"
+    LocationSortField.NAME -> "名称"
+    LocationSortField.RATING -> "评分"
+    LocationSortField.COUNTRY -> "国家"
 }
 
 /** Ascending and descending, said the way the field reads. */
 internal fun directionLabels(field: LocationSortField): Pair<String, String> = when (field) {
     LocationSortField.NAME, LocationSortField.COUNTRY -> "A → Z" to "Z → A"
-    LocationSortField.RATING -> "Lowest first" to "Highest first"
-    LocationSortField.UPDATED_AT, LocationSortField.VISIT_DATE -> "Oldest first" to "Newest first"
+    LocationSortField.RATING -> "从低到高" to "从高到低"
+    LocationSortField.UPDATED_AT, LocationSortField.VISIT_DATE -> "从旧到新" to "从新到旧"
 }
 
 /** Every category a chip with its icon and how many places it holds; several can be on. */
@@ -187,13 +187,13 @@ internal fun CategoryFilterChips(
                 Text(categoriesState.message, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
                 OutlinedButton(onClick = onRetry, shapes = ButtonDefaults.shapes()) {
                     Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Text("Retry", modifier = Modifier.padding(start = 8.dp))
+                    Text("重试", modifier = Modifier.padding(start = 8.dp))
                 }
             }
         }
         is CategoriesState.Success -> if (categoriesState.categories.isEmpty()) {
             Text(
-                "No categories yet",
+                "暂无分类",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -263,13 +263,13 @@ internal fun TagFilterChips(
                 Text(tagsState.message, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
                 OutlinedButton(onClick = onRetry, shapes = ButtonDefaults.shapes()) {
                     Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Text("Retry", modifier = Modifier.padding(start = 8.dp))
+                    Text("重试", modifier = Modifier.padding(start = 8.dp))
                 }
             }
         }
         is TagsState.Ready -> if (tagsState.tags.isEmpty()) {
             Text(
-                "No tags yet. Tags you add to places show up here.",
+                "暂无标签，为地点添加标签后会显示在这里。",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -305,7 +305,7 @@ internal fun TagFilterChips(
 internal fun ManageCategoriesButton(onClick: () -> Unit) {
     TextButton(onClick = onClick, shapes = ButtonDefaults.shapes()) {
         Icon(Icons.Outlined.Tune, contentDescription = null, modifier = Modifier.size(18.dp))
-        Text("Manage", modifier = Modifier.padding(start = 6.dp))
+        Text("管理", modifier = Modifier.padding(start = 6.dp))
     }
 }
 
@@ -336,9 +336,9 @@ internal fun CollectionsSwitchRow(checked: Boolean, onChange: (Boolean) -> Unit)
                 }
             }
             Column(Modifier.weight(1f)) {
-                Text("Places in collections", style = MaterialTheme.typography.titleMedium)
+                Text("行程中的地点", style = MaterialTheme.typography.titleMedium)
                 Text(
-                    "Show the places that belong to a collection too",
+                    "同时显示已加入行程的地点",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

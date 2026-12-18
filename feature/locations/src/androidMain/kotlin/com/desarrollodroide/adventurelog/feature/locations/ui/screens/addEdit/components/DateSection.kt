@@ -53,7 +53,7 @@ fun DateSection(
     ) }
 
     SectionCard(
-        title = "Date information",
+        title = "日期信息",
         icon = Icons.Outlined.CalendarToday,
         expanded = expanded,
         onExpandedChange = { expanded = it }
@@ -62,7 +62,7 @@ fun DateSection(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             // Settings: the timezone and whether the visit is all day.
-            FilterSection("Settings") {
+            FilterSection("设置") {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     // Timezone dropdown
                     TimezoneDropdown(
@@ -85,7 +85,7 @@ fun DateSection(
             // Start date
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    text = "Start date",
+                    text = "开始日期",
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -102,7 +102,7 @@ fun DateSection(
             // End date
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    text = "End date",
+                    text = "结束日期",
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -130,7 +130,7 @@ fun DateSection(
                         modifier = Modifier.size(18.dp)
                     )
                     Text(
-                        text = "Add notes",
+                        text = "添加备注",
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -143,7 +143,7 @@ fun DateSection(
                     },
                     placeholder = {
                         Text(
-                            text = "Add notes about this visit",
+                            text = "添加本次到访备注",
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     },
@@ -182,15 +182,15 @@ fun DateSection(
                         editingVisitIndex = null
                     }
                 },
-                text = if (editingVisitIndex != null) "Update" else "Add",
+                text = if (editingVisitIndex != null) "更新" else "添加",
                 enabled = isFormValid
             )
 
             // Visits section
-            FilterSection("Visits") {
+            FilterSection("到访") {
                 if (formData.visits.isEmpty()) {
                     Text(
-                        text = "No visits added yet",
+                        text = "暂无到访记录",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -272,12 +272,12 @@ fun DateSection(
                         showStartDatePicker = false
                     }
                 ) {
-                    Text("OK")
+                    Text("确定")
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showStartDatePicker = false }, shapes = ButtonDefaults.shapes()) {
-                    Text("Cancel")
+                    Text("取消")
                 }
             }
         ) {
@@ -345,12 +345,12 @@ fun DateSection(
                         showEndDatePicker = false
                     }
                 ) {
-                    Text("OK")
+                    Text("确定")
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showEndDatePicker = false }, shapes = ButtonDefaults.shapes()) {
-                    Text("Cancel")
+                    Text("取消")
                 }
             }
         ) {
@@ -441,7 +441,7 @@ private fun AllDayRow(checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
                 }
             }
             Text(
-                text = "All day",
+                text = "全天",
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.weight(1f)
             )

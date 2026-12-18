@@ -48,7 +48,7 @@ fun AddEditCollectionScreen(
     HideShellChrome()
     val leave = rememberDiscardGuard(
         hasChanges = formData != initialFormData,
-        thing = "collection",
+        thing = "行程",
         isEditing = initialData != null,
         onLeave = onNavigateBack
     )
@@ -65,7 +65,7 @@ fun AddEditCollectionScreen(
             Spacer(modifier = Modifier.height(16.dp))
 
             FormHeader(
-                title = if (initialData != null) "Edit collection" else "New collection",
+                title = if (initialData != null) "编辑行程" else "新建行程",
                 onClose = leave,
                 modifier = Modifier.padding(horizontal = 16.dp)
             )
@@ -86,9 +86,9 @@ fun AddEditCollectionScreen(
         FormActionBar(
             onClick = { onSave(formData) },
             text = when {
-                isSaving -> "Saving…"
-                initialData != null -> "Update Collection"
-                else -> "Create collection"
+                isSaving -> "保存中…"
+                initialData != null -> "更新行程"
+                else -> "创建行程"
             },
             enabled = formData.name.isNotBlank() && !isSaving,
             onCancel = leave

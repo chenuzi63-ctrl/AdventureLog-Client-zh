@@ -174,16 +174,16 @@ fun CategoryTags(
             MetaChip(text = "${it.icon} ${it.displayName}", tone = ChipTone.ACCENT)
         }
         if (!isPublic) {
-            MetaChip(text = "🔒 Private", tone = ChipTone.NEUTRAL) // the default, not a warning
+            MetaChip(text = "🔒 私密", tone = ChipTone.NEUTRAL) // the default, not a warning
         }
         // Both of these are on the web's header and were missing here: whether the place has been
         // visited at all, and how many times.
         if (isVisited) {
-            MetaChip(text = "✅ Visited", tone = ChipTone.POSITIVE)
+            MetaChip(text = "✅ 已去过", tone = ChipTone.POSITIVE)
         }
         if (visitCount > 0) {
             MetaChip(
-                text = if (visitCount == 1) "🎯 1 visit" else "🎯 $visitCount visits",
+                text = if (visitCount == 1) "🎯 1 次到访" else "🎯 $visitCount 次到访",
                 tone = ChipTone.NEUTRAL
             )
         }

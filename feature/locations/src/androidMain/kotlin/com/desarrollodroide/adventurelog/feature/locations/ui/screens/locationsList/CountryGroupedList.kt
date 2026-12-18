@@ -79,7 +79,7 @@ private fun CountryHeading(group: CountryGroup, modifier: Modifier = Modifier) {
     ) {
         flagOf(group.countryCode)?.let { Text(it, fontSize = 24.sp) }
         Text(
-            group.country ?: "Somewhere else",
+            group.country ?: "其他地区",
             style = AdventureType.display(26.sp),
             modifier = Modifier.weight(1f, fill = false),
         )

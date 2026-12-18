@@ -47,9 +47,9 @@ fun InvitesBanner(count: Int, onClick: () -> Unit, modifier: Modifier = Modifier
         Spacer(Modifier.width(14.dp))
         Text(
             text = if (count == 1) {
-                "You have an invitation to a collection"
+                "你收到 1 条行程邀请"
             } else {
-                "You have $count invitations to collections"
+                "你收到 $count 条行程邀请"
             },
             style = MaterialTheme.typography.bodyLarge,
             fontWeight = FontWeight.Medium,

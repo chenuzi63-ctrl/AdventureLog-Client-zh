@@ -67,9 +67,9 @@ fun LegalScreen(initial: LegalDoc, onBack: () -> Unit) {
                             containerColor = colors.surfaceContainerLowest,
                             contentColor = colors.onSurface,
                         ),
-                    ) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
+                    ) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回") }
                     Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
-                        listOf(LegalDoc.TERMS to "Terms", LegalDoc.PRIVACY to "Privacy").forEachIndexed { index, (value, label) ->
+                        listOf(LegalDoc.TERMS to "条款", LegalDoc.PRIVACY to "隐私").forEachIndexed { index, (value, label) ->
                             ToggleButton(
                                 checked = doc == value,
                                 onCheckedChange = { if (it) doc = value },
@@ -88,7 +88,7 @@ fun LegalScreen(initial: LegalDoc, onBack: () -> Unit) {
                 }
                 Spacer(Modifier.height(16.dp))
                 Text(
-                    text = if (doc == LegalDoc.TERMS) "Terms of Use" else "Privacy policy",
+                    text = if (doc == LegalDoc.TERMS) "使用条款" else "隐私政策",
                     style = AdventureType.display(44.sp),
                 )
                 Spacer(Modifier.height(12.dp))

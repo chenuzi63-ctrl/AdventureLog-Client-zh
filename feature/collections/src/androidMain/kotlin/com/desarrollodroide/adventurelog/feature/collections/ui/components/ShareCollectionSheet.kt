@@ -82,7 +82,7 @@ fun ShareCollectionSheet(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(text = "Share", style = AdventureType.display(34.sp))
+                Text(text = "分享", style = AdventureType.display(34.sp))
                 Text(
                     text = collectionName,
                     style = MaterialTheme.typography.bodyMedium,
@@ -135,7 +135,7 @@ fun ShareCollectionSheet(
                     )
                     OutlinedButton(onClick = onRetry, shapes = ButtonDefaults.shapes()) {
                         Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Text("Try again", modifier = Modifier.padding(start = 8.dp))
+                        Text("重试", modifier = Modifier.padding(start = 8.dp))
                     }
                 }
 
@@ -146,9 +146,9 @@ fun ShareCollectionSheet(
                 ) {
                     CookieBadge(icon = Icons.Outlined.Group, container = MaterialTheme.colorScheme.secondaryContainer, content = MaterialTheme.colorScheme.onSecondaryContainer, size = 72.dp)
                     Text(
-                        text = "Nobody else on this server has a public profile, so there is no one " +
-                            "to share with yet. A profile becomes public in that person's own " +
-                            "settings.",
+                        text = "此服务器上暂无其他公开主页的用户，因此暂时无人" +
+                            "可分享。用户可以在各自的" +
+                            "设置中将个人主页设为公开。",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center
@@ -163,20 +163,20 @@ fun ShareCollectionSheet(
                     val rest = state.people - shared.toSet() - invited.toSet()
 
                     if (shared.isNotEmpty()) {
-                        PeopleGroup("Shared with", shared, "Remove", state.busyUuid, onUnshare)
+                        PeopleGroup("已分享给", shared, "移除", state.busyUuid, onUnshare)
                     }
 
                     if (invited.isNotEmpty()) {
                         // Only the invitations sent in this sitting: the server offers no way to
                         // list what is already pending, so claiming to know would be a guess.
-                        PeopleGroup("Invited just now", invited, "Revoke", state.busyUuid, onRevoke)
+                        PeopleGroup("刚刚已邀请", invited, "撤销邀请", state.busyUuid, onRevoke)
                     }
 
                     if (rest.isNotEmpty()) {
                         PeopleGroup(
-                            title = if (shared.isEmpty() && invited.isEmpty()) "People" else "Invite someone else",
+                            title = if (shared.isEmpty() && invited.isEmpty()) "旅伴" else "邀请其他人",
                             people = rest,
-                            actionLabel = "Invite",
+                            actionLabel = "邀请",
                             busyUuid = state.busyUuid,
                             onAction = onInvite
                         )
@@ -267,7 +267,7 @@ private fun PersonRow(
                 Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
                     LoadingIndicator(modifier = Modifier.size(32.dp))
                 }
-            } else if (actionLabel == "Invite") {
+            } else if (actionLabel == "邀请") {
                 Button(onClick = onAction, shapes = ButtonDefaults.shapes()) { Text(actionLabel) }
             } else {
                 // Remove and Revoke undo something: tonal, not the loud fill an invitation gets.

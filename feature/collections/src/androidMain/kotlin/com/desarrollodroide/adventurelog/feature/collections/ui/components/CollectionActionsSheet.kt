@@ -79,22 +79,22 @@ fun CollectionActionsSheet(
     modifier: Modifier = Modifier
 ) {
     val reach = buildList {
-        add(SheetAction(Icons.Outlined.Info, "Open collection", onOpen))
+        add(SheetAction(Icons.Outlined.Info, "打开行程", onOpen))
         if (isOwner) {
-            add(SheetAction(Icons.Outlined.Edit, "Edit collection", onEdit))
-            add(SheetAction(Icons.Outlined.PersonAdd, "Share with people", onShareWithPeople))
+            add(SheetAction(Icons.Outlined.Edit, "编辑行程", onEdit))
+            add(SheetAction(Icons.Outlined.PersonAdd, "分享给旅伴", onShareWithPeople))
         }
-        add(SheetAction(Icons.Outlined.Share, "Share externally", onShare))
+        add(SheetAction(Icons.Outlined.Share, "对外分享", onShare))
     }
     val copies = buildList {
-        if (isOwner) add(SheetAction(Icons.Outlined.ContentCopy, "Duplicate", onDuplicate))
-        add(SheetAction(Icons.Outlined.PictureAsPdf, "Download PDF", onDownloadPdf))
+        if (isOwner) add(SheetAction(Icons.Outlined.ContentCopy, "复制", onDuplicate))
+        add(SheetAction(Icons.Outlined.PictureAsPdf, "导出 PDF", onDownloadPdf))
         if (isOwner) {
-            add(SheetAction(Icons.Outlined.FolderZip, "Export ZIP", onExportZip))
+            add(SheetAction(Icons.Outlined.FolderZip, "导出 ZIP", onExportZip))
             add(
                 SheetAction(
                     icon = if (collection.isArchived) Icons.Outlined.Unarchive else Icons.Outlined.Archive,
-                    label = if (collection.isArchived) "Restore from archive" else "Archive",
+                    label = if (collection.isArchived) "取消归档" else "归档",
                     onClick = onArchive
                 )
             )
@@ -121,7 +121,7 @@ fun CollectionActionsSheet(
 
             if (!isOwner) {
                 Text(
-                    text = "Shared with you. Only its owner can change, share or delete it.",
+                    text = "已共享给你。只有创建者可以修改、分享或删除。",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -131,7 +131,7 @@ fun CollectionActionsSheet(
             ActionGroup(copies)
             if (isOwner) {
                 // Alone, at the end: the one action that cannot be taken back.
-                ActionGroup(listOf(SheetAction(Icons.Outlined.Delete, "Delete", onDelete, destructive = true)))
+                ActionGroup(listOf(SheetAction(Icons.Outlined.Delete, "删除", onDelete, destructive = true)))
             }
         }
     }
@@ -175,8 +175,7 @@ private fun SheetHeader(collection: UltraSlimCollection) {
                 overflow = TextOverflow.Ellipsis
             )
             Text(
-                text = "${collection.adventureCount} " +
-                    if (collection.adventureCount == 1) "place" else "places",
+                text = "${collection.adventureCount} 个地点",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

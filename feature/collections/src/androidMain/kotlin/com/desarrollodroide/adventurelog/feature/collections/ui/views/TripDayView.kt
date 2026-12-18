@@ -165,7 +165,7 @@ fun TripDayBar(
                 ),
                 contentPadding = PaddingValues(horizontal = if (day == null) 12.dp else 14.dp),
                 modifier = Modifier.heightIn(min = if (large) 56.dp else 44.dp).semantics {
-                    if (day == null) contentDescription = "Whole trip"
+                    if (day == null) contentDescription = "整个行程"
                 },
             ) {
                 if (day == null) {
@@ -203,8 +203,8 @@ fun TripDay(day: ItineraryDay, collection: Collection, actions: TripDayActions, 
                 modifier = Modifier.semantics { heading() },
             )
             Text(
-                text = if (day.name.isBlank()) "Day ${day.dayNumber}" else
-                    "Day ${day.dayNumber} · ${TripDates.weekday(day.date, short = false)} ${day.date.dayOfMonth} ${TripDates.month(day.date, short = true)}",
+                text = if (day.name.isBlank()) "第 ${day.dayNumber} 天" else
+                    "第 ${day.dayNumber} 天 · ${TripDates.month(day.date, short = true)}${day.date.dayOfMonth}日 ${TripDates.weekday(day.date, short = false)}",
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.Medium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -325,14 +325,14 @@ private fun Pressable(
                 .combinedClickable(onClick = onClick, onLongClick = if (entryId != null) ({ menu = true }) else null)
                 .semantics {
                     if (entryId != null) {
-                        customActions = listOf(CustomAccessibilityAction("Remove from the plan") { actions.onRemoveEntry(entryId); true })
+                        customActions = listOf(CustomAccessibilityAction("从日程中移除") { actions.onRemoveEntry(entryId); true })
                     }
                 },
         ) { content() }
         if (entryId != null) {
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                 DropdownMenuItem(
-                    text = { Text("Remove from the plan") },
+                    text = { Text("从日程中移除") },
                     onClick = { menu = false; actions.onRemoveEntry(entryId) },
                 )
             }
@@ -431,7 +431,7 @@ private fun LegPill(meters: Double) {
             Icon(Icons.Outlined.Straighten, contentDescription = null, tint = colors.onSurfaceVariant, modifier = Modifier.size(16.dp))
             Text(TripDates.distance(meters), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = colors.onSurface)
             // The phone has no router to ask: this is the distance, never a drive.
-            Text("in a straight line", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Medium, color = colors.onSurfaceVariant)
+            Text("直线距离", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Medium, color = colors.onSurfaceVariant)
         }
     }
 }
@@ -553,7 +553,7 @@ private fun ListCard(list: Checklist) {
     ) {
         Text(list.name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold)
         Text(
-            text = if (list.items.isEmpty()) "Nothing on it yet" else "$done of ${list.items.size} done",
+            text = if (list.items.isEmpty()) "暂无项目" else "已完成 $done / ${list.items.size}",
             style = MaterialTheme.typography.bodyMedium,
             color = colors.onSurfaceVariant,
         )
@@ -572,11 +572,11 @@ private fun EmptyDayCard(actions: TripDayActions) {
             .padding(horizontal = 20.dp, vertical = 22.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Text("Nothing planned yet", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-        Text("A free day, or add places, notes or a list to it.", style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+        Text("暂无计划", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        Text("自由活动日，也可以添加地点、笔记或清单。", style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 10.dp)) {
-            FilledTonalButton(onClick = actions.onAdd, shapes = ButtonDefaults.shapes()) { Text("Add") }
-            OutlinedButton(onClick = actions.onFindNearby, shapes = ButtonDefaults.shapes()) { Text("Find nearby") }
+            FilledTonalButton(onClick = actions.onAdd, shapes = ButtonDefaults.shapes()) { Text("添加") }
+            OutlinedButton(onClick = actions.onFindNearby, shapes = ButtonDefaults.shapes()) { Text("探索周边") }
         }
     }
 }
@@ -622,16 +622,16 @@ private fun plainText(markdown: String): String =
 internal object TripDates {
     fun weekday(date: LocalDate, short: Boolean): String {
         val name = when (date.dayOfWeek.ordinal) {
-            0 -> "Monday"; 1 -> "Tuesday"; 2 -> "Wednesday"; 3 -> "Thursday"
-            4 -> "Friday"; 5 -> "Saturday"; else -> "Sunday"
+            0 -> "周一"; 1 -> "周二"; 2 -> "周三"; 3 -> "周四"
+            4 -> "周五"; 5 -> "周六"; else -> "周日"
         }
         return if (short) name.take(3) else name
     }
 
     fun month(date: LocalDate, short: Boolean): String {
         val name = when (date.month.ordinal) {
-            0 -> "January"; 1 -> "February"; 2 -> "March"; 3 -> "April"; 4 -> "May"; 5 -> "June"
-            6 -> "July"; 7 -> "August"; 8 -> "September"; 9 -> "October"; 10 -> "November"; else -> "December"
+            0 -> "1月"; 1 -> "2月"; 2 -> "3月"; 3 -> "4月"; 4 -> "5月"; 5 -> "6月"
+            6 -> "7月"; 7 -> "8月"; 8 -> "9月"; 9 -> "10月"; 10 -> "11月"; else -> "12月"
         }
         return if (short) name.take(3) else name
     }
@@ -645,21 +645,35 @@ internal object TripDates {
 
     /** "21 min", "4 h 11 min". */
     fun duration(minutes: Long): String {
-        if (minutes < 60) return "${minutes.coerceAtLeast(1)} min"
+        if (minutes < 60) return "${minutes.coerceAtLeast(1)} 分钟"
         val h = minutes / 60
         val m = minutes % 60
-        return if (m == 0L) "$h h" else "$h h $m min"
+        return if (m == 0L) "$h 小时" else "$h 小时 $m 分钟"
     }
 
     /** "Car · 4 h 11 min · 471 km": the kind, how long, how far, where each is known. */
     @OptIn(ExperimentalTime::class)
     fun journeyHeader(journey: Transportation): String {
-        val parts = mutableListOf(journey.type.replaceFirstChar { it.uppercase() })
+        val parts = mutableListOf(typeName(journey.type))
         val from = journey.date?.let { runCatching { Instant.parse(it) }.getOrNull() }
         val to = journey.endDate?.let { runCatching { Instant.parse(it) }.getOrNull() }
         if (from != null && to != null && to > from) parts += duration((to - from).inWholeMinutes)
         journey.distance?.toDoubleOrNull()?.takeIf { it > 0 }?.let { parts += distance(it * 1_000) }
         return parts.joinToString(" · ")
+    }
+
+    fun typeName(type: String): String = when (type.lowercase()) {
+        "plane", "flight", "airplane" -> "飞机"
+        "train" -> "火车"
+        "bus" -> "巴士"
+        "boat", "ship", "ferry" -> "船"
+        "bicycle", "bike" -> "骑行"
+        "motorcycle" -> "摩托车"
+        "taxi" -> "出租车"
+        "subway", "metro" -> "地铁"
+        "walking", "walk" -> "步行"
+        "car", "automobile" -> "汽车"
+        else -> type.replaceFirstChar { it.uppercase() }
     }
 
     /** The journey's kind as an icon: a plane, a train, a boat; a car for the rest. */
@@ -676,4 +690,4 @@ internal object TripDates {
 
 /** What the add sheet calls the day it adds to: "Friday 15", or the whole trip under Trip. */
 internal fun addLabel(day: ItineraryDay?): String =
-    day?.let { "${TripDates.weekday(it.date, short = false)} ${it.date.dayOfMonth}" } ?: "the whole trip"
+    day?.let { "${TripDates.weekday(it.date, short = false)} ${it.date.dayOfMonth} 日" } ?: "整趟行程"

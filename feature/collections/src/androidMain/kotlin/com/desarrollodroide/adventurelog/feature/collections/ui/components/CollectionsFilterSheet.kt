@@ -106,19 +106,19 @@ fun CollectionsFilterSheet(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Filter & sort",
+                    text = "筛选与排序",
                     style = AdventureType.display(34.sp),
                     modifier = Modifier.weight(1f)
                 )
                 if (!isDefault) {
-                    TextButton(onClick = onReset, shapes = ButtonDefaults.shapes()) { Text("Reset") }
+                    TextButton(onClick = onReset, shapes = ButtonDefaults.shapes()) { Text("重置") }
                 }
             }
 
             // Status is computed per collection from its dates, and only the user's own
             // collections come back paged; the shared and archived lists are short and whole.
             if (tab == CollectionsTab.MINE) {
-                SheetSection("Trip status") {
+                SheetSection("行程状态") {
                     // No vertical spacing: the chips' own touch margin already parts the rows.
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         StatusOptions.forEach { (status, label) ->
@@ -143,7 +143,7 @@ fun CollectionsFilterSheet(
                 }
             }
 
-            SheetSection("Sort by") {
+            SheetSection("排序方式") {
                 Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(SegmentedListDefaults.Gap)) {
                     SortFields.forEachIndexed { index, (field, label) ->
                         SortRow(
@@ -158,7 +158,7 @@ fun CollectionsFilterSheet(
                 }
             }
 
-            SheetSection("Direction") {
+            SheetSection("排序方向") {
                 val (ascending, descending) = directionLabels(sortOptions.sortField)
                 ConnectedChoice(
                     // Said the way the field reads, in the same order as Places' sort.
@@ -173,24 +173,24 @@ fun CollectionsFilterSheet(
 
 /** All the status choices, with "everything" first. */
 internal val StatusOptions: List<Pair<TripStatus?, String>> = listOf(
-    null to "All",
-    TripStatus.FOLDER to "📁 Folder",
-    TripStatus.UPCOMING to "🚀 Upcoming",
-    TripStatus.IN_PROGRESS to "🎯 In progress",
+    null to "全部",
+    TripStatus.FOLDER to "📁 文件夹",
+    TripStatus.UPCOMING to "🚀 即将出发",
+    TripStatus.IN_PROGRESS to "🎯 进行中",
     // Not "✓": a chosen chip carries a tick of its own, and it read "✓ ✓ Completed".
-    TripStatus.COMPLETED to "🏁 Completed"
+    TripStatus.COMPLETED to "🏁 已完成"
 )
 
 private val SortFields = listOf(
-    CollectionSortField.UPDATED_AT to "Recently updated",
-    CollectionSortField.START_DATE to "Start date",
-    CollectionSortField.NAME to "Name"
+    CollectionSortField.UPDATED_AT to "最近更新",
+    CollectionSortField.START_DATE to "开始日期",
+    CollectionSortField.NAME to "名称"
 )
 
 /** Ascending and descending as Places says them: "A → Z" for a name, "Newest first" for a date. */
 private fun directionLabels(field: CollectionSortField): Pair<String, String> = when (field) {
     CollectionSortField.NAME -> "A → Z" to "Z → A"
-    CollectionSortField.START_DATE, CollectionSortField.UPDATED_AT -> "Oldest first" to "Newest first"
+    CollectionSortField.START_DATE, CollectionSortField.UPDATED_AT -> "从旧到新" to "从新到旧"
 }
 
 private fun sortIcon(field: CollectionSortField): ImageVector = when (field) {

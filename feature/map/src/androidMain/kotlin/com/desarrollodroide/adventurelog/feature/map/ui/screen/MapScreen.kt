@@ -160,7 +160,7 @@ fun MapScreen(
                     onClick = { showFilterSheet = true },
                     modifier = Modifier.size(48.dp)
                 ) {
-                    Icon(Icons.Default.Layers, contentDescription = "Map layers")
+                    Icon(Icons.Default.Layers, contentDescription = "地图图层")
                 }
             }
             // The regions figure the stats card carried, and why the map may have fewer pins than
@@ -168,8 +168,8 @@ fun MapScreen(
             val regions = uiState.filters.regionCount
             Text(
                 text = listOfNotNull(
-                    if (uiState.regionsLoaded) "$regions ${if (regions == 1) "region" else "regions"} visited" else null,
-                    "only places with coordinates are shown"
+                    if (uiState.regionsLoaded) "已访问 $regions 个地区" else null,
+                    "仅显示已设置坐标的地点"
                 ).joinToString(" \u00b7 ").replaceFirstChar { it.uppercase() },
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,

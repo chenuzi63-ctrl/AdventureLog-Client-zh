@@ -35,7 +35,7 @@ fun LocationMapSection(
     AppMap(
         camera = camera,
         modifier = modifier.fillMaxSize(),
-        markers = listOfNotNull(picked?.let { MapMarker(key = "picked", position = it, title = "Selected location") }),
+        markers = listOfNotNull(picked?.let { MapMarker(key = "picked", position = it, title = "已选位置") }),
         onMapClick = { onMapClick(it.latitude, it.longitude) },
         zoomControls = true,
     )

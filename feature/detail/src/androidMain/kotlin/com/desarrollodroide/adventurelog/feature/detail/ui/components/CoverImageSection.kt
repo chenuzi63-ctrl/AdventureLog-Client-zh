@@ -63,7 +63,7 @@ fun CoverImageWithButtons(
                 model = imageUrl,
                 imageLoader = imageLoader
             ),
-            contentDescription = "Adventure image",
+            contentDescription = "地点照片",
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize()
         )
@@ -82,7 +82,7 @@ fun CoverImageWithButtons(
         ) {
             Icon(
                 imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                contentDescription = "Back",
+                contentDescription = "返回",
                 tint = Color.Black,
                 modifier = Modifier.size(24.dp)
             )
@@ -98,9 +98,9 @@ fun CoverImageWithButtons(
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             if (onEditClick != null) {
-                CoverButton(icon = Icons.Default.Edit, description = "Edit place", onClick = onEditClick)
+                CoverButton(icon = Icons.Default.Edit, description = "编辑地点", onClick = onEditClick)
             }
-            CoverButton(icon = Icons.Default.Share, description = "Share", onClick = onShareClick)
+            CoverButton(icon = Icons.Default.Share, description = "分享", onClick = onShareClick)
         }
     }
 }
@@ -152,13 +152,13 @@ fun CompactPlaceBar(
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (showBack) {
-                BarButton(icon = Icons.AutoMirrored.Filled.ArrowBack, description = "Back", onClick = onBackClick)
+                BarButton(icon = Icons.AutoMirrored.Filled.ArrowBack, description = "返回", onClick = onBackClick)
             }
             Spacer(Modifier.weight(1f))
             if (onEditClick != null) {
-                BarButton(icon = Icons.Outlined.Edit, description = "Edit place", onClick = onEditClick)
+                BarButton(icon = Icons.Outlined.Edit, description = "编辑地点", onClick = onEditClick)
             }
-            BarButton(icon = Icons.Default.Share, description = "Share", onClick = onShareClick)
+            BarButton(icon = Icons.Default.Share, description = "分享", onClick = onShareClick)
         }
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
     }
@@ -225,12 +225,12 @@ fun NoPhotoCard(
         )
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = "No photo yet",
+                text = "暂无照片",
                 style = MaterialTheme.typography.titleMedium
             )
             Spacer(Modifier.height(2.dp))
             Text(
-                text = "Add one in the place editor and it becomes the cover everywhere.",
+                text = "在地点编辑页添加一张照片，它就会成为封面图。",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -240,7 +240,7 @@ fun NoPhotoCard(
             shapes = ButtonDefaults.shapes(),
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
         ) {
-            Text("Add photo", style = MaterialTheme.typography.labelLarge)
+            Text("添加照片", style = MaterialTheme.typography.labelLarge)
         }
     }
 }

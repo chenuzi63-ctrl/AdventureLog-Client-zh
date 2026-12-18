@@ -80,15 +80,15 @@ fun MapFilterSheet(
         ) {
             // What is on, said under the title: it used to be a card of its own above the button.
             val activeFilters = listOfNotNull(
-                "Visited".takeIf { filters.showVisited },
-                "Planned".takeIf { filters.showPlanned },
-                "Regions".takeIf { filters.showRegions },
-                "Cities".takeIf { filters.showCities },
+                "已去过".takeIf { filters.showVisited },
+                "计划去".takeIf { filters.showPlanned },
+                "地区".takeIf { filters.showRegions },
+                "城市".takeIf { filters.showCities },
             )
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text("View Options", style = AdventureType.display(34.sp))
+                Text("视图选项", style = AdventureType.display(34.sp))
                 Text(
-                    text = if (activeFilters.isEmpty()) "Every layer is off" else activeFilters.joinToString(" · "),
+                    text = if (activeFilters.isEmpty()) "所有图层已关闭" else activeFilters.joinToString(" · "),
                     style = MaterialTheme.typography.bodyMedium,
                     color = if (activeFilters.isEmpty()) colors.onSurfaceVariant else colors.primary,
                 )
@@ -97,7 +97,7 @@ fun MapFilterSheet(
             // Categories, as the web keeps them - with how many places each holds, so it is
             // clear which are worth narrowing to.
             if (categoryCounts.isNotEmpty()) {
-                SheetSection("Categories") {
+                SheetSection("分类") {
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -124,11 +124,11 @@ fun MapFilterSheet(
                 }
             }
 
-            SheetSection("Layers") {
+            SheetSection("图层") {
                 Column(verticalArrangement = Arrangement.spacedBy(SegmentedListDefaults.Gap)) {
                     LayerRow(
                         icon = Icons.Default.CheckCircle,
-                        title = "Visited",
+                        title = "已去过",
                         count = filters.visitedCount,
                         isSelected = filters.showVisited,
                         onClick = onToggleVisited,
@@ -138,7 +138,7 @@ fun MapFilterSheet(
                     )
                     LayerRow(
                         icon = Icons.Default.Schedule,
-                        title = "Planned",
+                        title = "计划去",
                         count = filters.plannedCount,
                         isSelected = filters.showPlanned,
                         onClick = onTogglePlanned,
@@ -148,7 +148,7 @@ fun MapFilterSheet(
                     )
                     LayerRow(
                         icon = Icons.Default.Map,
-                        title = "Visited regions",
+                        title = "已访地区",
                         count = filters.regionCount,
                         isSelected = filters.showRegions,
                         onClick = onToggleShowRegions,
@@ -158,7 +158,7 @@ fun MapFilterSheet(
                     )
                     LayerRow(
                         icon = Icons.Default.LocationCity,
-                        title = "Visited cities",
+                        title = "已访城市",
                         count = filters.cityCount,
                         isSelected = filters.showCities,
                         onClick = onToggleShowCities,
@@ -173,7 +173,7 @@ fun MapFilterSheet(
                 onClick = onDismiss,
                 shapes = ButtonDefaults.shapes(),
                 modifier = Modifier.fillMaxWidth().height(56.dp),
-            ) { Text("Apply Filters") }
+            ) { Text("应用筛选") }
         }
     }
 }

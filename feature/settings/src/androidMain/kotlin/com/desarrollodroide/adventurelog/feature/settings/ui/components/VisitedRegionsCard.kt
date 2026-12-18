@@ -28,14 +28,14 @@ fun VisitedRegionsCard(
     modifier: Modifier = Modifier
 ) {
     SettingsGroup(
-        title = "Your data",
+        title = "你的数据",
         segmented = true,
         iconContainer = MaterialTheme.colorScheme.primaryContainer,
         modifier = modifier
     ) {
         SettingsRow(
-            title = "Update visited regions",
-            supporting = "Work out which regions and cities your places fall in",
+            title = "更新已访地区",
+            supporting = "自动计算你的地点所属的省/州与城市",
             icon = Icons.Outlined.TravelExplore,
             onClick = onRefresh,
             enabled = !isRefreshing,
@@ -45,8 +45,8 @@ fun VisitedRegionsCard(
             } else null,
         )
         SettingsRow(
-            title = "Download a backup",
-            supporting = "Places, visits, collections, media and trails, as one zip",
+            title = "下载备份",
+            supporting = "将地点、到访、行程、照片与轨迹打包为 ZIP 导出",
             icon = Icons.Outlined.CloudDownload,
             onClick = onDownloadBackup,
             enabled = !isBackingUp,

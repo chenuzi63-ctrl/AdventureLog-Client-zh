@@ -110,7 +110,7 @@ private fun CollectionViewChip(
     ) {
         Icon(imageVector = view.icon, contentDescription = null, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(6.dp))
-        Text(text = view.title, style = MaterialTheme.typography.labelLarge)
+        Text(text = view.zhTitle(), style = MaterialTheme.typography.labelLarge)
     }
 }
 
@@ -118,4 +118,15 @@ private fun CollectionViewChip(
 @Composable
 private fun CollectionViewSwitcherPreview() {
     CollectionViewSwitcher(selectedView = CollectionView.STATS, onViewSelected = {})
+}
+
+private fun CollectionView.zhTitle(): String = when (this.title) {
+    "Items" -> "清单"
+    "Itinerary" -> "日程"
+    "Map" -> "地图"
+    "Calendar" -> "日历"
+    "Notes" -> "笔记"
+    "Nearby" -> "周边"
+    "Stats" -> "统计"
+    else -> this.title
 }

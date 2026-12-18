@@ -148,7 +148,7 @@ internal fun LocationsFilterContent(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text("Filters", style = AdventureType.display(34.sp))
+                Text("筛选", style = AdventureType.display(34.sp))
                 Text(
                     text = activeFiltersLabel(active),
                     style = MaterialTheme.typography.bodyMedium,
@@ -164,7 +164,7 @@ internal fun LocationsFilterContent(
                 enabled = active > 0,
                 shapes = IconButtonDefaults.shapes(),
             ) {
-                Icon(Icons.Default.RestartAlt, contentDescription = "Reset filters")
+                Icon(Icons.Default.RestartAlt, contentDescription = "重置筛选")
             }
         }
 
@@ -177,7 +177,7 @@ internal fun LocationsFilterContent(
             verticalArrangement = Arrangement.spacedBy(24.dp),
         ) {
             FilterSection(
-                title = if (filters.categoryNames.isEmpty()) "Categories" else "Categories · ${filters.categoryNames.size} chosen",
+                title = if (filters.categoryNames.isEmpty()) "分类" else "分类 · 已选 ${filters.categoryNames.size} 项",
                 trailing = if (categoriesState is CategoriesState.Success) {
                     { ManageCategoriesButton(onManageCategoriesClick) }
                 } else null,
@@ -190,7 +190,7 @@ internal fun LocationsFilterContent(
                 )
             }
             FilterSection(
-                title = if (filters.tags.isEmpty()) "Tags" else "Tags · ${filters.tags.size} chosen",
+                title = if (filters.tags.isEmpty()) "标签" else "标签 · 已选 ${filters.tags.size} 项",
             ) {
                 TagFilterChips(
                     selected = filters.tags,
@@ -215,14 +215,14 @@ internal fun LocationsFilterContent(
                         onClick = onCancel,
                         shapes = ButtonDefaults.shapes(),
                         modifier = Modifier.weight(1f).height(56.dp),
-                    ) { Text("Cancel") }
+                    ) { Text("取消") }
                     Button(
                         onClick = onApply,
                         shapes = ButtonDefaults.shapes(),
                         modifier = Modifier.weight(1f).height(56.dp),
                     ) {
                         Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Text("Apply", modifier = Modifier.padding(start = 8.dp))
+                        Text("应用", modifier = Modifier.padding(start = 8.dp))
                     }
                 }
             }
@@ -231,9 +231,9 @@ internal fun LocationsFilterContent(
 }
 
 private fun activeFiltersLabel(count: Int): String = when (count) {
-    0 -> "No filters applied"
-    1 -> "1 active filter"
-    else -> "$count active filters"
+    0 -> "未应用筛选条件"
+    1 -> "已应用 1 个筛选条件"
+    else -> "已应用 $count 个筛选条件"
 }
 
 private fun getActiveFiltersCount(filters: LocationFilters): Int {

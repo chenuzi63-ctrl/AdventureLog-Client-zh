@@ -222,10 +222,10 @@ fun AdventureItem(
                     ) {
                         val onCard = if (hasImage) ChipTone.ON_IMAGE else ChipTone.NEUTRAL
                         if (offerCategory) {
-                            AddChip(text = "Category", onClick = onEdit, color = ink)
+                            AddChip(text = "分类", onClick = onEdit, color = ink)
                         }
                         if (!location.isPublic) {
-                            MetaChip(text = "\uD83D\uDD12 Private", tone = ChipTone.NEUTRAL) // the default, not a warning
+                            MetaChip(text = "🔒 私密", tone = ChipTone.NEUTRAL) // the default, not a warning
                         }
                         val visibleCollections = collectionNames.take(2)
                         visibleCollections.forEach { name ->
@@ -244,7 +244,7 @@ fun AdventureItem(
                             MetaChip(text = "+$hiddenTags", tone = onCard)
                         }
                         if (offerPhoto) {
-                            AddChip(text = "Add photo", onClick = onAddPhoto, color = ink)
+                            AddChip(text = "添加照片", onClick = onAddPhoto, color = ink)
                         }
                     }
                 }
@@ -267,7 +267,7 @@ fun AdventureItem(
                         ) {
                             Icon(
                                 imageVector = Icons.Default.MoreVert,
-                                contentDescription = "More options",
+                                contentDescription = "更多选项",
                                 tint = Color.White,
                                 modifier = Modifier.size(20.dp)
                             )

@@ -70,10 +70,10 @@ fun PlaceActions(
                     size = 56.dp,
                 )
             },
-            title = { Text("Delete place", textAlign = TextAlign.Center) },
+            title = { Text("删除地点", textAlign = TextAlign.Center) },
             text = {
                 Text(
-                    "Are you sure you want to delete \"${location.name}\"? This action cannot be undone.",
+                    "确定要删除“${location.name}”吗？此操作无法撤销。",
                     textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -86,10 +86,10 @@ fun PlaceActions(
                         containerColor = MaterialTheme.colorScheme.error,
                         contentColor = MaterialTheme.colorScheme.onError,
                     ),
-                ) { Text("Delete") }
+                ) { Text("删除") }
             },
             dismissButton = {
-                TextButton(onClick = { confirmDelete = false }, shapes = ButtonDefaults.shapes()) { Text("Cancel") }
+                TextButton(onClick = { confirmDelete = false }, shapes = ButtonDefaults.shapes()) { Text("取消") }
             },
         )
     }

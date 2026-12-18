@@ -46,7 +46,7 @@ fun DescriptionSection(
                     modifier = Modifier.size(18.dp)
                 )
                 Text(
-                    text = "Description",
+                    text = "描述",
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.Medium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -64,12 +64,12 @@ fun DescriptionSection(
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.CleaningServices,
-                        contentDescription = "Clear description",
+                        contentDescription = "清除描述",
                         modifier = Modifier.size(16.dp)
                     )
                     Spacer(modifier = Modifier.width(4.dp))
                     Text(
-                        text = "Clear",
+                        text = "清除",
                         style = MaterialTheme.typography.bodySmall
                     )
                 }
@@ -81,7 +81,7 @@ fun DescriptionSection(
             onValueChange = onDescriptionChange,
             placeholder = { 
                 Text(
-                    text = "Write your description...",
+                    text = "填写描述...",
                     color = Color.Gray
                 ) 
             },

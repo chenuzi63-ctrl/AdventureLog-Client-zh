@@ -81,15 +81,13 @@ import com.desarrollodroide.adventurelog.feature.ui.di.LocalImageLoader
 import com.desarrollodroide.adventurelog.feature.ui.theme.AdventureType
 import kotlin.math.roundToInt
 
-private val MONTHS = listOf("JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC")
-
-/** "6 JUL 26", as the canvas stamps a visit; null when there is no date to stamp. */
+/** "26年7月6日", as the canvas stamps a visit; null when there is no date to stamp. */
 fun visitStamp(date: String?): String? {
     val parts = date?.substringBefore('T')?.split("-")?.takeIf { it.size == 3 } ?: return null
     val year = parts[0].toIntOrNull() ?: return null
-    val month = parts[1].toIntOrNull()?.let { MONTHS.getOrNull(it - 1) } ?: return null
+    val month = parts[1].toIntOrNull()?.takeIf { it in 1..12 } ?: return null
     val day = parts[2].toIntOrNull() ?: return null
-    return "$day $month ${(year % 100).toString().padStart(2, '0')}"
+    return "${(year % 100).toString().padStart(2, '0')}年${month}月${day}日"
 }
 
 /** "Vestland, Norway"; failing that, the place's own line from the server. */
@@ -112,12 +110,12 @@ data class PlaceFact(val label: String, val value: String, val collection: Ultra
  */
 fun placeFacts(location: Location, collections: List<UltraSlimCollection>): List<PlaceFact> = buildList {
     val last = location.visits.mapNotNull { it.startDate?.substringBefore('T') }.maxOrNull()
-    visitStamp(last)?.let { add(PlaceFact("VISITED", it)) }
-    if (location.visits.isNotEmpty()) add(PlaceFact("VISITS", location.visits.size.toString()))
+    visitStamp(last)?.let { add(PlaceFact("上次到访", it)) }
+    if (location.visits.isNotEmpty()) add(PlaceFact("到访", location.visits.size.toString()))
     when (collections.size) {
         0 -> Unit
-        1 -> add(PlaceFact("TRIP", collections.first().name, collections.first()))
-        else -> add(PlaceFact("TRIPS", collections.size.toString()))
+        1 -> add(PlaceFact("行程", collections.first().name, collections.first()))
+        else -> add(PlaceFact("行程", collections.size.toString()))
     }
 }
 
@@ -178,8 +176,8 @@ fun PlacePhotoHero(
             modifier = Modifier.fillMaxWidth().padding(12.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            if (showBack) HeroButton(Icons.AutoMirrored.Filled.ArrowBack, "Back", onBackClick) else Spacer(Modifier)
-            HeroButton(Icons.Default.Share, "Share", onShareClick)
+            if (showBack) HeroButton(Icons.AutoMirrored.Filled.ArrowBack, "返回", onBackClick) else Spacer(Modifier)
+            HeroButton(Icons.Default.Share, "分享", onShareClick)
         }
         if (photos.size > 1) {
             Text(
@@ -228,9 +226,9 @@ fun PlaceHeadline(location: Location, modifier: Modifier = Modifier) {
                 )
             }
             if (location.isVisited) {
-                StatusChip("Visited", colors.primaryContainer, colors.onPrimaryContainer, CircleShape, Icons.Default.Check)
+                StatusChip("已去过", colors.primaryContainer, colors.onPrimaryContainer, CircleShape, Icons.Default.Check)
             } else {
-                StatusChip("Planned", colors.secondaryContainer, colors.onSecondaryContainer, CircleShape, Icons.Default.Schedule)
+                StatusChip("计划去", colors.secondaryContainer, colors.onSecondaryContainer, CircleShape, Icons.Default.Schedule)
             }
         }
         Text(
@@ -255,7 +253,7 @@ fun PlaceHeadline(location: Location, modifier: Modifier = Modifier) {
             Row(
                 modifier = Modifier
                     .padding(top = 10.dp)
-                    .clearAndSetSemantics { contentDescription = "Rated $stars out of 5" },
+                    .clearAndSetSemantics { contentDescription = "评分 $stars / 5" },
                 horizontalArrangement = Arrangement.spacedBy(1.dp),
             ) {
                 repeat(5) { i ->
@@ -346,7 +344,7 @@ fun PlaceFactsStrip(
                         .then(
                             if (open != null) Modifier
                                 .clickable { onCollectionClick(open) }
-                                .semantics { contentDescription = "Trip: ${open.name}"; role = Role.Button }
+                                .semantics { contentDescription = "行程：${open.name}"; role = Role.Button }
                             else Modifier,
                         )
                         .padding(horizontal = 16.dp),
@@ -397,10 +395,10 @@ fun PlaceActionsToolbar(
     )
     val buttons: @Composable () -> Unit = {
         onOpenMaps?.let {
-            IconButton(onClick = it) { Icon(Icons.Default.Map, contentDescription = "Open in maps") }
+            IconButton(onClick = it) { Icon(Icons.Default.Map, contentDescription = "在地图中打开") }
         }
         onOpenWebsite?.let {
-            IconButton(onClick = it) { Icon(Icons.Default.Public, contentDescription = "Website") }
+            IconButton(onClick = it) { Icon(Icons.Default.Public, contentDescription = "网站") }
         }
         onAddVisit?.let {
             FilledTonalButton(
@@ -411,10 +409,10 @@ fun PlaceActionsToolbar(
                     contentColor = colors.onPrimaryContainer,
                 ),
                 contentPadding = PaddingValues(start = 14.dp, end = 18.dp),
-                modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = "Add visit" },
+                modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = "添加到访记录" },
             ) {
                 Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(20.dp))
-                Text("Visit", modifier = Modifier.padding(start = 6.dp), fontWeight = FontWeight.Bold)
+                Text("到访记录", modifier = Modifier.padding(start = 6.dp), fontWeight = FontWeight.Bold)
             }
         }
     }
@@ -423,7 +421,7 @@ fun PlaceActionsToolbar(
             expanded = onOpenMaps != null || onOpenWebsite != null || onAddVisit != null,
             floatingActionButton = {
                 FloatingToolbarDefaults.StandardFloatingActionButton(onClick = onEdit) {
-                    Icon(Icons.Default.Edit, contentDescription = "Edit place")
+                    Icon(Icons.Default.Edit, contentDescription = "编辑地点")
                 }
             },
             colors = toolbarColors,

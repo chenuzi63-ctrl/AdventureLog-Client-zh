@@ -41,7 +41,7 @@ fun FormActionBar(
             ) {
                 PrimaryButton(onClick = onClick, text = text, enabled = enabled)
                 TextButton(onClick = onCancel, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                    Text("Cancel", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("取消", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }

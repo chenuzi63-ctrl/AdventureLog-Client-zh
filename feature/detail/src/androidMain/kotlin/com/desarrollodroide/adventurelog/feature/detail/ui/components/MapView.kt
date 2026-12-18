@@ -79,7 +79,7 @@ fun MapView(
                 MapMarker(
                     key = "place",
                     position = it,
-                    title = "Adventure Location",
+                    title = "地点位置",
                     iconKey = (emoji ?: "") to visited,
                     content = { PlacePin(emoji = emoji, visited = visited) },
                 )

@@ -144,12 +144,12 @@ private fun EmptyCalendar() {
                 modifier = Modifier.size(40.dp)
             )
             Text(
-                text = "Nothing dated yet",
+                text = "暂无带日期的安排",
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Text(
-                text = "Give a place a visit, or a stay its dates, and it appears here.",
+                text = "给地点添加到访日期，或为住宿设置入住日期后，就会显示在这里。",
                 style = MaterialTheme.typography.bodyMedium,
                 textAlign = TextAlign.Center,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -173,12 +173,12 @@ private fun CalendarCard(content: @Composable () -> Unit) {
 }
 
 private fun monthName(month: Int): String = when (month) {
-    1 -> "January"; 2 -> "February"; 3 -> "March"; 4 -> "April"
-    5 -> "May"; 6 -> "June"; 7 -> "July"; 8 -> "August"
-    9 -> "September"; 10 -> "October"; 11 -> "November"; else -> "December"
+    1 -> "1月"; 2 -> "2月"; 3 -> "3月"; 4 -> "4月"
+    5 -> "5月"; 6 -> "6月"; 7 -> "7月"; 8 -> "8月"
+    9 -> "9月"; 10 -> "10月"; 11 -> "11月"; else -> "12月"
 }
 
 private fun weekdayName(ordinal: Int): String = when (ordinal) {
-    0 -> "Mon"; 1 -> "Tue"; 2 -> "Wed"; 3 -> "Thu"
-    4 -> "Fri"; 5 -> "Sat"; else -> "Sun"
+    0 -> "周一"; 1 -> "周二"; 2 -> "周三"; 3 -> "周四"
+    4 -> "周五"; 5 -> "周六"; else -> "周日"
 }

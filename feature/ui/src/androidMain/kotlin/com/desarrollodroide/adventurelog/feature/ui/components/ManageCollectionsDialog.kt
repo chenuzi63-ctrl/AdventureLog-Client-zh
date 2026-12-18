@@ -150,7 +150,7 @@ private fun ManageCollectionsContent(
             verticalAlignment = Alignment.Top
         ) {
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(text = "Manage collections", style = AdventureType.display(34.sp))
+                Text(text = "管理行程", style = AdventureType.display(34.sp))
                 Text(
                     text = location.name,
                     style = MaterialTheme.typography.bodyMedium,
@@ -171,7 +171,7 @@ private fun ManageCollectionsContent(
                     } else {
                         Icon(
                             Icons.Filled.Refresh,
-                            contentDescription = "Refresh collections",
+                            contentDescription = "刷新行程",
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
@@ -180,7 +180,7 @@ private fun ManageCollectionsContent(
             IconButton(onClick = onDismiss, shapes = IconButtonDefaults.shapes()) {
                 Icon(
                     Icons.Filled.Close,
-                    contentDescription = "Close",
+                    contentDescription = "关闭",
                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
@@ -189,7 +189,7 @@ private fun ManageCollectionsContent(
         StandardSearchField(
             value = searchQuery,
             onValueChange = { searchQuery = it },
-            placeholder = "Search collections..."
+            placeholder = "搜索行程..."
         )
 
         // How many are chosen, with a way to clear them, while any are.
@@ -203,7 +203,7 @@ private fun ManageCollectionsContent(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "${selectedCollections.size} collection${if (selectedCollections.size != 1) "s" else ""} selected",
+                    text = "已选 ${selectedCollections.size} 个行程",
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.weight(1f)
@@ -213,7 +213,7 @@ private fun ManageCollectionsContent(
                     shapes = ButtonDefaults.shapes(),
                     contentPadding = PaddingValues(horizontal = 12.dp)
                 ) {
-                    Text("Clear all")
+                    Text("全部清除")
                 }
             }
         }
@@ -231,7 +231,7 @@ private fun ManageCollectionsContent(
                 ) {
                     LoadingIndicator()
                     Text(
-                        text = "Loading collections...",
+                        text = "正在加载行程...",
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -255,13 +255,13 @@ private fun ManageCollectionsContent(
                         size = 72.dp
                     )
                     Text(
-                        text = if (searchQuery.isNotEmpty()) "No collections found" else "No collections available",
+                        text = if (searchQuery.isNotEmpty()) "未找到匹配的行程" else "暂无可用行程",
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.padding(top = 8.dp)
                     )
                     Text(
-                        text = if (searchQuery.isNotEmpty()) "Try a different search" else "Create your first collection",
+                        text = if (searchQuery.isNotEmpty()) "换个关键词试试" else "创建你的第一个行程",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center
@@ -285,7 +285,7 @@ private fun ManageCollectionsContent(
 
                 if (selectedItems.isNotEmpty()) {
                     item(key = "header-selected") {
-                        SectionLabel("Selected", MaterialTheme.colorScheme.primary, Modifier.animateItem())
+                        SectionLabel("已选", MaterialTheme.colorScheme.primary, Modifier.animateItem())
                     }
                     itemsIndexed(items = selectedItems, key = { _, it -> it.id }) { index, collection ->
                         CollectionSelectionItem(
@@ -305,7 +305,7 @@ private fun ManageCollectionsContent(
                     if (selectedItems.isNotEmpty()) {
                         item(key = "header-available") {
                             SectionLabel(
-                                "Available",
+                                "可加入",
                                 MaterialTheme.colorScheme.onSurfaceVariant,
                                 Modifier.animateItem().padding(top = 12.dp)
                             )
@@ -337,7 +337,7 @@ private fun ManageCollectionsContent(
                 shapes = ButtonDefaults.shapes(),
                 modifier = Modifier.weight(1f).height(56.dp)
             ) {
-                Text("Cancel")
+                Text("取消")
             }
 
             Button(
@@ -356,7 +356,7 @@ private fun ManageCollectionsContent(
                     LoadingIndicator(modifier = Modifier.size(24.dp), color = LocalContentColor.current)
                 } else {
                     Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Text("Save", modifier = Modifier.padding(start = 8.dp))
+                    Text("保存", modifier = Modifier.padding(start = 8.dp))
                 }
             }
         }
@@ -431,7 +431,7 @@ private fun CollectionSelectionItem(
                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                             ) {
                                 Icon(Icons.Filled.Public, contentDescription = null, modifier = Modifier.size(12.dp))
-                                Text("Public", style = MaterialTheme.typography.labelSmall)
+                                Text("公开", style = MaterialTheme.typography.labelSmall)
                             }
                         }
                     }

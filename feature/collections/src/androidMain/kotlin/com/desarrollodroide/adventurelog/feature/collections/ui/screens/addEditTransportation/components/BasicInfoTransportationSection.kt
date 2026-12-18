@@ -63,7 +63,7 @@ fun BasicInfoTransportationSection(
     var typeDropdownExpanded by remember { mutableStateOf(false) }
 
     SectionCard(
-        title = "Basic information",
+        title = "基本信息",
         icon = Icons.Outlined.Info,
         expanded = expanded,
         onExpandedChange = { expanded = it },
@@ -75,7 +75,7 @@ fun BasicInfoTransportationSection(
             ) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = "Go back",
+                    contentDescription = "返回",
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(20.dp)
                 )
@@ -88,7 +88,7 @@ fun BasicInfoTransportationSection(
             StyledTextField(
                 value = formData.name,
                 onValueChange = { onFormDataChange(formData.copy(name = it)) },
-                label = "Transportation name",
+                label = "交通名称",
                 icon = Icons.Outlined.Title
             )
 
@@ -105,7 +105,7 @@ fun BasicInfoTransportationSection(
                     value = getTransportationDisplayName(formData.type),
                     onValueChange = {},
                     readOnly = true,
-                    placeholder = { Text("Type") },
+                    placeholder = { Text("类型") },
                     trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = typeDropdownExpanded) },
                     shape = RoundedCornerShape(14.dp),
                     colors = OutlinedTextFieldDefaults.colors(
@@ -148,11 +148,11 @@ fun BasicInfoTransportationSection(
                 }
             }
 
-            if (formData.type == "Plane") {
+            if (formData.type == "飞机") {
                 StyledTextField(
                     value = formData.flightNumber,
                     onValueChange = { onFormDataChange(formData.copy(flightNumber = it)) },
-                    label = "Flight number",
+                    label = "航班号 / 车次",
                     icon = Icons.Outlined.Flight
                 )
             }
@@ -160,7 +160,7 @@ fun BasicInfoTransportationSection(
             StyledTextField(
                 value = formData.link,
                 onValueChange = { onFormDataChange(formData.copy(link = it)) },
-                label = "Link (optional)",
+                label = "链接（可选）",
                 icon = Icons.Outlined.Link,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri)
             )
@@ -174,7 +174,7 @@ fun BasicInfoTransportationSection(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Description",
+                        text = "描述",
                         style = MaterialTheme.typography.titleSmall,
                         color = MaterialTheme.colorScheme.onSurface
                     )
@@ -184,14 +184,14 @@ fun BasicInfoTransportationSection(
                         enabled = formData.name.isNotBlank() && !isGeneratingDescription,
                         shapes = ButtonDefaults.shapes()
                     ) {
-                        Text(text = if (isGeneratingDescription) "Generating..." else "Generate")
+                        Text(text = if (isGeneratingDescription) "生成中..." else "自动生成")
                     }
                 }
 
                 OutlinedTextField(
                     value = formData.description,
                     onValueChange = { onFormDataChange(formData.copy(description = it)) },
-                    placeholder = { Text("Enter description...") },
+                    placeholder = { Text("输入描述...") },
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(120.dp),
@@ -237,14 +237,14 @@ private fun getTransportationIcon(type: String): String {
 
 private fun getTransportationDisplayName(type: String): String {
     return when (type.lowercase()) {
-        "car" -> "Car"
-        "plane" -> "Plane"
-        "train" -> "Train"
-        "bus" -> "Bus"
-        "boat" -> "Boat"
-        "bike" -> "Bike"
-        "walking" -> "Walking"
-        "other" -> "Other"
+        "car" -> "汽车 / 自驾"
+        "plane" -> "飞机"
+        "train" -> "火车 / 高铁"
+        "bus" -> "大巴 / 公交"
+        "boat" -> "轮船 / 渡轮"
+        "bike" -> "骑行"
+        "walking" -> "步行"
+        "other" -> "其他"
         else -> type.replaceFirstChar { it.uppercase() }
     }
 }

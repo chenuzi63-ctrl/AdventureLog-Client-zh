@@ -46,16 +46,16 @@ fun CollectionStatsView(
     ) {
         ProgressCard(stats)
         StatGrid(
-            title = "Trip",
+            title = "行程",
             entries = listOf(
-                StatEntry("Footprints", stats.placesVisited.toString(), "Places visited"),
-                StatEntry("Photos", stats.photos.toString(), "Captured"),
+                StatEntry("足迹统计", stats.placesVisited.toString(), "已访地点"),
+                StatEntry("照片", stats.photos.toString(), "已记录"),
                 StatEntry(
-                    label = "Countries",
+                    label = "国家 / 地区",
                     value = stats.countries.size.toString(),
-                    caption = "${stats.regions.size} regions, ${stats.cities.size} cities"
+                    caption = "${stats.regions.size} 个地区，${stats.cities.size} 座城市"
                 ),
-                StatEntry("Travellers", stats.travellers.toString(), "On this trip")
+                StatEntry("同行旅伴", stats.travellers.toString(), "本次行程")
             )
         )
 
@@ -64,28 +64,28 @@ fun CollectionStatsView(
         }
 
         StatGrid(
-            title = "Timeline",
+            title = "时间轴",
             entries = listOf(
-                StatEntry("Total days", stats.totalDays.toString(), "Trip window"),
-                StatEntry("Active days", stats.activeDays.toString(), "Busy"),
-                StatEntry("Visits", stats.visits.toString(), "Recorded"),
+                StatEntry("总天数", stats.totalDays.toString(), "行程跨度"),
+                StatEntry("有安排天数", stats.activeDays.toString(), "行程紧凑度"),
+                StatEntry("到访", stats.visits.toString(), "记录数"),
                 StatEntry(
-                    label = "Nights",
+                    label = "晚",
                     value = stats.nights.toString(),
-                    caption = if (stats.stays == 1) "1 stay" else "${stats.stays} stays"
+                    caption = if (stats.stays == 1) "1 晚住宿" else "${stats.stays} stays"
                 )
             )
         )
 
         StatGrid(
-            title = "Contents",
+            title = "内容",
             entries = listOf(
-                StatEntry("Photos", stats.photos.toString(), "Captured"),
-                StatEntry("Notes", stats.notes.toString(), "Written"),
-                StatEntry("Checklists", stats.checklists.toString(), "Lists"),
-                StatEntry("Transport", stats.transportations.toString(), "Segments"),
-                StatEntry("Lodging", stats.stays.toString(), "Stays"),
-                StatEntry("Places", stats.placesTotal.toString(), "Total")
+                StatEntry("照片", stats.photos.toString(), "已记录"),
+                StatEntry("笔记", stats.notes.toString(), "文字记录"),
+                StatEntry("清单", stats.checklists.toString(), "清单"),
+                StatEntry("交通", stats.transportations.toString(), "行程段"),
+                StatEntry("住宿", stats.stays.toString(), "住宿"),
+                StatEntry("地点", stats.placesTotal.toString(), "总计")
             )
         )
     }
@@ -102,7 +102,7 @@ private fun ProgressCard(stats: CollectionStats) {
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(text = "Visited", style = AdventureType.display(24.sp))
+            Text(text = "已去过", style = AdventureType.display(24.sp))
             Text(
                 text = "${stats.placesVisited} / ${stats.placesTotal}",
                 style = AdventureType.display(24.sp),
@@ -129,9 +129,9 @@ private fun ProgressCard(stats: CollectionStats) {
 
         Text(
             text = when {
-                stats.placesTotal == 0 -> "No places in this collection yet"
-                stats.isComplete -> "Every place visited"
-                else -> "${stats.placesTotal - stats.placesVisited} still planned"
+                stats.placesTotal == 0 -> "该行程还没有地点"
+                stats.isComplete -> "所有地点均已打卡"
+                else -> "还有 ${stats.placesTotal - stats.placesVisited} 个待打卡"
             },
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -143,10 +143,10 @@ private fun ProgressCard(stats: CollectionStats) {
 @Composable
 private fun GeographyCard(stats: CollectionStats) {
     StatsCard {
-        Text(text = "Where it went", style = AdventureType.display(24.sp))
-        GeographyGroup("Countries", stats.countries)
-        GeographyGroup("Regions", stats.regions)
-        GeographyGroup("Cities", stats.cities)
+        Text(text = "路线轨迹", style = AdventureType.display(24.sp))
+        GeographyGroup("国家", stats.countries)
+        GeographyGroup("地区", stats.regions)
+        GeographyGroup("城市", stats.cities)
     }
 }
 

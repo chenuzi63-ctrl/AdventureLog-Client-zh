@@ -74,7 +74,7 @@ fun SignInGroup(
     var pendingRemoval by remember { mutableStateOf<String?>(null) }
 
     SettingsGroup(
-        title = "Sign-in & email",
+        title = "登录与邮箱",
         modifier = modifier,
         busy = emails.isBusy,
         // Rows, as every other group: the email list is rows too, so it splits like them.
@@ -82,13 +82,13 @@ fun SignInGroup(
         iconContainer = MaterialTheme.colorScheme.secondaryContainer,
     ) {
         SettingsRow(
-            title = if (hasPassword) "Change password" else "Set a password",
+            title = if (hasPassword) "修改密码" else "设置密码",
             icon = Icons.Outlined.Key,
             supporting = if (hasPassword) {
-                "The password you sign in with"
+                "用于登录的密码"
             } else {
-                "This account signs in through an identity provider. Setting a password lets " +
-                    "you sign in with one as well."
+                "此账号通过第三方身份提供商登录。设置密码后，" +
+                    "你也可以直接使用密码登录。"
             },
             onClick = { passwordDialogOpen = true }
         )
@@ -108,14 +108,14 @@ fun SignInGroup(
 
             emails.error != null && emails.addresses.isEmpty() -> {
                 SettingsRow(
-                    title = "Email addresses unavailable",
+                    title = "邮箱地址不可用",
                     icon = Icons.Outlined.MailOutline,
                     supporting = emails.error,
                     tint = MaterialTheme.colorScheme.error,
                     onClick = onRetryEmails,
                     showChevron = false,
                     trailing = {
-                        TextButton(onClick = onRetryEmails, shapes = ButtonDefaults.shapes()) { Text("Retry") }
+                        TextButton(onClick = onRetryEmails, shapes = ButtonDefaults.shapes()) { Text("重试") }
                     }
                 )
             }
@@ -135,7 +135,7 @@ fun SignInGroup(
         }
 
         SettingsRow(
-            title = "Add email address",
+            title = "添加邮箱地址",
             icon = Icons.Outlined.Add,
             enabled = !emails.isBusy,
             showChevron = false,
@@ -176,10 +176,10 @@ fun SignInGroup(
                     content = MaterialTheme.colorScheme.onErrorContainer
                 )
             },
-            title = { Text("Remove address?", textAlign = TextAlign.Center) },
+            title = { Text("确定移除该邮箱地址吗？", textAlign = TextAlign.Center) },
             text = {
                 Text(
-                    "$address will no longer receive anything from this server.",
+                    "$address 将不再接收来自此服务器的邮件。",
                     textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -196,12 +196,12 @@ fun SignInGroup(
                         contentColor = MaterialTheme.colorScheme.onError
                     )
                 ) {
-                    Text("Remove")
+                    Text("移除")
                 }
             },
             dismissButton = {
                 TextButton(onClick = { pendingRemoval = null }, shapes = ButtonDefaults.shapes()) {
-                    Text("Cancel")
+                    Text("取消")
                 }
             }
         )
@@ -221,8 +221,8 @@ private fun EmailRow(
     var menuOpen by remember { mutableStateOf(false) }
 
     val status = buildList {
-        if (address.primary) add("Primary")
-        add(if (address.verified) "Verified" else "Not verified")
+        if (address.primary) add("主要")
+        add(if (address.verified) "已验证" else "未验证")
     }.joinToString(" · ")
 
     SettingsRow(
@@ -238,7 +238,7 @@ private fun EmailRow(
                     enabled = enabled,
                     shapes = IconButtonDefaults.shapes()
                 ) {
-                    Icon(Icons.Outlined.MoreVert, contentDescription = "Actions for ${address.email}")
+                    Icon(Icons.Outlined.MoreVert, contentDescription = "${address.email} 的操作")
                 }
                 DropdownMenu(
                     expanded = menuOpen,
@@ -248,7 +248,7 @@ private fun EmailRow(
                 ) {
                     if (!address.verified) {
                         DropdownMenuItem(
-                            text = { Text("Send verification email") },
+                            text = { Text("发送验证邮件") },
                             leadingIcon = { Icon(Icons.Outlined.MarkEmailRead, contentDescription = null) },
                             onClick = {
                                 menuOpen = false
@@ -258,7 +258,7 @@ private fun EmailRow(
                     }
                     if (!address.primary && address.verified) {
                         DropdownMenuItem(
-                            text = { Text("Make primary") },
+                            text = { Text("设为主要邮箱") },
                             leadingIcon = { Icon(Icons.Outlined.Star, contentDescription = null) },
                             onClick = {
                                 menuOpen = false
@@ -269,7 +269,7 @@ private fun EmailRow(
                     if (canRemove) {
                         DropdownMenuItem(
                             text = {
-                                Text("Remove", color = MaterialTheme.colorScheme.error)
+                                Text("移除", color = MaterialTheme.colorScheme.error)
                             },
                             leadingIcon = {
                                 Icon(
@@ -303,14 +303,14 @@ private fun AddEmailDialog(
     AlertDialog(
         onDismissRequest = { if (!isSaving) onDismiss() },
         icon = { DialogBadge(Icons.Outlined.MailOutline) },
-        title = { Text("Add email address", textAlign = TextAlign.Center) },
+        title = { Text("添加邮箱地址", textAlign = TextAlign.Center) },
         text = {
             OutlinedTextField(
                 value = address,
                 onValueChange = { address = it.trim() },
-                label = { Text("Email address") },
+                label = { Text("邮箱地址") },
                 singleLine = true,
-                supportingText = { Text("A verification email is sent straight away.") },
+                supportingText = { Text("验证邮件将立即发送。") },
                 keyboardOptions = KeyboardOptions(
                     keyboardType = KeyboardType.Email,
                     imeAction = ImeAction.Done
@@ -324,12 +324,12 @@ private fun AddEmailDialog(
                 enabled = looksLikeAnAddress && !isSaving,
                 shapes = ButtonDefaults.shapes()
             ) {
-                Text("Add")
+                Text("添加")
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss, enabled = !isSaving, shapes = ButtonDefaults.shapes()) {
-                Text("Cancel")
+                Text("取消")
             }
         }
     )

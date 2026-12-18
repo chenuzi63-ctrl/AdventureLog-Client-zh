@@ -82,11 +82,11 @@ fun ManageCategoriesDialog(
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("Categories", style = AdventureType.display(34.sp))
+                Text("分类", style = AdventureType.display(34.sp))
                 (categoriesState as? CategoriesState.Success)?.categories?.let { categories ->
                     val places = categories.sumOf { it.numAdventures.toIntOrNull() ?: 0 }
                     Text(
-                        text = "${plural(categories.size, "category", "categories")} · ${plural(places, "place", "places")}",
+                        text = "${categories.size} 个分类 · $places 个地点",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -106,7 +106,7 @@ fun ManageCategoriesDialog(
                             )
                             OutlinedButton(onClick = onRetryLoadCategories, shapes = ButtonDefaults.shapes()) {
                                 Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Text("Retry", modifier = Modifier.padding(start = 8.dp))
+                                Text("重试", modifier = Modifier.padding(start = 8.dp))
                             }
                         }
                     }
@@ -114,7 +114,7 @@ fun ManageCategoriesDialog(
                         CenteredBox {
                             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                                 CookieIcon("🗂️", size = 72)
-                                Text("No categories yet", style = MaterialTheme.typography.titleMedium)
+                                Text("暂无分类", style = MaterialTheme.typography.titleMedium)
                             }
                         }
                     } else {
@@ -140,7 +140,7 @@ fun ManageCategoriesDialog(
                     onClick = onDismiss,
                     shapes = ButtonDefaults.shapes(),
                     modifier = Modifier.weight(1f).height(56.dp),
-                ) { Text("Close") }
+                ) { Text("关闭") }
                 Button(
                     onClick = { showAddCategorySheet = true },
                     enabled = categoriesState is CategoriesState.Success,
@@ -148,7 +148,7 @@ fun ManageCategoriesDialog(
                     modifier = Modifier.weight(1f).height(56.dp),
                 ) {
                     Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Text("New category", modifier = Modifier.padding(start = 8.dp))
+                    Text("新建分类", modifier = Modifier.padding(start = 8.dp))
                 }
             }
         }
@@ -181,13 +181,13 @@ fun ManageCategoriesDialog(
         AlertDialog(
             onDismissRequest = { categoryToDelete = null },
             icon = { CookieIcon(category.icon.ifEmpty { "📁" }, size = 56) },
-            title = { Text("Delete “${category.displayName}”?", textAlign = TextAlign.Center) },
+            title = { Text("确定删除“${category.displayName}”吗？", textAlign = TextAlign.Center) },
             text = {
                 Text(
                     text = if (places > 0) {
-                        "${plural(places, "place uses", "places use")} it. This can't be undone."
+                        "有 $places 个地点正在使用此分类，删除后无法撤销。"
                     } else {
-                        "No place uses it. This can't be undone."
+                        "暂无地点使用此分类，删除后无法撤销。"
                     },
                     textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth(),
@@ -204,10 +204,10 @@ fun ManageCategoriesDialog(
                         containerColor = MaterialTheme.colorScheme.error,
                         contentColor = MaterialTheme.colorScheme.onError,
                     ),
-                ) { Text("Delete") }
+                ) { Text("删除") }
             },
             dismissButton = {
-                TextButton(onClick = { categoryToDelete = null }, shapes = ButtonDefaults.shapes()) { Text("Cancel") }
+                TextButton(onClick = { categoryToDelete = null }, shapes = ButtonDefaults.shapes()) { Text("取消") }
             }
         )
     }
@@ -230,7 +230,7 @@ private fun CategoryRow(
     ) {
         Row(
             Modifier
-                .clickable(onClickLabel = "Edit ${category.displayName}", onClick = onEdit)
+                .clickable(onClickLabel = "编辑 ${category.displayName}", onClick = onEdit)
                 .heightIn(min = 72.dp)
                 .padding(start = 12.dp, end = 4.dp, top = 10.dp, bottom = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -245,7 +245,7 @@ private fun CategoryRow(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    if (places == 0) "Not used yet" else plural(places, "place", "places"),
+                    if (places == 0) "暂未使用" else "$places 个地点",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -259,7 +259,7 @@ private fun CategoryRow(
             IconButton(onClick = onDelete) {
                 Icon(
                     Icons.Outlined.Delete,
-                    contentDescription = "Delete ${category.displayName}",
+                    contentDescription = "删除${category.displayName}",
                     // Quiet on every row; the red belongs to the question that follows.
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -279,5 +279,3 @@ internal fun CookieIcon(icon: String, size: Int, color: androidx.compose.ui.grap
 private fun CenteredBox(content: @Composable () -> Unit) {
     Box(Modifier.fillMaxWidth().heightIn(min = 200.dp), contentAlignment = Alignment.Center) { content() }
 }
-
-private fun plural(n: Int, one: String, many: String) = if (n == 1) "1 $one" else "$n $many"

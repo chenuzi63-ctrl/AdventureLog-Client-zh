@@ -134,7 +134,7 @@ fun PlaceRow(
             if (rating != null) RatingPill(rating)
             if (showActions) {
                 IconButton(onClick = { showMenu = true }) {
-                    Icon(Icons.Default.MoreVert, contentDescription = "More options", tint = colors.onSurfaceVariant)
+                    Icon(Icons.Default.MoreVert, contentDescription = "更多选项", tint = colors.onSurfaceVariant)
                 }
             }
         }
@@ -195,6 +195,6 @@ private fun RatingPill(rating: Int) {
             .clip(RoundedCornerShape(14.dp))
             .background(if (top) colors.primaryContainer else colors.secondaryContainer)
             .padding(horizontal = 10.dp, vertical = 6.dp)
-            .clearAndSetSemantics { contentDescription = "Rated $rating out of 5" },
+            .clearAndSetSemantics { contentDescription = "评分 $rating / 5" },
     )
 }

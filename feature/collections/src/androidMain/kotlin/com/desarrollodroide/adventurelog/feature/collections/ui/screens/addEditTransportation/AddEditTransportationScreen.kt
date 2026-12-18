@@ -146,7 +146,7 @@ fun AddEditTransportationContent(
     HideShellChrome()
     val leave = rememberDiscardGuard(
         hasChanges = formData != initialFormData,
-        thing = "transport",
+        thing = "交通",
         isEditing = isEditMode,
         onLeave = onNavigateBack
     )
@@ -176,7 +176,7 @@ fun AddEditTransportationContent(
             // Every other item form says what it is making; this one opened straight on its first
             // section.
             FormHeader(
-                title = if (isEditMode) "Edit transport" else "New transport",
+                title = if (isEditMode) "编辑交通" else "新建交通",
                 onClose = leave,
                 modifier = Modifier.padding(horizontal = 16.dp)
             )
@@ -224,7 +224,7 @@ fun AddEditTransportationContent(
         // Save and Cancel pinned under the form, as the canvas draws it.
         FormActionBar(
             onClick = { onSave(formData) },
-            text = if (isEditMode) "Update Transportation" else "Create Transportation",
+            text = if (isEditMode) "更新交通" else "创建交通",
             onCancel = leave
         )
     }

@@ -72,13 +72,13 @@ fun ItineraryItemPicker(
                 ) {
                     // 30sp, not 34: a day's label ("Tuesday 12 May") is long for a title.
                     Text(
-                        text = "Add to $dayLabel",
+                        text = "添加到$dayLabel",
                         style = AdventureType.display(30.sp),
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        text = if (notesAndListsOnly) "Notes and lists can go here" else "Anything in this collection can go here",
+                        text = if (notesAndListsOnly) "笔记和清单可以放到这里" else "此行程中的任意项目都可放到这里",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -86,18 +86,18 @@ fun ItineraryItemPicker(
             }
 
             if (!notesAndListsOnly) {
-                group("Places", collection.locations.map { it.id to it.name }, ItineraryItemKind.LOCATION, onPick)
+                group("地点", collection.locations.map { it.id to it.name }, ItineraryItemKind.LOCATION, onPick)
                 group(
-                    "Transport",
+                    "交通",
                     collection.transportations.map { it.id to it.name },
                     ItineraryItemKind.TRANSPORTATION,
                     onPick
                 )
-                group("Lodging", collection.lodging.map { it.id to it.name }, ItineraryItemKind.LODGING, onPick)
+                group("住宿", collection.lodging.map { it.id to it.name }, ItineraryItemKind.LODGING, onPick)
             }
-            group("Notes", collection.notes.map { it.id to it.name }, ItineraryItemKind.NOTE, onPick)
+            group("笔记", collection.notes.map { it.id to it.name }, ItineraryItemKind.NOTE, onPick)
             group(
-                "Checklists",
+                "清单",
                 collection.checklists.map { it.id to it.name },
                 ItineraryItemKind.CHECKLIST,
                 onPick
@@ -106,7 +106,7 @@ fun ItineraryItemPicker(
             if (notesAndListsOnly && collection.notes.isEmpty() && collection.checklists.isEmpty()) {
                 item {
                     Text(
-                        text = "This trip has no notes or lists yet.",
+                        text = "该行程还没有笔记或清单。",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(vertical = 24.dp)
@@ -115,7 +115,7 @@ fun ItineraryItemPicker(
             } else if (collection.isEmptyOfItems()) {
                 item {
                     Text(
-                        text = "This collection has nothing in it yet.",
+                        text = "这个行程里还没有任何内容。",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(vertical = 24.dp)
