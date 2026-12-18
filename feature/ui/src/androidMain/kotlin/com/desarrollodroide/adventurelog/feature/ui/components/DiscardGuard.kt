@@ -66,7 +66,7 @@ fun DiscardChangesDialog(thing: String, isEditing: Boolean, onDiscard: () -> Uni
                 size = 56.dp,
             )
         },
-        title = { Text(if (isEditing) "放弃更改？" else "放弃此$thing？", textAlign = TextAlign.Center) },
+        title = { Text(if (isEditing) "放弃更改？" else "放弃此${thing}？", textAlign = TextAlign.Center) },
         text = {
             Text(
                 if (isEditing) {

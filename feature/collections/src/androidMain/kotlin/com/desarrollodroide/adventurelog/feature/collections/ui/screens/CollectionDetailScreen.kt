@@ -1512,7 +1512,7 @@ private fun SimpleEntryCard(
     if (confirmDelete && onDelete != null) {
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
-            title = { Text("确定删除此$kind吗？") },
+            title = { Text("确定删除此${kind}吗？") },
             text = { Text("“$title”将被删除，此操作无法撤销。") },
             confirmButton = {
                 TextButton(onClick = { confirmDelete = false; onDelete() }) {
