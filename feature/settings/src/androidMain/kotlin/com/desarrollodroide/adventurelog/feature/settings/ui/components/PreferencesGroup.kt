@@ -121,8 +121,7 @@ fun PreferencesGroup(
 
         PreferenceSheet.MAP_STYLE -> SettingsChoiceSheet(
             title = "地图样式",
-            note = "用作全局默认底图。MapLibre 会按所选样式渲染，Google " +
-                "Maps 会匹配最接近的样式。",
+            note = "用作全局默认底图。默认使用免密钥高德标准图，支持切换高德卫星图或 OpenFreeMap 兜底。",
             selected = form.mapStyle,
             entries = MapStyles.options.map { option ->
                 ChoiceEntry(value = option.code, label = option.label, group = option.group)
