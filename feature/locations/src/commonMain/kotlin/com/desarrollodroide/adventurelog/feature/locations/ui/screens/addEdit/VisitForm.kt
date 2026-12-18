@@ -1,6 +1,8 @@
 package com.desarrollodroide.adventurelog.feature.locations.ui.screens.addEdit
 
+import com.desarrollodroide.adventurelog.core.common.data.TimezoneData
 import com.desarrollodroide.adventurelog.core.model.Visit
+import com.desarrollodroide.adventurelog.core.common.data.TimezoneData
 import com.desarrollodroide.adventurelog.core.model.VisitFormData
 import com.desarrollodroide.adventurelog.core.model.isAllDayVisit
 import com.desarrollodroide.adventurelog.core.model.visitLocalDateTime
@@ -47,8 +49,7 @@ internal fun visitFormOf(visit: Visit): VisitFormData {
         endDate = end.date,
         startTime = start.time.takeUnless { allDay },
         endTime = end.time.takeUnless { allDay },
-        // A visit stored with no timezone used to be given Europe/Madrid, whoever was travelling.
-        timezone = visit.timezone ?: TimeZone.currentSystemDefault().id,
+        timezone = visit.timezone?.takeIf { it.isNotBlank() } ?: TimezoneData.DEFAULT_TIMEZONE,
         notes = visit.notes ?: "",
         isAllDay = allDay
     )

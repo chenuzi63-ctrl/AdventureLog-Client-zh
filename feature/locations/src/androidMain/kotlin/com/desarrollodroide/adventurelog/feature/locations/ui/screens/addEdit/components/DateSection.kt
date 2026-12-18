@@ -17,6 +17,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
+import com.desarrollodroide.adventurelog.core.common.data.TimezoneData
 import com.desarrollodroide.adventurelog.core.model.VisitFormData
 import com.desarrollodroide.adventurelog.feature.locations.ui.components.filters.FilterSection
 import com.desarrollodroide.adventurelog.feature.locations.ui.screens.addEdit.data.LocationFormData
@@ -48,7 +49,7 @@ fun DateSection(
     var editingVisitIndex by remember { mutableStateOf<Int?>(null) }
     var tempVisitData by remember { mutableStateOf(
         VisitFormData(
-            timezone = TimeZone.currentSystemDefault().id
+            timezone = TimezoneData.DEFAULT_TIMEZONE
         )
     ) }
 
@@ -61,25 +62,14 @@ fun DateSection(
         Column(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // Settings: the timezone and whether the visit is all day.
+            // Settings: whether the visit is all day (timezone is locked to Asia/Shanghai by default).
             FilterSection("设置") {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    // Timezone dropdown
-                    TimezoneDropdown(
-                        selectedTimezone = tempVisitData.timezone,
-                        onTimezoneSelected = { timezone ->
-                            tempVisitData = tempVisitData.copy(timezone = timezone)
-                        }
-                    )
-
-                    // All day switch: the whole row toggles it, not only the switch.
-                    AllDayRow(
-                        checked = tempVisitData.isAllDay,
-                        onCheckedChange = { isAllDay ->
-                            tempVisitData = tempVisitData.copy(isAllDay = isAllDay)
-                        }
-                    )
-                }
+                AllDayRow(
+                    checked = tempVisitData.isAllDay,
+                    onCheckedChange = { isAllDay ->
+                        tempVisitData = tempVisitData.copy(isAllDay = isAllDay)
+                    }
+                )
             }
 
             // Start date
@@ -177,7 +167,7 @@ fun DateSection(
 
                         // Reset form
                         tempVisitData = VisitFormData(
-                            timezone = TimeZone.currentSystemDefault().id
+                            timezone = TimezoneData.DEFAULT_TIMEZONE
                         )
                         editingVisitIndex = null
                     }
@@ -211,7 +201,7 @@ fun DateSection(
                                     val stillEditing = editingVisitIndex?.let { editingIndexAfterDelete(it, index) }
                                     if (editingVisitIndex != null && stillEditing == null) {
                                         // The visit open above is gone: Update would bring it back.
-                                        tempVisitData = VisitFormData(timezone = TimeZone.currentSystemDefault().id)
+                                        tempVisitData = VisitFormData(timezone = TimezoneData.DEFAULT_TIMEZONE)
                                     }
                                     editingVisitIndex = stillEditing
                                     onFormDataChange(formData.copy(visits = updatedVisits))

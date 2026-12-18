@@ -1,15 +1,11 @@
 package com.desarrollodroide.adventurelog.feature.collections.ui.screens.addEditTransportation.data
 
+import com.desarrollodroide.adventurelog.core.common.data.TimezoneData
 import com.desarrollodroide.adventurelog.core.model.Transportation
 import com.desarrollodroide.adventurelog.feature.ui.data.ImageFormData
 import com.desarrollodroide.adventurelog.feature.ui.data.ImageType
-import kotlinx.datetime.TimeZone
 
-// The server's timezone choices don't include the bare "UTC" the app used to default to
-// (verified live: creating a transportation with it fails with a 400, '"UTC" is not a valid
-// choice'), so new transportations default to the device's own zone instead - always a real
-// IANA name, and the zone someone creating a trip is actually in.
-private val deviceTimezone: String get() = TimeZone.currentSystemDefault().id
+private const val defaultTimezone: String = TimezoneData.DEFAULT_TIMEZONE
 
 data class TransportationFormData(
     val name: String = "",
@@ -21,8 +17,8 @@ data class TransportationFormData(
     val toLocation: String = "",
     val departureDate: String = "",
     val arrivalDate: String = "",
-    val departureTimezone: String = deviceTimezone,
-    val arrivalTimezone: String = deviceTimezone,
+    val departureTimezone: String = defaultTimezone,
+    val arrivalTimezone: String = defaultTimezone,
     val isAllDay: Boolean = true,
     val constrainToCollectionDates: Boolean = false,
     val flightNumber: String = "",
@@ -47,8 +43,8 @@ data class TransportationFormData(
                 toLocation = transportation.toLocation ?: "",
                 departureDate = transportation.date ?: "",
                 arrivalDate = transportation.endDate ?: transportation.date ?: "",
-                departureTimezone = transportation.startTimezone ?: deviceTimezone,
-                arrivalTimezone = transportation.endTimezone ?: deviceTimezone,
+                departureTimezone = transportation.startTimezone ?: defaultTimezone,
+                arrivalTimezone = transportation.endTimezone ?: defaultTimezone,
                 // Read from the value, as the web does. It was always true, which showed a timed
                 // departure as a bare date and offered no way to set its time.
                 isAllDay = TransportDates.isAllDay(transportation.date.orEmpty()),

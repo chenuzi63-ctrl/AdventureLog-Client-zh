@@ -4,7 +4,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material.icons.outlined.Payments
 import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.outlined.Straighten
 import androidx.compose.runtime.Composable
@@ -13,7 +12,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import com.desarrollodroide.adventurelog.core.model.Currencies
 import com.desarrollodroide.adventurelog.core.model.MapStyles
 import com.desarrollodroide.adventurelog.feature.settings.viewmodel.ProfileForm
 import com.desarrollodroide.adventurelog.feature.settings.viewmodel.ProfileSectionState
@@ -26,10 +24,7 @@ private const val METRIC = "metric"
 private const val IMPERIAL = "imperial"
 
 /**
- * The preferences the server keeps, so they follow the account onto the web client too.
- *
- * Each row wears its current value, and each change is saved the moment it is made - a settings
- * screen with a Save button makes you remember to press it, and punishes you when you don't.
+ * 与服务端同步的账号偏好设置（多币种选择器已隐藏并默认锁定 CNY，数据字段仍完整保留）。
  */
 @Composable
 fun PreferencesGroup(
@@ -69,13 +64,6 @@ fun PreferencesGroup(
         )
         SettingsRowDivider()
         SettingsRow(
-            title = "货币",
-            icon = Icons.Outlined.Payments,
-            supporting = "${form.currency} - ${Currencies.labelFor(form.currency)}",
-            onClick = { openSheet = PreferenceSheet.CURRENCY }
-        )
-        SettingsRowDivider()
-        SettingsRow(
             title = "地图样式",
             icon = Icons.Outlined.Layers,
             supporting = MapStyles.labelFor(form.mapStyle),
@@ -106,19 +94,6 @@ fun PreferencesGroup(
             onDismiss = { openSheet = null }
         )
 
-        PreferenceSheet.CURRENCY -> SettingsChoiceSheet(
-            title = "货币",
-            selected = form.currency,
-            entries = Currencies.options.map { (code, name) ->
-                ChoiceEntry(value = code, label = code, supporting = name)
-            },
-            onSelect = { value ->
-                openSheet = null
-                onChange { it.copy(currency = value) }
-            },
-            onDismiss = { openSheet = null }
-        )
-
         PreferenceSheet.MAP_STYLE -> SettingsChoiceSheet(
             title = "地图样式",
             note = "用作全局默认底图。默认使用免密钥高德标准图，支持切换高德卫星图或 OpenFreeMap 兜底。",
@@ -137,4 +112,4 @@ fun PreferencesGroup(
     }
 }
 
-private enum class PreferenceSheet { UNITS, CURRENCY, MAP_STYLE }
+private enum class PreferenceSheet { UNITS, MAP_STYLE }
