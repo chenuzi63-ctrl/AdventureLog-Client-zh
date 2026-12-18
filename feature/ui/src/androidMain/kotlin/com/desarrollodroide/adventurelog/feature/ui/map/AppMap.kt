@@ -1,20 +1,16 @@
 package com.desarrollodroide.adventurelog.feature.ui.map
 
-import android.content.Context
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import com.desarrollodroide.adventurelog.core.domain.repository.UserRepository
 import com.desarrollodroide.adventurelog.feature.ui.map.maplibre.MapLibreMap
-import kotlinx.coroutines.flow.MutableStateFlow
 import org.koin.compose.koinInject
 import org.koin.mp.KoinPlatformTools
 
@@ -67,15 +63,6 @@ class AppMapSpec(
     val basemapCode: String?,
 )
 
-/** The Google Maps engine. Only the play flavor has one; it registers it in Koin. */
-interface GoogleMapBackend {
-    /** Whether the Maps SDK can start on this phone. Asked once per process and cached. */
-    fun isAvailable(context: Context): Boolean
-
-    @Composable
-    fun Map(spec: AppMapSpec, modifier: Modifier)
-}
-
 /**
  * True for the few frames in which the page around a map is about to move between one pane and
  * two. MapLibre's map cannot be moved: it keeps a composition of its own that updates with the
@@ -85,8 +72,7 @@ interface GoogleMapBackend {
 val LocalPageAboutToMove = compositionLocalOf { false }
 
 /**
- * The app's map. Google Maps or MapLibre draws it, depending on the "Map engine" setting and on
- * whether Google can run here at all; the screen never knows which.
+ * 应用内统一地图组件（固定由 MapLibre 渲染）。
  */
 @Composable
 fun AppMap(
@@ -113,49 +99,13 @@ fun AppMap(
         zoomControls = zoomControls,
         basemapCode = rememberMapStyleCode(),
     )
-    val choice = rememberMapEngineChoice()
-    val google = choice.googleBackend
     // A drag that starts on the map moves the map, not the page around it (issue #64).
     val mapModifier = modifier.keepsDragsFromPage()
-    if (choice.renderer == MapRenderer.GOOGLE && google != null) {
-        google.Map(spec, mapModifier)
-    } else if (LocalPageAboutToMove.current) {
+    if (LocalPageAboutToMove.current) {
         Box(mapModifier)
     } else {
         MapLibreMap(spec, mapModifier)
     }
-}
-
-/** The engine setting, what Google can do here, and the engine that results. */
-class MapEngineChoice(
-    val preference: MapEngine,
-    val googleStatus: GoogleMapsStatus,
-    internal val googleBackend: GoogleMapBackend?,
-    private val store: MapEngineStore?,
-) {
-    val renderer: MapRenderer get() = resolveMapRenderer(preference, googleStatus)
-
-    fun set(engine: MapEngine) {
-        store?.set(engine)
-    }
-}
-
-@Composable
-fun rememberMapEngineChoice(): MapEngineChoice {
-    // No Koin in a @Preview or a screen test: MapLibre on Auto, which draws a grey box in previews.
-    val koin = KoinPlatformTools.defaultContext().getOrNull()
-    val store = remember(koin) { koin?.getOrNull<MapEngineStore>() }
-    val backend = remember(koin) { koin?.getOrNull<GoogleMapBackend>() }
-    val context = LocalContext.current
-    val status = remember(backend) {
-        when {
-            backend == null -> GoogleMapsStatus.NOT_INSTALLED
-            backend.isAvailable(context) -> GoogleMapsStatus.AVAILABLE
-            else -> GoogleMapsStatus.UNAVAILABLE
-        }
-    }
-    val preference by (store?.engine ?: remember { MutableStateFlow(MapEngine.AUTO) }).collectAsState()
-    return MapEngineChoice(preference, status, backend, store)
 }
 
 /**

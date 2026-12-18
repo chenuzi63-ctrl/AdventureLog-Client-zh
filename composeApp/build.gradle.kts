@@ -4,8 +4,6 @@ import org.jetbrains.kotlin.compose.compiler.gradle.ComposeFeatureFlag
 import org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.plugin.KotlinPlatformType
-import java.util.Properties
-import java.io.FileInputStream
 
 plugins {
     alias(libs.plugins.kotlinMultiplatform)
@@ -15,14 +13,6 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.kotlin.parcelize)
 }
-
-// Load API keys from local.properties
-val localProperties = Properties()
-val localPropertiesFile = rootProject.file("local.properties")
-if (localPropertiesFile.exists()) {
-    localPropertiesFile.inputStream().use { localProperties.load(it) }
-}
-val mapsApiKey = localProperties.getProperty("MAPS_API_KEY", "")
 
 kotlin {
     androidTarget {
@@ -89,27 +79,16 @@ android {
         versionCode = (findProperty("versionCode") as String).toInt()
         versionName = findProperty("versionName") as String
     }
-    // Two builds of one app, same applicationId and versionCode. Only the maps differ: play has
-    // Google Maps beside MapLibre and a setting to choose; fdroid has no Google Play Services at
-    // all, as F-Droid's inclusion policy requires, and F-Droid builds it from the v<version> tags.
+    // Single GMS-free Android distribution flavor powered exclusively by MapLibre.
     flavorDimensions += "distribution"
     productFlavors {
-        create("play") {
-            dimension = "distribution"
-            manifestPlaceholders["MAPS_API_KEY"] = mapsApiKey
-        }
         create("fdroid") {
             dimension = "distribution"
-            // MapLibre's native engine is ~12 MB per ABI. F-Droid ships one universal APK, so it
-            // leaves out x86, which only old 32-bit emulators use.
             ndk {
                 abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64")
             }
         }
     }
-    // Kotlin finds src/androidPlay on its own; the Android plugin, beside Kotlin Multiplatform,
-    // would look for this flavor's manifest in src/play.
-    sourceSets.getByName("play").manifest.srcFile("src/androidPlay/AndroidManifest.xml")
     packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
@@ -170,8 +149,6 @@ android {
     }
     dependencies {
         debugImplementation(compose.uiTooling)
-        // The Google Maps engine, and with it Google Play Services, only in the play flavor.
-        "playImplementation"(projects.feature.mapGoogle)
     }
 }
 

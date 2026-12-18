@@ -24,7 +24,6 @@ koin = "4.2.2"
 koinComposeMultiplatform = "4.2.2"
 ktor = "3.5.2"
 lifecycle = "2.9.5"
-mapsCompose = "2.15.0"
 # MapLibre for the maps without Google Play Services (and the whole fdroid flavor). Pre-1.0: every
 # minor breaks API, so it is pinned and upgraded on purpose.
 maplibreCompose = "0.20.0"
@@ -41,7 +40,6 @@ kotlinx_io = "0.9.1"
 coroutines = "1.10.2"
 modulegraph = "0.13.0"
 buildConfig = "5.7.1"
-playServicesMaps = "19.2.0"
 zoomimageComposeCoil = "1.4.0"
 uiTooling = "1.9.4"
 protobuf = "4.33.0"
@@ -87,8 +85,6 @@ androidx-datastore-preferences = { module = "androidx.datastore:datastore-prefer
 androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "androidx-activityCompose" }
 androidx-compose-material3 = { module = "androidx.compose.material3:material3", version.ref = "androidxComposeMaterial3" }
 material3-adaptive-navigation-suite = { module = "org.jetbrains.compose.material3:material3-adaptive-navigation-suite", version.ref = "material3Adaptive" }
-maps-compose = { module = "com.google.maps.android:maps-compose", version.ref = "mapsCompose" }
-maps-compose-utils = { module = "com.google.maps.android:maps-compose-utils", version.ref = "mapsCompose" }
 maplibre-compose = { module = "org.maplibre.compose:maplibre-compose", version.ref = "maplibreCompose" }
 # OpenGL ES rather than Vulkan: it runs on every device the app supports, and it is the smaller one.
 maplibre-compose-runtime-opengl = { module = "org.maplibre.compose:maplibre-compose-runtime-opengl-android", version.ref = "maplibreCompose" }
@@ -120,7 +116,6 @@ kotlinx-coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutine
 kotlinx-coroutines-swing = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-swing", version.ref = "coroutines" }
 kotlinx_serialization_json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "kotlinx_serialization_json" }
 kotlinx-io-core = { module = "org.jetbrains.kotlinx:kotlinx-io-core", version.ref = "kotlinx_io" }
-play-services-maps = { module = "com.google.android.gms:play-services-maps", version.ref = "playServicesMaps" }
 zoomimage-compose-coil = { module = "io.github.panpf.zoomimage:zoomimage-compose-coil3", version.ref = "zoomimageComposeCoil" }
 androidx-ui-tooling = { group = "androidx.compose.ui", name = "ui-tooling", version.ref = "uiTooling" }
 protobuf-protoc = { group = "com.google.protobuf", name = "protoc", version.ref = "protobuf" }
