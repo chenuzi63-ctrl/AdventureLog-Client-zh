@@ -14,7 +14,6 @@ plugins {
     alias(libs.plugins.compose.compiler)
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.kotlin.parcelize)
-    alias(libs.plugins.skie)
 }
 
 // Load API keys from local.properties
@@ -29,30 +28,6 @@ kotlin {
     androidTarget {
         compilerOptions {
             jvmTarget.set(JvmTarget.JVM_11)
-        }
-    }
-    
-    listOf(
-        iosArm64(),
-        iosSimulatorArm64()
-    ).forEach { iosTarget ->
-        iosTarget.binaries.framework {
-            baseName = "ComposeApp"
-            isStatic = true
-            // Every module whose types Swift names. Each one is an api dependency below.
-            export(projects.core.model)
-            export(projects.core.domain)
-            export(projects.feature.login)
-            export(projects.feature.home)
-            export(projects.feature.locations)
-            export(projects.feature.settings)
-            export(projects.feature.detail)
-            export(projects.feature.ui)
-            export(projects.feature.calendar)
-            export(projects.feature.collections)
-            export(projects.feature.world)
-            export(projects.feature.map)
-            optimized = true
         }
     }
     
@@ -99,19 +74,6 @@ kotlin {
             implementation(libs.ktor.client.core)
 
             implementation(libs.filekit.core)
-        }
-
-        iosMain.dependencies {
-            implementation(libs.ktor.client.darwin)
-            // The SwiftUI bridge: a ViewModel owner with saved state, and a presenter for PagingData.
-            implementation(libs.androidx.lifecycle.viewmodel.savedstate)
-            implementation(libs.androidx.lifecycle.runtime)
-            implementation(libs.koin.core.viewmodel)
-            implementation(libs.multiplatform.paging.common)
-        }
-
-        iosTest.dependencies {
-            implementation(libs.kotlin.test)
         }
     }
 }

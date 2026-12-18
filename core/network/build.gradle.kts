@@ -16,9 +16,6 @@ kotlin {
             implementation(libs.kotlinx.serialization.json)
             api(libs.bundles.ktor.common)
         }
-        iosMain.dependencies {
-            implementation(libs.ktor.client.darwin)
-        }
 
         commonTest.dependencies {
             implementation(libs.kotlin.test)

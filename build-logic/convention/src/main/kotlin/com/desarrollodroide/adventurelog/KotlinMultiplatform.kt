@@ -15,9 +15,6 @@ internal fun Project.configureKotlinMultiplatform(
         }
     }
 
-
-    listOf(iosArm64(), iosSimulatorArm64())
-
     applyDefaultHierarchyTemplate()
 
     sourceSets.apply {
