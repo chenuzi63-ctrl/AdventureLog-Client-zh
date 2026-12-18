@@ -233,13 +233,6 @@ interface AdventureLogNetwork {
     suspend fun deleteCategory(categoryId: String)
 
     /**
-     * Generate description from Wikipedia
-     */
-    suspend fun generateDescription(
-        name: String
-    ): String
-
-    /**
      * Search for locations by query
      */
     suspend fun searchLocations(

@@ -82,7 +82,7 @@ class TripDayRowsTest {
         assertEquals(
             listOf(
                 "journey Leganés → Solares",
-                "CHECK_IN Castilla Termal Solares [from 15:00]",
+                "CHECK_IN Castilla Termal Solares [15:00 入住]",
                 "note Llegada y tarde termal",
             ),
             rows(cantabria, 1).map { it.describe() },
@@ -121,7 +121,7 @@ class TripDayRowsTest {
     @Test
     fun `the last day checks out by the hotel's time`() {
         assertEquals(
-            listOf("CHECK_OUT Castilla Termal Solares [by 12:00]", "note Check-out y regreso"),
+            listOf("CHECK_OUT Castilla Termal Solares [12:00 退房]", "note Check-out y regreso"),
             rows(cantabria, 4).map { it.describe() },
         )
     }
@@ -179,7 +179,7 @@ class TripDayRowsTest {
         // 23:30 UTC is already the next day in Madrid.
         val late = hotel.copy(timezone = null, checkIn = "2027-01-14T23:30:00Z")
         val trip = trip(extra = { it.copy(lodging = listOf(late)) })
-        assertEquals("CHECK_IN Castilla Termal Solares [from 00:30]", rows(trip, 2).first().describe())
+        assertEquals("CHECK_IN Castilla Termal Solares [00:30 入住]", rows(trip, 2).first().describe())
     }
 
     @Test

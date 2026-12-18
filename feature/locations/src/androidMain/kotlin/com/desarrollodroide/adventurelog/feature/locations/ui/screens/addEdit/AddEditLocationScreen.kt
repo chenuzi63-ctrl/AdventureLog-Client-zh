@@ -66,7 +66,6 @@ import com.desarrollodroide.adventurelog.feature.locations.ui.screens.addEdit.da
 import com.desarrollodroide.adventurelog.feature.ui.data.ImageFormData
 import com.desarrollodroide.adventurelog.feature.ui.data.ImageType
 import com.desarrollodroide.adventurelog.feature.locations.viewmodel.AddEditAdventureViewModel
-import com.desarrollodroide.adventurelog.core.domain.usecase.WikipediaImageResult
 import com.desarrollodroide.adventurelog.feature.ui.components.PrimaryButton
 import org.jetbrains.compose.ui.tooling.preview.Preview
 import org.koin.compose.viewmodel.koinViewModel
@@ -127,10 +126,6 @@ fun AddEditLocationScreen(
             onSave = { formData ->
                 viewModel.saveLocation(formData, intoCollectionId)
             },
-            onGenerateDescription = { name, onDescriptionGenerated ->
-                viewModel.generateDescription(name, onDescriptionGenerated)
-            },
-            isGeneratingDescription = uiState.isGeneratingDescription,
             locationSearchResults = uiState.locationSearchResults,
             isSearchingLocation = uiState.isSearchingLocation,
             onSearchLocation = { query ->
@@ -143,13 +138,6 @@ fun AddEditLocationScreen(
                 viewModel.reverseGeocode(lat, lon)
             },
             reverseGeocodeResult = uiState.reverseGeocodeResult,
-            wikipediaImageState = uiState.wikipediaImageState,
-            onSearchWikipediaImage = { query ->
-                viewModel.searchWikipediaImage(query)
-            },
-            onResetWikipediaState = {
-                viewModel.resetWikipediaImageState()
-            },
             onAddCategory = { name, icon ->
                 viewModel.createCategory(name = name, icon = icon)
             },
@@ -176,17 +164,12 @@ fun AddEditLocationContent(
     onRetryLoad: () -> Unit = {},
     onNavigateBack: () -> Unit,
     onSave: (adventureData: LocationFormData) -> Unit,
-    onGenerateDescription: (name: String, onDescriptionGenerated: (String) -> Unit) -> Unit,
-    isGeneratingDescription: Boolean,
     locationSearchResults: List<GeocodeSearchResult> = emptyList(),
     isSearchingLocation: Boolean = false,
     onSearchLocation: (String) -> Unit = {},
     onClearLocationSearch: () -> Unit = {},
     onReverseGeocode: (Double, Double) -> Unit = { _, _ -> },
     reverseGeocodeResult: ReverseGeocodeResult? = null,
-    wikipediaImageState: WikipediaImageResult = WikipediaImageResult.Idle,
-    onSearchWikipediaImage: (String) -> Unit = {},
-    onResetWikipediaState: () -> Unit = {},
     onAddCategory: (name: String, icon: String) -> Unit = { _, _ -> },
     defaultCurrency: String = Currencies.DEFAULT,
     modifier: Modifier = Modifier
@@ -307,12 +290,6 @@ fun AddEditLocationContent(
                 formData = formData,
                 categories = categories,
                 onFormDataChange = { formData = it },
-                onGenerateDescription = {
-                    onGenerateDescription(formData.name) { generatedDescription ->
-                        formData = formData.copy(description = generatedDescription)
-                    }
-                },
-                isGeneratingDescription = isGeneratingDescription,
                 onAddCategory = onAddCategory
             )
 
@@ -342,9 +319,6 @@ fun AddEditLocationContent(
                     onImagesChange = { updatedImages ->
                         formData = formData.copy(images = updatedImages)
                     },
-                    wikipediaImageState = wikipediaImageState,
-                    onSearchWikipediaImage = onSearchWikipediaImage,
-                    onResetWikipediaState = onResetWikipediaState,
                     initiallyExpanded = openImages
                 )
             }
@@ -404,8 +378,6 @@ private fun AddEditLocationScreenPreview() {
                 ),
                 onNavigateBack = {},
                 onSave = {},
-                onGenerateDescription = { _, _ -> },
-                isGeneratingDescription = false,
                 onSearchLocation = {},
                 onClearLocationSearch = {},
                 onReverseGeocode = { _, _ -> }
@@ -468,8 +440,6 @@ private fun AddEditLocationScreenWithDataPreview() {
                 ),
                 onNavigateBack = {},
                 onSave = {},
-                onGenerateDescription = { _, _ -> },
-                isGeneratingDescription = false,
                 onSearchLocation = {},
                 onClearLocationSearch = {},
                 onReverseGeocode = { _, _ -> },
@@ -506,8 +476,6 @@ private fun AddEditLocationScreenDarkPreview() {
                 ),
                 onNavigateBack = {},
                 onSave = {},
-                onGenerateDescription = { _, _ -> },
-                isGeneratingDescription = false,
                 onSearchLocation = {},
                 onClearLocationSearch = {},
                 onReverseGeocode = { _, _ -> }

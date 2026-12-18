@@ -5,9 +5,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Brightness4
 import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.FormatColorFill
-import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.LightMode
-import androidx.compose.material.icons.outlined.Map
 import androidx.compose.material.icons.outlined.PhoneAndroid
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -16,20 +14,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.desarrollodroide.adventurelog.core.constants.ThemeMode
-import com.desarrollodroide.adventurelog.feature.ui.map.GoogleMapsStatus
-import com.desarrollodroide.adventurelog.feature.ui.map.MapEngine
-import com.desarrollodroide.adventurelog.feature.ui.map.MapEngineChoice
-import com.desarrollodroide.adventurelog.feature.ui.map.MapRenderer
-import com.desarrollodroide.adventurelog.feature.ui.map.rememberMapEngineChoice
 import com.desarrollodroide.adventurelog.feature.ui.components.settings.SettingsSwitchRow
 import com.desarrollodroide.adventurelog.feature.ui.components.settings.SettingsRowDivider
 import com.desarrollodroide.adventurelog.feature.ui.components.settings.SettingsRow
 import com.desarrollodroide.adventurelog.feature.ui.components.settings.SettingsGroup
 
 /**
- * The settings on this screen the server knows nothing about. They stay on the phone, and the
- * caption says so - otherwise it is not obvious why changing the theme here leaves the web alone.
- * The map engine is one of them: which engines can draw depends on the phone, not the account.
+ * 仅保存在本机的外观偏好设置（不与服务端账户同步）。
  */
 @Composable
 fun AppearanceGroup(
@@ -40,10 +31,6 @@ fun AppearanceGroup(
     modifier: Modifier = Modifier
 ) {
     var themeSheetOpen by remember { mutableStateOf(false) }
-    var engineSheetOpen by remember { mutableStateOf(false) }
-    val mapEngine = rememberMapEngineChoice()
-    // The fdroid build has no Google Maps, so there is nothing to choose.
-    val canChooseEngine = mapEngine.googleStatus != GoogleMapsStatus.NOT_INSTALLED
 
     SettingsGroup(
         segmented = true,
@@ -69,51 +56,6 @@ fun AppearanceGroup(
             supporting = "根据手机壁纸自动取色",
             checked = dynamicColors,
             onCheckedChange = onDynamicColorsChanged
-        )
-        if (canChooseEngine) {
-            SettingsRowDivider()
-            SettingsRow(
-                title = "地图引擎",
-                icon = Icons.Outlined.Map,
-                supporting = engineLabel(mapEngine),
-                onClick = { engineSheetOpen = true }
-            )
-        }
-    }
-
-    if (engineSheetOpen) {
-        val googleReady = mapEngine.googleStatus == GoogleMapsStatus.AVAILABLE
-        SettingsChoiceSheet(
-            title = "地图引擎",
-            note = "选择应用内渲染地图的引擎。",
-            selected = mapEngine.preference.name,
-            entries = listOf(
-                ChoiceEntry(
-                    value = MapEngine.AUTO.name,
-                    label = "自动",
-                    supporting = "优先使用 Google Maps，不可用时自动切至 MapLibre",
-                    icon = Icons.Outlined.PhoneAndroid
-                ),
-                ChoiceEntry(
-                    value = MapEngine.GOOGLE.name,
-                    label = "Google Maps",
-                    supporting = if (googleReady) "Google 地图与卫星影像"
-                    else "需要 Google Play 服务（当前设备未安装）",
-                    icon = Icons.Outlined.Map,
-                    enabled = googleReady
-                ),
-                ChoiceEntry(
-                    value = MapEngine.MAPLIBRE.name,
-                    label = "MapLibre",
-                    supporting = "开源地图引擎，按账号配置的地图样式渲染",
-                    icon = Icons.Outlined.Layers
-                )
-            ),
-            onSelect = { value ->
-                engineSheetOpen = false
-                mapEngine.set(MapEngine.valueOf(value))
-            },
-            onDismiss = { engineSheetOpen = false }
         )
     }
 
@@ -152,13 +94,4 @@ private fun themeLabel(mode: ThemeMode) = when (mode) {
     ThemeMode.AUTO -> "跟随系统"
     ThemeMode.LIGHT -> "浅色"
     ThemeMode.DARK -> "深色"
-}
-
-private fun engineLabel(choice: MapEngineChoice): String {
-    val drawnBy = if (choice.renderer == MapRenderer.GOOGLE) "Google Maps" else "MapLibre"
-    return when (choice.preference) {
-        MapEngine.AUTO -> "自动 - $drawnBy"
-        MapEngine.GOOGLE -> if (choice.renderer == MapRenderer.GOOGLE) "Google Maps" else "Google Maps 不可用 - 已切换至 MapLibre"
-        MapEngine.MAPLIBRE -> "MapLibre"
-    }
 }

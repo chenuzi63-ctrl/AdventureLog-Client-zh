@@ -7,44 +7,20 @@ import kotlin.test.assertTrue
 class MapStylesTest {
 
     @Test
-    fun `every server basemap is offered`() {
-        // The server rejects a map_style outside its own choices, so the list has to stay in step
-        // with it. 25 is what BASEMAP_CHOICES holds.
-        assertEquals(25, MapStyles.options.size)
-        assertEquals(MapStyles.options.size, MapStyles.options.map { it.code }.toSet().size)
+    fun `only the three domestic and fallback basemaps are offered`() {
+        assertEquals(
+            listOf("default", "satellite", "openfreemap-liberty"),
+            MapStyles.options.map { it.code }
+        )
+        assertEquals("高德标准图", MapStyles.labelFor("default"))
+        assertEquals("高德卫星图", MapStyles.labelFor("satellite"))
+        assertEquals("OpenFreeMap", MapStyles.labelFor("openfreemap-liberty"))
     }
 
     @Test
-    fun `imagery styles render as satellite`() {
-        assertEquals(MapRendering.SATELLITE, MapStyles.mapTypeFor("satellite"))
-        assertEquals(MapRendering.SATELLITE, MapStyles.mapTypeFor("usgs-imagery"))
-    }
-
-    @Test
-    fun `labelled imagery renders as hybrid`() {
-        assertEquals(MapRendering.HYBRID, MapStyles.mapTypeFor("satellite-labels"))
-        assertEquals(MapRendering.HYBRID, MapStyles.mapTypeFor("usgs-imagery-topo"))
-    }
-
-    @Test
-    fun `relief styles render as terrain`() {
-        assertEquals(MapRendering.TERRAIN, MapStyles.mapTypeFor("opentopomap"))
-        assertEquals(MapRendering.TERRAIN, MapStyles.mapTypeFor("terrain-3d"))
-    }
-
-    @Test
-    fun `styles with no mobile equivalent stay on the plain map`() {
-        assertEquals(MapRendering.NORMAL, MapStyles.mapTypeFor("carto-dark"))
-        assertEquals(MapRendering.NORMAL, MapStyles.mapTypeFor("default"))
-    }
-
-    @Test
-    fun `an unknown or missing style falls back rather than crashing`() {
-        // An older client must survive a style added on the server after it shipped.
-        assertEquals(MapRendering.NORMAL, MapStyles.mapTypeFor("style-from-the-future"))
-        assertEquals(MapRendering.NORMAL, MapStyles.mapTypeFor(null))
-        assertEquals("Default", MapStyles.labelFor(null))
-        assertEquals("Default", MapStyles.labelFor("style-from-the-future"))
+    fun `an unknown or missing style falls back to default label`() {
+        assertEquals("高德标准图", MapStyles.labelFor(null))
+        assertEquals("高德标准图", MapStyles.labelFor("usgs-topo"))
     }
 
     @Test

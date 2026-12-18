@@ -4,8 +4,6 @@ import org.jetbrains.kotlin.compose.compiler.gradle.ComposeFeatureFlag
 import org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.plugin.KotlinPlatformType
-import java.util.Properties
-import java.io.FileInputStream
 
 plugins {
     alias(libs.plugins.kotlinMultiplatform)
@@ -14,45 +12,12 @@ plugins {
     alias(libs.plugins.compose.compiler)
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.kotlin.parcelize)
-    alias(libs.plugins.skie)
 }
-
-// Load API keys from local.properties
-val localProperties = Properties()
-val localPropertiesFile = rootProject.file("local.properties")
-if (localPropertiesFile.exists()) {
-    localPropertiesFile.inputStream().use { localProperties.load(it) }
-}
-val mapsApiKey = localProperties.getProperty("MAPS_API_KEY", "")
 
 kotlin {
     androidTarget {
         compilerOptions {
             jvmTarget.set(JvmTarget.JVM_11)
-        }
-    }
-    
-    listOf(
-        iosArm64(),
-        iosSimulatorArm64()
-    ).forEach { iosTarget ->
-        iosTarget.binaries.framework {
-            baseName = "ComposeApp"
-            isStatic = true
-            // Every module whose types Swift names. Each one is an api dependency below.
-            export(projects.core.model)
-            export(projects.core.domain)
-            export(projects.feature.login)
-            export(projects.feature.home)
-            export(projects.feature.locations)
-            export(projects.feature.settings)
-            export(projects.feature.detail)
-            export(projects.feature.ui)
-            export(projects.feature.calendar)
-            export(projects.feature.collections)
-            export(projects.feature.world)
-            export(projects.feature.map)
-            optimized = true
         }
     }
     
@@ -100,19 +65,6 @@ kotlin {
 
             implementation(libs.filekit.core)
         }
-
-        iosMain.dependencies {
-            implementation(libs.ktor.client.darwin)
-            // The SwiftUI bridge: a ViewModel owner with saved state, and a presenter for PagingData.
-            implementation(libs.androidx.lifecycle.viewmodel.savedstate)
-            implementation(libs.androidx.lifecycle.runtime)
-            implementation(libs.koin.core.viewmodel)
-            implementation(libs.multiplatform.paging.common)
-        }
-
-        iosTest.dependencies {
-            implementation(libs.kotlin.test)
-        }
     }
 }
 
@@ -127,27 +79,16 @@ android {
         versionCode = (findProperty("versionCode") as String).toInt()
         versionName = findProperty("versionName") as String
     }
-    // Two builds of one app, same applicationId and versionCode. Only the maps differ: play has
-    // Google Maps beside MapLibre and a setting to choose; fdroid has no Google Play Services at
-    // all, as F-Droid's inclusion policy requires, and F-Droid builds it from the v<version> tags.
+    // Single GMS-free Android distribution flavor powered exclusively by MapLibre.
     flavorDimensions += "distribution"
     productFlavors {
-        create("play") {
-            dimension = "distribution"
-            manifestPlaceholders["MAPS_API_KEY"] = mapsApiKey
-        }
         create("fdroid") {
             dimension = "distribution"
-            // MapLibre's native engine is ~12 MB per ABI. F-Droid ships one universal APK, so it
-            // leaves out x86, which only old 32-bit emulators use.
             ndk {
                 abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64")
             }
         }
     }
-    // Kotlin finds src/androidPlay on its own; the Android plugin, beside Kotlin Multiplatform,
-    // would look for this flavor's manifest in src/play.
-    sourceSets.getByName("play").manifest.srcFile("src/androidPlay/AndroidManifest.xml")
     packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
@@ -208,8 +149,6 @@ android {
     }
     dependencies {
         debugImplementation(compose.uiTooling)
-        // The Google Maps engine, and with it Google Play Services, only in the play flavor.
-        "playImplementation"(projects.feature.mapGoogle)
     }
 }
 

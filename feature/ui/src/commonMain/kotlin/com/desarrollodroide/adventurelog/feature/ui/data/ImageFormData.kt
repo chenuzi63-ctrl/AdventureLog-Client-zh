@@ -10,6 +10,5 @@ data class ImageFormData(
 
 enum class ImageType {
     LOCAL_FILE,
-    URL,
-    WIKIPEDIA
+    URL
 }

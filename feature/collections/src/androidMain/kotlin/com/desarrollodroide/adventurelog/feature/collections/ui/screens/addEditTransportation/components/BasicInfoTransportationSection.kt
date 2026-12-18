@@ -55,9 +55,7 @@ fun BasicInfoTransportationSection(
     transportationTypes: List<String>,
     onFormDataChange: (TransportationFormData) -> Unit,
     /** The old in-card back arrow; the form's own header has Close now, so callers leave it out. */
-    onNavigateBack: (() -> Unit)? = null,
-    onGenerateDescription: () -> Unit,
-    isGeneratingDescription: Boolean
+    onNavigateBack: (() -> Unit)? = null
 ) {
     var expanded by remember { mutableStateOf(true) }
     var typeDropdownExpanded by remember { mutableStateOf(false) }
@@ -168,25 +166,11 @@ fun BasicInfoTransportationSection(
             Column(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "描述",
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-
-                    TextButton(
-                        onClick = onGenerateDescription,
-                        enabled = formData.name.isNotBlank() && !isGeneratingDescription,
-                        shapes = ButtonDefaults.shapes()
-                    ) {
-                        Text(text = if (isGeneratingDescription) "生成中..." else "自动生成")
-                    }
-                }
+                Text(
+                    text = "描述",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
 
                 OutlinedTextField(
                     value = formData.description,

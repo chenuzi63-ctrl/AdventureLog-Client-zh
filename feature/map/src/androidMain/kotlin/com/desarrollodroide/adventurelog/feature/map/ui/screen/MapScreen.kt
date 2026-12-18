@@ -201,6 +201,7 @@ fun MapScreen(
             latitude = place.latitude.orEmpty(),
             longitude = place.longitude.orEmpty(),
             placeName = place.name,
+            address = place.location,
             shareUrl = place.link?.takeIf { it.isNotBlank() },
             onDismiss = { directionsFor = null }
         )

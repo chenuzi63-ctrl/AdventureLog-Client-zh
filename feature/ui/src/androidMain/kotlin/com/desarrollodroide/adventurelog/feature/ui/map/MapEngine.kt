@@ -1,28 +1,9 @@
 package com.desarrollodroide.adventurelog.feature.ui.map
 
-/** The map engine the user asked for in Settings. */
-enum class MapEngine { AUTO, GOOGLE, MAPLIBRE }
+/** 应用内唯一地图引擎（纯 MapLibre，无 GMS 依赖）。 */
+enum class MapEngine { MAPLIBRE }
 
-/** The engine that actually draws a map. */
-enum class MapRenderer { GOOGLE, MAPLIBRE }
+/** 实际渲染地图的引擎。 */
+enum class MapRenderer { MAPLIBRE }
 
-/** What Google Maps can do on this install. */
-enum class GoogleMapsStatus {
-    /** The fdroid flavor: the Google backend is not in the app at all. */
-    NOT_INSTALLED,
-
-    /** The backend is there, but Play Services are missing or too old to start the Maps SDK. */
-    UNAVAILABLE,
-    AVAILABLE,
-}
-
-/**
- * Which engine draws the maps. Google only when it can actually start: without Play Services the
- * Maps SDK never initialises and the first camera move crashes the app, so a stored "Google"
- * falls back to MapLibre the same way Auto does.
- */
-fun resolveMapRenderer(preference: MapEngine, google: GoogleMapsStatus): MapRenderer = when {
-    preference == MapEngine.MAPLIBRE -> MapRenderer.MAPLIBRE
-    google == GoogleMapsStatus.AVAILABLE -> MapRenderer.GOOGLE
-    else -> MapRenderer.MAPLIBRE
-}
+fun resolveMapRenderer(preference: MapEngine = MapEngine.MAPLIBRE): MapRenderer = MapRenderer.MAPLIBRE

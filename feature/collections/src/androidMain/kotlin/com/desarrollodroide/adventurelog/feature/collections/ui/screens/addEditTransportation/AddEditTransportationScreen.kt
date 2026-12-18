@@ -38,7 +38,6 @@ import com.desarrollodroide.adventurelog.feature.collections.ui.screens.addEditT
 import com.desarrollodroide.adventurelog.feature.collections.ui.screens.addEditTransportation.components.LocationTransportationSection
 import com.desarrollodroide.adventurelog.feature.collections.ui.screens.addEditTransportation.data.TransportationFormData
 import com.desarrollodroide.adventurelog.feature.collections.viewmodel.AddEditTransportationViewModel
-import com.desarrollodroide.adventurelog.core.domain.usecase.WikipediaImageResult
 import com.desarrollodroide.adventurelog.feature.ui.components.ImagesSection
 import com.desarrollodroide.adventurelog.feature.ui.components.PrimaryButton
 import org.koin.compose.viewmodel.koinViewModel
@@ -83,10 +82,6 @@ fun AddEditTransportationScreen(
             onSave = { formData ->
                 viewModel.saveTransportation(formData)
             },
-            onGenerateDescription = { name, onDescriptionGenerated ->
-                viewModel.generateDescription(name, onDescriptionGenerated)
-            },
-            isGeneratingDescription = uiState.isGeneratingDescription,
             locationSearchResults = uiState.locationSearchResults,
             isSearchingLocation = uiState.isSearchingLocation,
             onSearchLocation = { query ->
@@ -95,15 +90,8 @@ fun AddEditTransportationScreen(
             onClearLocationSearch = {
                 viewModel.clearLocationSearch()
             },
-            wikipediaImageState = uiState.wikipediaImageState,
             collectionStart = uiState.collectionStart,
-            collectionEnd = uiState.collectionEnd,
-            onSearchWikipediaImage = { query ->
-                viewModel.searchWikipediaImage(query)
-            },
-            onResetWikipediaState = {
-                viewModel.resetWikipediaImageState()
-            }
+            collectionEnd = uiState.collectionEnd
         )
 
         SnackbarHost(
@@ -121,15 +109,10 @@ fun AddEditTransportationContent(
     isLoading: Boolean = false,
     onNavigateBack: () -> Unit,
     onSave: (TransportationFormData) -> Unit,
-    onGenerateDescription: (name: String, onDescriptionGenerated: (String) -> Unit) -> Unit,
-    isGeneratingDescription: Boolean,
     locationSearchResults: List<GeocodeSearchResult> = emptyList(),
     isSearchingLocation: Boolean = false,
     onSearchLocation: (String) -> Unit = {},
     onClearLocationSearch: () -> Unit = {},
-    wikipediaImageState: WikipediaImageResult = WikipediaImageResult.Idle,
-    onSearchWikipediaImage: (String) -> Unit = {},
-    onResetWikipediaState: () -> Unit = {},
     collectionStart: String? = null,
     collectionEnd: String? = null,
     modifier: Modifier = Modifier
@@ -184,13 +167,7 @@ fun AddEditTransportationContent(
             BasicInfoTransportationSection(
                 formData = formData,
                 transportationTypes = transportationTypes,
-                onFormDataChange = { formData = it },
-                onGenerateDescription = {
-                    onGenerateDescription(formData.name) { generatedDescription ->
-                        formData = formData.copy(description = generatedDescription)
-                    }
-                },
-                isGeneratingDescription = isGeneratingDescription
+                onFormDataChange = { formData = it }
             )
 
             DateTransportationSection(
@@ -213,10 +190,7 @@ fun AddEditTransportationContent(
                 images = formData.images,
                 onImagesChange = { updatedImages ->
                     formData = formData.copy(images = updatedImages)
-                },
-                wikipediaImageState = wikipediaImageState,
-                onSearchWikipediaImage = onSearchWikipediaImage,
-                onResetWikipediaState = onResetWikipediaState
+                }
             )
 
             Spacer(modifier = Modifier.height(32.dp))

@@ -7,12 +7,10 @@ import com.desarrollodroide.adventurelog.core.common.ApiResponse
 import com.desarrollodroide.adventurelog.core.common.Either
 import com.desarrollodroide.adventurelog.core.domain.usecase.CreateCategoryUseCase
 import com.desarrollodroide.adventurelog.core.domain.usecase.CreateLocationUseCase
-import com.desarrollodroide.adventurelog.core.domain.usecase.GenerateDescriptionUseCase
 import com.desarrollodroide.adventurelog.core.domain.usecase.GetCategoriesUseCase
 import com.desarrollodroide.adventurelog.core.domain.usecase.GetLocationUseCase
 import com.desarrollodroide.adventurelog.core.domain.usecase.ReverseGeocodeUseCase
 import com.desarrollodroide.adventurelog.core.domain.usecase.SearchLocationsUseCase
-import com.desarrollodroide.adventurelog.core.domain.usecase.SearchWikipediaImageUseCase
 import com.desarrollodroide.adventurelog.core.domain.usecase.SyncLocationImagesUseCase
 import com.desarrollodroide.adventurelog.core.domain.usecase.SyncLocationTrailsUseCase
 import com.desarrollodroide.adventurelog.core.domain.usecase.SyncLocationVisitsUseCase
@@ -29,7 +27,6 @@ import com.desarrollodroide.adventurelog.core.testing.ImagesRepositoryStub
 import com.desarrollodroide.adventurelog.core.testing.LocationsRepositoryStub
 import com.desarrollodroide.adventurelog.core.testing.TrailsRepositoryStub
 import com.desarrollodroide.adventurelog.core.testing.VisitsRepositoryStub
-import com.desarrollodroide.adventurelog.core.testing.WikipediaRepositoryStub
 import com.desarrollodroide.adventurelog.core.testing.testLocation
 import com.desarrollodroide.adventurelog.feature.locations.ui.screens.addEdit.data.LocationFormData
 import com.desarrollodroide.adventurelog.feature.locations.ui.screens.addEdit.formImageOf
@@ -128,10 +125,8 @@ class EditPlaceSaveTest {
         getCategoriesUseCase = GetCategoriesUseCase(object : CategoriesRepositoryStub() {
             override suspend fun getCategories(): Either<ApiResponse, List<Category>> = Either.Right(emptyList())
         }),
-        generateDescriptionUseCase = GenerateDescriptionUseCase(server),
         searchLocationsUseCase = SearchLocationsUseCase(object : GeocodeRepositoryStub() {}),
         reverseGeocodeUseCase = ReverseGeocodeUseCase(object : GeocodeRepositoryStub() {}),
-        searchWikipediaImageUseCase = SearchWikipediaImageUseCase(object : WikipediaRepositoryStub() {}),
         createCategoryUseCase = CreateCategoryUseCase(object : CategoriesRepositoryStub() {}),
         uploadImageUseCase = UploadImageUseCase(photos),
         syncLocationVisitsUseCase = SyncLocationVisitsUseCase(visits),

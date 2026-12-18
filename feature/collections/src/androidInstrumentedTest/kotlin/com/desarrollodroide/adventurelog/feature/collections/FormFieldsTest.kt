@@ -55,7 +55,7 @@ class FormFieldsTest {
         setContent {
             BasicInfoTransportationSection(
                 formData = TransportationFormData(name = "Train to Cusco"), transportationTypes = listOf("train"),
-                onFormDataChange = {}, onNavigateBack = {}, onGenerateDescription = {}, isGeneratingDescription = false
+                onFormDataChange = {}, onNavigateBack = {}
             )
         }
 

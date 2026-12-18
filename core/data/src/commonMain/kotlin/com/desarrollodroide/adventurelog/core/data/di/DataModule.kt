@@ -17,7 +17,6 @@ import com.desarrollodroide.adventurelog.core.data.DashboardRepositoryImpl
 import com.desarrollodroide.adventurelog.core.data.TrailsRepositoryImpl
 import com.desarrollodroide.adventurelog.core.data.VisitsRepositoryImpl
 import com.desarrollodroide.adventurelog.core.data.UserRepositoryImpl
-import com.desarrollodroide.adventurelog.core.data.WikipediaRepositoryImpl
 import com.desarrollodroide.adventurelog.core.data.ImagesRepositoryImpl
 import com.desarrollodroide.adventurelog.core.domain.repository.AccountRepository
 import com.desarrollodroide.adventurelog.core.domain.repository.LocationsRepository
@@ -32,7 +31,6 @@ import com.desarrollodroide.adventurelog.core.domain.repository.DashboardReposit
 import com.desarrollodroide.adventurelog.core.domain.repository.TrailsRepository
 import com.desarrollodroide.adventurelog.core.domain.repository.VisitsRepository
 import com.desarrollodroide.adventurelog.core.domain.repository.UserRepository
-import com.desarrollodroide.adventurelog.core.domain.repository.WikipediaRepository
 import com.desarrollodroide.adventurelog.core.domain.repository.ImagesRepository
 import com.desarrollodroide.adventurelog.core.network.di.networkModule
 import com.russhwolf.settings.Settings
@@ -121,11 +119,6 @@ val dataModule = module {
         GeocodeRepositoryImpl(
             networkDataSource = get(),
             ioDispatcher = get(named(AdventureLogDispatchers.IO))
-        )
-    }
-    single<WikipediaRepository> {
-        WikipediaRepositoryImpl(
-            wikipediaDataSource = get()
         )
     }
     single<TransportationRepository> {

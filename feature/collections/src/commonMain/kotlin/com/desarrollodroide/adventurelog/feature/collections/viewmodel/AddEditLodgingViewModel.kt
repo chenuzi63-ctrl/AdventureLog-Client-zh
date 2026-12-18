@@ -4,15 +4,16 @@ import com.desarrollodroide.adventurelog.feature.collections.ui.screens.addEditT
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.desarrollodroide.adventurelog.core.common.Either
+import com.desarrollodroide.adventurelog.core.common.data.TimezoneData
 import com.desarrollodroide.adventurelog.core.domain.usecase.GetCollectionItemUseCase
 import com.desarrollodroide.adventurelog.core.domain.usecase.SaveLodgingUseCase
+import com.desarrollodroide.adventurelog.core.model.Currencies
 import com.desarrollodroide.adventurelog.core.model.Lodging
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.datetime.TimeZone
 
 /** What the server accepts in `type`, in the order the web offers them. */
 val LodgingTypes = listOf(
@@ -135,7 +136,8 @@ class AddEditLodgingViewModel(
                 timezone = timezone.takeIf { form.checkIn.isNotBlank() || form.checkOut.isNotBlank() },
                 reservationNumber = form.reservationNumber.trim(),
                 price = form.price.takeIf { it.isNotBlank() },
-                priceCurrency = form.priceCurrency.takeIf { it.isNotBlank() },
+                priceCurrency = form.priceCurrency.takeIf { it.isNotBlank() }
+                    ?: Currencies.DEFAULT.takeIf { form.price.isNotBlank() },
                 link = form.link.trim(),
                 location = form.location.trim(),
                 isPublic = form.isPublic
@@ -150,7 +152,7 @@ class AddEditLodgingViewModel(
     /** The stay's own zone, else the device's IANA zone - never the bare "UTC": the server's
      * choices do not include it, which is what made transportation fail with a 400 on its first
      * attempt. */
-    private fun zone(): String = existingTimezone?.takeIf { it.isNotBlank() } ?: TimeZone.currentSystemDefault().id
+    private fun zone(): String = existingTimezone?.takeIf { it.isNotBlank() } ?: TimezoneData.DEFAULT_TIMEZONE
 
     /** What the form shows: the date, and the local time in [zone] when the stored value has one. */
     private fun String?.toForm(zone: String): String {

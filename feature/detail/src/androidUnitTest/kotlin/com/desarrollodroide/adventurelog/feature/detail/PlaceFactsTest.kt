@@ -12,7 +12,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
-/** The canvas's VISITED / VISITS / TRIP strip under a place's name, and the line above it. */
+/** 地点详情页标题下方的“上次到访 / 到访 / 行程”摘要条与所属区域测试。 */
 class PlaceFactsTest {
 
     private val fjords = UltraSlimCollection(
@@ -23,8 +23,8 @@ class PlaceFactsTest {
 
     @Test
     fun `a visit prints like a stamp`() {
-        assertEquals("6 JUL 26", visitStamp("2026-07-06"))
-        assertEquals("6 JUL 26", visitStamp("2026-07-06T10:00:00Z"))
+        assertEquals("26年7月6日", visitStamp("2026-07-06"))
+        assertEquals("26年7月6日", visitStamp("2026-07-06T10:00:00Z"))
         assertNull(visitStamp(null))
         assertNull(visitStamp("someday"))
     }
@@ -39,9 +39,9 @@ class PlaceFactsTest {
 
         assertEquals(
             listOf(
-                PlaceFact("VISITED", "6 JUL 26"),
-                PlaceFact("VISITS", "2"),
-                PlaceFact("TRIP", "Fjords", fjords),
+                PlaceFact("上次到访", "26年7月6日"),
+                PlaceFact("到访", "2"),
+                PlaceFact("行程", "Fjords", fjords),
             ),
             placeFacts(place, listOf(fjords)),
         )
@@ -51,7 +51,7 @@ class PlaceFactsTest {
     fun `a planned place has no visit to stamp`() {
         val place = testLocation("Trolltunga")
 
-        assertEquals(listOf(PlaceFact("TRIP", "Fjords", fjords)), placeFacts(place, listOf(fjords)))
+        assertEquals(listOf(PlaceFact("行程", "Fjords", fjords)), placeFacts(place, listOf(fjords)))
         assertEquals(emptyList(), placeFacts(place, emptyList()))
     }
 
@@ -60,7 +60,7 @@ class PlaceFactsTest {
         val other = fjords.copy(id = "c2", name = "Norway again")
         val place = testLocation("Trolltunga")
 
-        assertEquals(listOf(PlaceFact("TRIPS", "2")), placeFacts(place, listOf(fjords, other)))
+        assertEquals(listOf(PlaceFact("行程", "2")), placeFacts(place, listOf(fjords, other)))
     }
 
     @Test

@@ -75,12 +75,9 @@ fun BasicInfoSection(
     onFormDataChange: (LocationFormData) -> Unit,
     /** The old in-card back arrow; the form's own header has Close now, so callers leave it out. */
     onNavigateBack: (() -> Unit)? = null,
-    onGenerateDescription: () -> Unit = {},
-    isGeneratingDescription: Boolean = false,
     onAddCategory: (name: String, icon: String) -> Unit = { _, _ -> }
 ) {
     var expanded by remember { mutableStateOf(true) }
-    val motion = MaterialTheme.motionScheme
     var linkError by remember { mutableStateOf("") }
     
     fun validateUrl(url: String): Boolean {
@@ -192,39 +189,6 @@ fun BasicInfoSection(
                 }
             )
             
-            AnimatedVisibility(
-                visible = formData.name.isNotBlank(),
-                enter = expandVertically(motion.defaultSpatialSpec()) + fadeIn(motion.defaultEffectsSpec()),
-                exit = shrinkVertically(motion.fastSpatialSpec()) + fadeOut(motion.fastEffectsSpec())
-            ) {
-                Box(modifier = Modifier.fillMaxWidth()) {
-                    if (isGeneratingDescription) {
-                        // PrimaryButton's height and shape, so the swap does not make the form jump.
-                        Button(
-                            onClick = { },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(56.dp),
-                            shapes = ButtonDefaults.shapes(),
-                            enabled = false
-                        ) {
-                            LoadingIndicator(
-                                modifier = Modifier.size(24.dp),
-                                color = LocalContentColor.current
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text("生成中...")
-                        }
-                    } else {
-                        PrimaryButton(
-                            onClick = onGenerateDescription,
-                            text = "从维基百科生成简介",
-                            enabled = !isGeneratingDescription
-                        )
-                    }
-                }
-            }
-            
             PublicToggleRow(title = "公开地点", checked = formData.isPublic,
                 onCheckedChange = { onFormDataChange(formData.copy(isPublic = it)) }
             )
@@ -233,70 +197,30 @@ fun BasicInfoSection(
 }
 
 /**
- * What the place cost, and in which currency. The amount is typed rather than stepped, and only
- * digits and a single separator are accepted so a stray character cannot reach the server.
+ * 地点费用输入：国内版隐藏多币种下拉选择器，默认锁定 `CNY`（保留已有记录币种字段以兼容服务端）。
  */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun PriceField(
     price: String,
     currency: String,
     onPriceChange: (String) -> Unit,
-    onCurrencyChange: (String) -> Unit,
+    @Suppress("UNUSED_PARAMETER") onCurrencyChange: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var currencyMenuOpen by remember { mutableStateOf(false) }
-
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        StyledTextField(
-            value = price,
-            onValueChange = { typed ->
-                val cleaned = typed.filter { it.isDigit() || it == '.' || it == ',' }
-                    .replace(',', '.')
-                if (cleaned.count { it == '.' } <= 1) onPriceChange(cleaned)
-            },
-            label = "价格",
-            icon = Icons.Outlined.Payments,
-            keyboardOptions = KeyboardOptions(
-                keyboardType = KeyboardType.Decimal,
-                imeAction = ImeAction.Next
-            ),
-            modifier = Modifier.weight(1f)
-        )
-
-        Spacer(modifier = Modifier.width(8.dp))
-
-        Box {
-            TextButton(onClick = { currencyMenuOpen = true }, shapes = ButtonDefaults.shapes()) {
-                Text(text = currency)
-                Icon(
-                    imageVector = Icons.Default.ArrowDropDown,
-                    contentDescription = "选择货币"
-                )
-            }
-            DropdownMenu(
-                expanded = currencyMenuOpen,
-                onDismissRequest = { currencyMenuOpen = false },
-                shape = RoundedCornerShape(16.dp),
-                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
-            ) {
-                Currencies.options.forEach { (code, label) ->
-                    DropdownMenuItem(
-                        text = { Text("$code - $label") },
-                        // The one in use carries a check, so an open menu says what is chosen.
-                        trailingIcon = if (code == currency) {
-                            { Icon(Icons.Default.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary) }
-                        } else null,
-                        onClick = {
-                            onCurrencyChange(code)
-                            currencyMenuOpen = false
-                        }
-                    )
-                }
-            }
-        }
-    }
+    val activeCurrency = currency.ifBlank { Currencies.DEFAULT }
+    StyledTextField(
+        value = price,
+        onValueChange = { typed ->
+            val cleaned = typed.filter { it.isDigit() || it == '.' || it == ',' }
+                .replace(',', '.')
+            if (cleaned.count { it == '.' } <= 1) onPriceChange(cleaned)
+        },
+        label = "价格 ($activeCurrency)",
+        icon = Icons.Outlined.Payments,
+        keyboardOptions = KeyboardOptions(
+            keyboardType = KeyboardType.Decimal,
+            imeAction = ImeAction.Next
+        ),
+        modifier = modifier.fillMaxWidth()
+    )
 }
