@@ -13,7 +13,8 @@ fun TimePickerDialog(
 ) {
     val timePickerState = rememberTimePickerState(
         initialHour = initialHour,
-        initialMinute = initialMinute
+        initialMinute = initialMinute,
+        is24Hour = true
     )
     
     AlertDialog(
