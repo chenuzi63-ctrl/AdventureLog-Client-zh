@@ -39,6 +39,7 @@ class DashboardScreenTest {
             visitedProvinces = 3,
             visitedCities = 8,
             visitedLocations = 25,
+            totalLocations = 6,
         ),
     )
 

@@ -8,6 +8,7 @@ import com.desarrollodroide.adventurelog.core.model.Collection
 import com.desarrollodroide.adventurelog.core.model.TripBudgetCategoryStat
 import com.desarrollodroide.adventurelog.core.model.TripBudgetSummary
 import com.desarrollodroide.adventurelog.core.model.TripExpense
+import com.desarrollodroide.adventurelog.core.model.weatherCoordinatesOrNull
 import kotlinx.datetime.LocalDate
 
 /**
@@ -98,63 +99,60 @@ private val TripTitleSuffixes = listOf(
  * 从行程地点、住宿、交通到达地或行程标题中提取高德天气查询参数。
  */
 fun Collection.resolveDestinationWeatherQuery(): DestinationWeatherQuery? {
-    // 1. 优先从地点结构化城市 / 6 位 adcode / 地址文本中提取
+    val coords = locations.firstNotNullOfOrNull { it.weatherCoordinatesOrNull() }
+    fun query(adcode: String? = null, city: String? = null) = DestinationWeatherQuery(
+        adcode = adcode,
+        city = city,
+        fallbackCoords = coords,
+    )
+
+    // 1. 优先从地点结构化城市 / 6 位 adcode / 地址文本中提取；所有分支都保留坐标。
     for (loc in locations) {
         val cityId = loc.city?.id?.trim().orEmpty()
         val regionId = loc.region?.id?.trim().orEmpty()
         val cityName = loc.city?.name?.trim()?.takeIf { it.isNotEmpty() }
         if (SixDigitAdcodeRegex.matches(cityId)) {
-            return DestinationWeatherQuery(adcode = cityId, city = cityName)
+            return query(adcode = cityId, city = cityName)
         }
         if (cityName != null) {
-            return DestinationWeatherQuery(city = cityName)
+            return query(city = cityName)
         }
         extractCityFromText(loc.location)?.let { parsed ->
-            return DestinationWeatherQuery(city = parsed)
+            return query(city = parsed)
         }
         if (SixDigitAdcodeRegex.matches(regionId)) {
-            return DestinationWeatherQuery(adcode = regionId, city = loc.region?.name)
+            return query(adcode = regionId, city = loc.region?.name)
         }
         loc.region?.name?.trim()?.takeIf { it.isNotEmpty() }?.let { regionName ->
-            return DestinationWeatherQuery(city = regionName)
+            return query(city = regionName)
         }
     }
 
     // 2. 住宿地址提取
     for (stay in lodging) {
         extractCityFromText(stay.location)?.let { parsed ->
-            return DestinationWeatherQuery(city = parsed)
+            return query(city = parsed)
         }
     }
 
     // 3. 交通目的地提取（如「北京南站」→「北京」）
     for (leg in transportations) {
         val to = leg.toLocation?.trim()?.takeIf { it.isNotEmpty() } ?: continue
-        extractCityFromText(to)?.let { return DestinationWeatherQuery(city = it) }
+        extractCityFromText(to)?.let { return query(city = it) }
         val stripped = stripStationSuffix(to)
         if (stripped.length >= 2) {
-            return DestinationWeatherQuery(city = stripped)
+            return query(city = stripped)
         }
     }
 
-    // 4. 若地点仅有经纬度，记录坐标供逆地理兜底，同时准备标题城市名兜底
-    val coords = locations.firstNotNullOfOrNull { loc ->
-        val lat = loc.latitude?.toDoubleOrNull()
-        val lon = loc.longitude?.toDoubleOrNull()
-        if (lat != null && lon != null) lat to lon else null
-    }
+    // 4. 无可用文本时仍保留坐标，让 ViewModel 可直接逆地理查询。
     val cleanedTitle = cleanTripTitleToCity(name)
-    if (coords != null) {
-        return DestinationWeatherQuery(city = cleanedTitle, fallbackCoords = coords)
+    return when {
+        cleanedTitle == null && coords != null -> query()
+        cleanedTitle == null -> null
+        SixDigitAdcodeRegex.matches(cleanedTitle) -> query(adcode = cleanedTitle)
+        else -> query(city = cleanedTitle)
     }
-    if (cleanedTitle != null) {
-        return if (SixDigitAdcodeRegex.matches(cleanedTitle)) {
-            DestinationWeatherQuery(adcode = cleanedTitle)
-        } else {
-            DestinationWeatherQuery(city = cleanedTitle)
-        }
-    }
-    return null
 }
 
 private fun extractCityFromText(raw: String?): String? {

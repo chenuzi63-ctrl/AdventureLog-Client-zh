@@ -24,6 +24,10 @@ class GetLocationsUseCase(
             is Either.Right -> Either.Right(result.value)
         }
 
+    /** 首页统计及天气坐标兜底必须使用全量地点，不能只检查第一页。 */
+    suspend fun getAllLocations(): Either<ApiResponse, List<Location>> =
+        locationsRepository.getAllLocations()
+
     fun selectLocation(location: Location) {
         logger.d { "🟡 [GetLocationsUseCase] Setting selectedLocation: ${location.id} - ${location.name}" }
         locationsRepository.selectedLocation = location

@@ -3,6 +3,7 @@ package com.desarrollodroide.adventurelog.core.network.ktor
 import com.desarrollodroide.adventurelog.core.model.ChinaTripExtData
 import com.desarrollodroide.adventurelog.core.model.ChinaTripExtKind
 import com.desarrollodroide.adventurelog.core.network.ktor.api.KtorChinaApi
+import com.desarrollodroide.adventurelog.core.network.model.china.ChinaFootprintSummaryDTO
 import com.desarrollodroide.adventurelog.core.network.model.china.FootprintCheckInRequestDTO
 import com.desarrollodroide.adventurelog.core.network.model.china.TripBudgetUpdateRequestDTO
 import com.desarrollodroide.adventurelog.core.network.model.china.TripExpenseCreateRequestDTO
@@ -34,6 +35,18 @@ import kotlin.test.assertTrue
 class KtorChinaApiTest {
 
     private val jsonHeaders = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString())
+
+    @Test
+    fun `home footprint keeps an unknown location total separate from visited count`() {
+        val footprint = ChinaFootprintSummaryDTO(
+            visitedLocations = 1,
+            districtsCount = 1,
+        ).toDomain()
+
+        assertEquals(1, footprint.visitedLocations)
+        assertEquals(1, footprint.districtsCount)
+        assertNull(footprint.totalLocations)
+    }
 
     private fun client(
         handler: io.ktor.client.engine.mock.MockRequestHandler,
@@ -170,7 +183,7 @@ class KtorChinaApiTest {
                           "next_trip": {"trip_id": "t1", "title": "云南行", "status": "upcoming", "days_offset": 5, "checklist_done": 2, "checklist_total": 6},
                           "upcoming_schedule": [{"type": "transport", "id": "tr1", "trip_id": "t1", "title": "G79"}],
                           "budget_summary": {"trip_id": "t1", "currency": "CNY", "total_budget_cents": 500000, "total_spent_cents": 120000, "remaining_cents": 380000, "is_over_budget": false},
-                          "footprint_summary": {"visited_provinces": 3, "visited_cities": 8, "visited_locations": 25},
+                          "footprint_summary": {"visited_provinces": 3, "visited_cities": 8, "visited_locations": 1, "districts_count": 1, "location_count": 6},
                           "generated_at": "2026-12-19T12:00:00+08:00"
                         }
                     """
@@ -190,11 +203,13 @@ class KtorChinaApiTest {
         val templates = api.getPackingTemplates()
         assertEquals("tpl_docs", templates.templates.single().id)
 
-        val dashboard = api.getHomeDashboard()
+        val dashboard = api.getHomeDashboard().toDomain()
         assertEquals("云南行", dashboard.nextTrip?.title)
         assertEquals("G79", dashboard.upcomingSchedule.single().title)
         assertEquals(500000L, dashboard.budgetSummary?.totalBudgetCents)
-        assertEquals(25, dashboard.footprintSummary?.visitedLocations)
+        assertEquals(1, dashboard.footprintSummary?.visitedLocations)
+        assertEquals(6, dashboard.footprintSummary?.totalLocations)
+        assertEquals(1, dashboard.footprintSummary?.districtsCount)
     }
 
     @Test
