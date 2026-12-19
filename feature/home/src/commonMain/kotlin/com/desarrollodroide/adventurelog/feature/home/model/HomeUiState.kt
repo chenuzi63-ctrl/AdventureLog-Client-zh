@@ -1,22 +1,20 @@
 package com.desarrollodroide.adventurelog.feature.home.model
 
-import com.desarrollodroide.adventurelog.core.model.Dashboard
-import kotlinx.datetime.LocalDate
+import com.desarrollodroide.adventurelog.core.model.ChinaHomeDashboard
+import com.desarrollodroide.adventurelog.core.model.ChinaWeather
 
-/**
- * The whole screen now resolves from one request, so stats no longer need a state of their own -
- * they either arrived with everything else or the screen is still loading.
- */
+/** 首页主数据与天气分别维护，天气降级不会覆盖已经展示的仪表盘。 */
 sealed interface HomeUiState {
     data object Loading : HomeUiState
     data class Error(val message: String) : HomeUiState
     data class Success(
-        val userName: String = "",
-        val dashboard: Dashboard = Dashboard(),
-        /**
-         * Captured when the dashboard was fetched. Held here so the screen can tell an event that
-         * is already running from one still ahead without reading a clock during composition.
-         */
-        val today: LocalDate? = null
+        val userName: String = "旅行者",
+        val dashboard: ChinaHomeDashboard = ChinaHomeDashboard(),
+        val weather: ChinaWeather? = null,
+        val isRefreshing: Boolean = false,
+        val isWeatherLoading: Boolean = false,
+        val weatherLoadFailed: Boolean = false,
+        /** 仅当仓储未更新快照、可以判定为断网回退时为 true。 */
+        val isOfflineSnapshot: Boolean = false,
     ) : HomeUiState
 }

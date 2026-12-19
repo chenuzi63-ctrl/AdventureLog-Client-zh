@@ -2,18 +2,21 @@ package com.desarrollodroide.adventurelog.feature.home.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.desarrollodroide.adventurelog.core.common.ApiResponse
 import com.desarrollodroide.adventurelog.core.common.Either
+import com.desarrollodroide.adventurelog.core.data.cache.OfflineSnapshotCache
+import com.desarrollodroide.adventurelog.core.domain.repository.ChinaRepository
 import com.desarrollodroide.adventurelog.core.domain.repository.UserRepository
 import com.desarrollodroide.adventurelog.core.domain.usecase.EndRejectedSessionsUseCase
-import com.desarrollodroide.adventurelog.core.domain.usecase.GetDashboardUseCase
 import com.desarrollodroide.adventurelog.core.domain.usecase.GetLocationsUseCase
 import com.desarrollodroide.adventurelog.core.domain.usecase.InitializeSessionUseCase
 import com.desarrollodroide.adventurelog.core.domain.usecase.LogoutUseCase
+import com.desarrollodroide.adventurelog.core.model.ChinaNextTripSummary
 import com.desarrollodroide.adventurelog.core.model.Location
 import com.desarrollodroide.adventurelog.core.model.UserDetails
 import com.desarrollodroide.adventurelog.feature.home.model.HomeUiState
 import com.desarrollodroide.adventurelog.feature.home.model.fullName
-import kotlin.time.Clock
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -22,16 +25,16 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.toLocalDateTime
+import kotlinx.serialization.json.JsonElement
 
 class HomeViewModel(
     private val getLocationsUseCase: GetLocationsUseCase,
-    private val getDashboardUseCase: GetDashboardUseCase,
+    private val chinaRepository: ChinaRepository,
     private val logoutUseCase: LogoutUseCase,
     private val userRepository: UserRepository,
     private val initializeSessionUseCase: InitializeSessionUseCase,
-    private val endRejectedSessionsUseCase: EndRejectedSessionsUseCase
+    private val endRejectedSessionsUseCase: EndRejectedSessionsUseCase,
+    private val snapshotCache: OfflineSnapshotCache? = null,
 ) : ViewModel() {
 
     private val logger = co.touchlab.kermit.Logger.withTag("HomeViewModel")
@@ -42,11 +45,11 @@ class HomeViewModel(
     private val _userDetails = MutableStateFlow<UserDetails?>(null)
     val userDetails: StateFlow<UserDetails?> = _userDetails.asStateFlow()
 
-    /**
-     * True once there is no session, however it ended: Sign out, the server rejecting it, or an app
-     * restored after process death that never had one to keep. The shell takes the user to Login
-     * on it, so no screen is left talking to a server as nobody.
-     */
+    private var dashboardJob: Job? = null
+    private var weatherJob: Job? = null
+    private var weatherRequest = 0L
+
+    /** 会话一旦失效，由外层导航统一返回登录页。 */
     val signedOut: StateFlow<Boolean> = userRepository.getUserSession()
         .map { it == null }
         .stateIn(viewModelScope, SharingStarted.Eagerly, userRepository.activeSession == null)
@@ -57,27 +60,18 @@ class HomeViewModel(
         loadDashboard()
     }
 
-    /**
-     * Asks the server whether the session still stands. Called each time the app comes back to the
-     * foreground: a session can expire, or be signed out from the web, while the app waits in the
-     * background, and nothing else would notice until a screen misread the answer.
-     */
+    /** 每次回到前台都重新确认会话，避免页面继续使用已失效凭据。 */
     fun recheckSession() {
         viewModelScope.launch { initializeSessionUseCase() }
     }
 
-    /**
-     * The session carries the display name. It can land after the dashboard does, so the greeting
-     * is patched into whatever state is already on screen rather than triggering a reload.
-     */
     private fun observeUserSession() {
         viewModelScope.launch {
             userRepository.getUserSession().collect { userDetails ->
                 _userDetails.value = userDetails
-
                 _uiState.update { current ->
                     if (current is HomeUiState.Success) {
-                        current.copy(userName = userDetails?.fullName ?: "User")
+                        current.copy(userName = userDetails?.fullName?.takeIf { it.isNotBlank() } ?: "旅行者")
                     } else {
                         current
                     }
@@ -86,71 +80,113 @@ class HomeViewModel(
         }
     }
 
-    /**
-     * Reloads the dashboard behind what is on screen, for each time Home comes back into view.
-     *
-     * Home loaded once per ViewModel and never again: a place added from its own hero, a trip
-     * created elsewhere, a visit marked on another tab - it kept the old counts until the app was
-     * restarted (measured: 22 places on screen, 23 on the server, after switching tabs and after
-     * coming back from the background). Unlike [loadDashboard] this keeps the dashboard showing
-     * while it asks, and keeps it if the server can't be reached - a stale screen is better than a
-     * spinner followed by an error over data that was fine a moment ago.
-     */
-    @OptIn(kotlin.time.ExperimentalTime::class)
-    fun refreshDashboard() {
-        // Nothing shown yet (first load in flight, or its error on screen): that has its own path.
-        if (_uiState.value !is HomeUiState.Success) return
-        viewModelScope.launch {
-            when (val result = getDashboardUseCase()) {
-                is Either.Left -> logger.w { "Could not refresh the dashboard, keeping what is shown: ${result.value}" }
-                is Either.Right -> {
-                    val today = Clock.System.now()
-                        .toLocalDateTime(TimeZone.currentSystemDefault()).date
-                    _uiState.update { current ->
-                        if (current is HomeUiState.Success) current.copy(dashboard = result.value, today = today)
-                        else current
-                    }
-                }
-            }
-        }
-    }
+    /** 下拉刷新与回到首页共用此入口；已有内容在请求期间保持可见。 */
+    fun refreshDashboard() = loadDashboard()
 
-    @OptIn(kotlin.time.ExperimentalTime::class)
+    /**
+     * 首屏和刷新均读取中国旅行聚合接口。刷新失败只结束刷新状态，不丢弃旧内容。
+     * 仓储目前不返回数据来源，因此用快照写入时间是否变化保守识别断网回退。
+     */
     fun loadDashboard() {
-        viewModelScope.launch {
-            _uiState.update { HomeUiState.Loading }
+        if (dashboardJob?.isActive == true) return
 
-            when (val result = getDashboardUseCase()) {
+        val previous = _uiState.value as? HomeUiState.Success
+        _uiState.value = previous?.copy(isRefreshing = true) ?: HomeUiState.Loading
+        dashboardJob = viewModelScope.launch {
+            val snapshotBefore = homeSnapshotVersion()
+            when (val result = chinaRepository.getHomeDashboard()) {
                 is Either.Left -> {
-                    logger.e { "Error loading dashboard: ${result.value}" }
-                    _uiState.update { HomeUiState.Error(result.value) }
+                    logger.w { "无法加载首页：${result.value}" }
+                    _uiState.update { current ->
+                        if (current is HomeUiState.Success) current.copy(isRefreshing = false)
+                        else HomeUiState.Error(dashboardErrorMessage(result.value))
+                    }
                 }
 
                 is Either.Right -> {
-                    val today = Clock.System.now()
-                        .toLocalDateTime(TimeZone.currentSystemDefault()).date
-                    _uiState.update {
-                        HomeUiState.Success(
-                            userName = _userDetails.value?.fullName ?: "User",
-                            dashboard = result.value,
-                            today = today
-                        )
-                    }
+                    val dashboard = result.value
+                    val fromOfflineSnapshot = snapshotBefore != null &&
+                        homeSnapshotVersion() == snapshotBefore
+                    _uiState.value = HomeUiState.Success(
+                        userName = _userDetails.value?.fullName?.takeIf { it.isNotBlank() } ?: "旅行者",
+                        dashboard = dashboard,
+                        isOfflineSnapshot = fromOfflineSnapshot,
+                        isWeatherLoading = dashboard.nextTrip.weatherQueryOrNull() != null,
+                    )
+                    startWeatherLoad(dashboard.nextTrip)
                 }
             }
         }
     }
 
-    /**
-     * Performs user logout. Clearing the session is what takes the user to Login, through
-     * [signedOut] - navigating here as well raced the clearing against the next screen reading it.
-     */
+    /** 天气卡可单独重试，不重新请求或替换首页主数据。 */
+    fun refreshWeather() {
+        val current = _uiState.value as? HomeUiState.Success ?: return
+        startWeatherLoad(current.dashboard.nextTrip)
+    }
+
+    private fun startWeatherLoad(trip: ChinaNextTripSummary?) {
+        weatherRequest += 1
+        val request = weatherRequest
+        weatherJob?.cancel()
+        val query = trip.weatherQueryOrNull()
+        if (trip == null || query == null) {
+            _uiState.update { current ->
+                if (current is HomeUiState.Success) {
+                    current.copy(isWeatherLoading = false, weatherLoadFailed = false)
+                } else current
+            }
+            return
+        }
+
+        _uiState.update { current ->
+            if (current is HomeUiState.Success) {
+                current.copy(isWeatherLoading = true, weatherLoadFailed = false)
+            } else current
+        }
+        weatherJob = viewModelScope.launch {
+            when (val result = chinaRepository.getWeather(adcode = query.adcode, city = query.city)) {
+                is Either.Left -> {
+                    logger.w { "目的地天气不可用：${result.value}" }
+                    updateWeather(request, trip.tripId) {
+                        it.copy(isWeatherLoading = false, weatherLoadFailed = true)
+                    }
+                }
+
+                is Either.Right -> updateWeather(request, trip.tripId) {
+                    it.copy(
+                        weather = result.value,
+                        isWeatherLoading = false,
+                        weatherLoadFailed = false,
+                    )
+                }
+            }
+        }
+    }
+
+    private fun updateWeather(
+        request: Long,
+        tripId: String,
+        transform: (HomeUiState.Success) -> HomeUiState.Success,
+    ) {
+        if (request != weatherRequest) return
+        _uiState.update { current ->
+            if (current is HomeUiState.Success && current.dashboard.nextTrip?.tripId == tripId) {
+                transform(current)
+            } else current
+        }
+    }
+
+    private fun homeSnapshotVersion(): Long? = snapshotCache
+        ?.getSnapshot<JsonElement>(HOME_DASHBOARD_SNAPSHOT_KEY)
+        ?.savedAtEpochMs
+
     fun logout() {
         viewModelScope.launch {
             try {
                 logoutUseCase()
             } catch (e: Exception) {
-                logger.e(e) { "Error during logout" }
+                logger.e(e) { "退出登录失败" }
             }
         }
     }
@@ -158,4 +194,27 @@ class HomeViewModel(
     fun selectLocation(location: Location) {
         getLocationsUseCase.selectLocation(location)
     }
+
+    private companion object {
+        const val HOME_DASHBOARD_SNAPSHOT_KEY = "home_dashboard"
+    }
+}
+
+internal data class WeatherQuery(val adcode: String? = null, val city: String? = null)
+
+/** 目的地为六位行政区划码时按 adcode 查询，其余非空文本按城市查询。 */
+internal fun ChinaNextTripSummary?.weatherQueryOrNull(): WeatherQuery? {
+    val destination = this?.destination?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+    return if (destination.length == 6 && destination.all(Char::isDigit)) {
+        WeatherQuery(adcode = destination)
+    } else {
+        WeatherQuery(city = destination)
+    }
+}
+
+internal fun dashboardErrorMessage(error: ApiResponse): String = when (error) {
+    ApiResponse.IOException -> "网络连接不可用，且没有可用的离线快照。"
+    ApiResponse.InvalidCredentials -> "登录状态已失效，请重新登录。"
+    ApiResponse.Forbidden -> "当前账号没有查看首页的权限。"
+    ApiResponse.HttpError -> "首页暂时无法加载，请稍后重试。"
 }

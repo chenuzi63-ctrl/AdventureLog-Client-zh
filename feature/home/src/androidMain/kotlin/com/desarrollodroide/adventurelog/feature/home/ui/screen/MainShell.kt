@@ -59,8 +59,8 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.desarrollodroide.adventurelog.core.model.UserDetails
-import com.desarrollodroide.adventurelog.core.model.Dashboard
-import com.desarrollodroide.adventurelog.core.model.UserStats
+import com.desarrollodroide.adventurelog.core.model.ChinaHomeDashboard
+import com.desarrollodroide.adventurelog.core.model.ChinaNextTripSummary
 import com.desarrollodroide.adventurelog.feature.home.model.HomeUiState
 import com.desarrollodroide.adventurelog.feature.home.model.fullName
 import com.desarrollodroide.adventurelog.feature.home.ui.components.HomeRailItems
@@ -188,6 +188,7 @@ fun MainShellRoute(
         onOpenLocationById = onOpenLocationById,
         onRetryDashboard = viewModel::loadDashboard,
         onRefreshDashboard = viewModel::refreshDashboard,
+        onRefreshWeather = viewModel::refreshWeather,
         onLogout = viewModel::logout
     )
 }
@@ -222,6 +223,7 @@ fun HomeScreenContent(
     onOpenLocationById: (String) -> Unit = { },
     onRetryDashboard: () -> Unit = {},
     onRefreshDashboard: () -> Unit = {},
+    onRefreshWeather: () -> Unit = {},
     onLogout: () -> Unit = {}
 ) {
     val scope = rememberCoroutineScope()
@@ -679,6 +681,8 @@ fun HomeScreenContent(
                                     navigateTo(CurrentScreen.COLLECTIONS)
                                 },
                                 onRetry = onRetryDashboard,
+                                onRefresh = onRefreshDashboard,
+                                onRefreshWeather = onRefreshWeather,
                                 firstName = userDetails?.firstName,
                                 onSeeWorld = { navigateTo(CurrentScreen.TRAVEL) },
                                 onOpenEvent = { target ->
@@ -1228,23 +1232,20 @@ private fun HomeScreenLoadingPreview() {
 @org.jetbrains.compose.ui.tooling.preview.Preview
 @Composable
 private fun HomeScreenSuccessPreview() {
-    val sampleStats = UserStats(
-        locationCount = 75,
-        visitedLocationCount = 2,
-        tripsCount = 33,
-        visitedCityCount = 0,
-        totalCities = 153728,
-        visitedRegionCount = 8,
-        totalRegions = 5322,
-        visitedCountryCount = 1,
-        totalCountries = 250
-    )
-
     MaterialTheme {
         HomeScreenContent(
             homeUiState = HomeUiState.Success(
-                userName = "John",
-                dashboard = Dashboard(stats = sampleStats)
+                userName = "旅行者",
+                dashboard = ChinaHomeDashboard(
+                    nextTrip = ChinaNextTripSummary(
+                        tripId = "preview-trip",
+                        title = "云南慢行",
+                        destination = "大理",
+                        startDate = "2026-12-25",
+                        endDate = "2026-12-30",
+                        daysOffset = 6,
+                    ),
+                ),
             ),
             userDetails = UserDetails(
                 pk = 123,

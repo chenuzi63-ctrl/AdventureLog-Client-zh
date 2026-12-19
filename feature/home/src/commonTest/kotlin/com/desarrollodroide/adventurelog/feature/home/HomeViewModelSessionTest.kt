@@ -3,13 +3,12 @@ package com.desarrollodroide.adventurelog.feature.home
 import com.desarrollodroide.adventurelog.core.common.ApiResponse
 import com.desarrollodroide.adventurelog.core.common.Either
 import com.desarrollodroide.adventurelog.core.domain.usecase.EndRejectedSessionsUseCase
-import com.desarrollodroide.adventurelog.core.domain.usecase.GetDashboardUseCase
 import com.desarrollodroide.adventurelog.core.domain.usecase.GetLocationsUseCase
 import com.desarrollodroide.adventurelog.core.domain.usecase.InitializeSessionUseCase
 import com.desarrollodroide.adventurelog.core.domain.usecase.LogoutUseCase
-import com.desarrollodroide.adventurelog.core.model.Dashboard
+import com.desarrollodroide.adventurelog.core.model.ChinaHomeDashboard
 import com.desarrollodroide.adventurelog.core.model.UserDetails
-import com.desarrollodroide.adventurelog.core.testing.DashboardRepositoryStub
+import com.desarrollodroide.adventurelog.core.testing.ChinaRepositoryStub
 import com.desarrollodroide.adventurelog.core.testing.LocationsRepositoryStub
 import com.desarrollodroide.adventurelog.core.testing.UserRepositoryStub
 import com.desarrollodroide.adventurelog.core.testing.testUser
@@ -43,13 +42,14 @@ class HomeViewModelSessionTest {
     }
 
 
-    private val noDashboard = object : DashboardRepositoryStub() {
-        override suspend fun getDashboard(): Either<ApiResponse, Dashboard> = Either.Left(ApiResponse.IOException)
+    private val noDashboard = object : ChinaRepositoryStub() {
+        override suspend fun getHomeDashboard(): Either<ApiResponse, ChinaHomeDashboard> =
+            Either.Left(ApiResponse.IOException)
     }
 
     private fun viewModel(store: SessionStore, server: FakeServerSession) = HomeViewModel(
         getLocationsUseCase = GetLocationsUseCase(object : LocationsRepositoryStub() {}),
-        getDashboardUseCase = GetDashboardUseCase(noDashboard),
+        chinaRepository = noDashboard,
         logoutUseCase = LogoutUseCase(store, server),
         userRepository = store,
         initializeSessionUseCase = InitializeSessionUseCase(store, server),

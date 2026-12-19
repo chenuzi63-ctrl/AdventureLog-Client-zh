@@ -20,6 +20,7 @@ kotlin {
             api(projects.core.common)
             implementation(projects.core.model)
             api(projects.core.domain)
+            implementation(projects.core.data)
             implementation(projects.feature.settings)
             implementation(projects.feature.locations)
             implementation(projects.feature.ui)

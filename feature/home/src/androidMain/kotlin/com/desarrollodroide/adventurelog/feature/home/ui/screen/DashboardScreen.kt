@@ -1,77 +1,61 @@
 package com.desarrollodroide.adventurelog.feature.home.ui.screen
 
-import com.desarrollodroide.adventurelog.feature.collections.ui.components.InvitesBanner
-import com.desarrollodroide.adventurelog.feature.calendar.viewmodel.EventTarget
-import com.desarrollodroide.adventurelog.feature.calendar.viewmodel.target
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Place
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.desarrollodroide.adventurelog.core.model.CalendarEvent
-import com.desarrollodroide.adventurelog.core.model.Dashboard
+import com.adventurelog.china.contract.FootprintSummaryUiModel
+import com.adventurelog.china.contract.NextTripCardUiModel
+import com.adventurelog.china.contract.TripBudgetSummaryUiModel
+import com.adventurelog.china.contract.WeatherCardUiModel
+import com.adventurelog.china.contract.WeatherForecastItem
+import com.adventurelog.china.ui.components.DestinationWeatherCard
+import com.adventurelog.china.ui.components.FootprintSummaryCard
+import com.adventurelog.china.ui.components.NextTripDashboardCard
+import com.adventurelog.china.ui.components.TripBudgetSummaryCard
+import com.desarrollodroide.adventurelog.core.model.ChinaBudgetSummary
+import com.desarrollodroide.adventurelog.core.model.ChinaFootprintSummary
+import com.desarrollodroide.adventurelog.core.model.ChinaNextTripSummary
+import com.desarrollodroide.adventurelog.core.model.ChinaUpcomingScheduleItem
+import com.desarrollodroide.adventurelog.core.model.ChinaWeather
+import com.desarrollodroide.adventurelog.core.model.ChinaWeatherForecast
 import com.desarrollodroide.adventurelog.core.model.Location
 import com.desarrollodroide.adventurelog.core.model.TripStatus
 import com.desarrollodroide.adventurelog.core.model.UltraSlimCollection
+import com.desarrollodroide.adventurelog.feature.calendar.viewmodel.EventTarget
 import com.desarrollodroide.adventurelog.feature.home.model.HomeUiState
-import com.desarrollodroide.adventurelog.feature.home.ui.components.MapSoFarTiles
-import com.desarrollodroide.adventurelog.feature.home.ui.components.RecentPlacesCarousel
-import com.desarrollodroide.adventurelog.feature.ui.components.AdventureItem
-import com.desarrollodroide.adventurelog.feature.ui.components.LoadingDialog
-import kotlinx.datetime.LocalDate
-import androidx.compose.foundation.clickable
-import com.desarrollodroide.adventurelog.feature.ui.components.ContentColumn
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import com.desarrollodroide.adventurelog.feature.ui.components.MaxContentWidth
-import com.desarrollodroide.adventurelog.feature.ui.components.MaxDashboardWidth
-import com.desarrollodroide.adventurelog.feature.ui.components.DataRailWidth
-import androidx.compose.foundation.Image
-import androidx.compose.ui.layout.ContentScale
-import coil3.compose.rememberAsyncImagePainter
-import com.desarrollodroide.adventurelog.feature.ui.di.LocalImageLoader
-import com.desarrollodroide.adventurelog.feature.ui.components.LocationPlaceholder
-import androidx.compose.material3.FilledTonalIconButton
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.withStyle
-import androidx.compose.ui.unit.sp
-import com.desarrollodroide.adventurelog.feature.ui.components.TicketCard
-import com.desarrollodroide.adventurelog.feature.ui.components.TicketStub
-import com.desarrollodroide.adventurelog.feature.ui.theme.AdventureType
+import com.desarrollodroide.adventurelog.feature.home.viewmodel.weatherQueryOrNull
+import com.desarrollodroide.adventurelog.feature.ui.theme.ChinaMiuixTheme
+import top.yukonga.miuix.kmp.basic.Button
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
+import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
+import top.yukonga.miuix.kmp.basic.PullToRefresh
+import top.yukonga.miuix.kmp.basic.Scaffold
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.basic.TopAppBar
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
+/** F6 中国旅行首页。保留原有回调签名，外部导航无需跟随本次重构变化。 */
 @Composable
 fun DashboardScreen(
     modifier: Modifier = Modifier,
@@ -81,298 +65,72 @@ fun DashboardScreen(
     onSeeCalendar: () -> Unit = { },
     onSeeAllPlaces: () -> Unit = { },
     onAddPlace: () -> Unit = { },
-    /** The trip card's own "Add a place": the new place goes into that trip. */
     onAddPlaceToTrip: (UltraSlimCollection) -> Unit = { onAddPlace() },
     onAddCollection: () -> Unit = { },
     onRetry: () -> Unit = { },
     onSeeInvitations: () -> Unit = { },
     onOpenEvent: (EventTarget) -> Unit = { },
-    /** "Hi John": the account's first name, from the shell. Null or blank reads "Hi there". */
     firstName: String? = null,
-    /** "Your map" opens World, where the countries behind the numbers are. */
     onSeeWorld: () -> Unit = { },
+    onRefresh: () -> Unit = onRetry,
+    onRefreshWeather: () -> Unit = { },
 ) {
-    Box(modifier = modifier.fillMaxSize()) {
-        when (homeUiState) {
-            is HomeUiState.Loading -> LoadingDialog(isLoading = true, showMessage = false)
+    ChinaMiuixTheme {
+        val scrollBehavior = MiuixScrollBehavior()
+        val success = homeUiState as? HomeUiState.Success
+        val greeting = homeGreeting(firstName ?: success?.userName)
+        val subtitle = homeSubtitle(success?.dashboard?.nextTrip)
 
-            // The commonest reason to land here is no signal, which is over the moment it is
-            // over - so offer the retry rather than making someone restart the app to get it.
-            // The calendar has said "Try again" all along; this screen only stated the problem.
-            is HomeUiState.Error -> Column(
-                modifier = Modifier.fillMaxSize().padding(32.dp),
-                verticalArrangement = Arrangement.Center,
-                horizontalAlignment = Alignment.CenterHorizontally
+        Scaffold(
+            modifier = modifier.fillMaxSize(),
+            containerColor = Color.Transparent,
+            contentWindowInsets = WindowInsets(0),
+            topBar = {
+                TopAppBar(
+                    title = "首页",
+                    largeTitle = greeting,
+                    subtitle = subtitle,
+                    color = Color.Transparent,
+                    defaultWindowInsetsPadding = false,
+                    scrollBehavior = scrollBehavior,
+                )
+            },
+        ) { padding ->
+            PullToRefresh(
+                isRefreshing = success?.isRefreshing == true,
+                onRefresh = onRefresh,
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = padding,
+                topAppBarScrollBehavior = scrollBehavior,
+                refreshTexts = listOf("下拉刷新", "松开刷新", "正在刷新", "刷新完成"),
             ) {
-                Text(
-                    text = homeUiState.message,
-                    style = MaterialTheme.typography.bodyLarge,
-                    textAlign = TextAlign.Center
-                )
-                Spacer(Modifier.height(8.dp))
-                TextButton(onClick = onRetry) { Text("重试") }
-            }
+                when (homeUiState) {
+                    HomeUiState.Loading -> CenteredState(padding) {
+                        CircularProgressIndicator()
+                        Spacer(Modifier.height(16.dp))
+                        Text("正在整理你的旅行信息")
+                    }
 
-            is HomeUiState.Success -> Column(Modifier.fillMaxSize()) {
-                // The dashboard has carried the count all along and nothing showed it, so an
-                // account with an invitation waiting - often a brand-new one, on the first-run
-                // screen - had no idea.
-                if (homeUiState.dashboard.inviteCount > 0) {
-                    InvitesBanner(
-                        count = homeUiState.dashboard.inviteCount,
-                        onClick = onSeeInvitations
-                    )
-                }
-                DashboardList(
-                    dashboard = homeUiState.dashboard,
-                    today = homeUiState.today,
-                    onAdventureClick = onAdventureClick,
-                    onTripClick = onTripClick,
-                    onSeeCalendar = onSeeCalendar,
-                    onSeeAllPlaces = onSeeAllPlaces,
-                    onAddPlace = onAddPlace,
-                    onAddPlaceToTrip = onAddPlaceToTrip,
-                    onAddCollection = onAddCollection,
-                    onOpenEvent = onOpenEvent,
-                    firstName = firstName,
-                    onSeeWorld = onSeeWorld,
-                    modifier = Modifier.weight(1f)
-                )
-            }
-        }
-    }
-}
+                    is HomeUiState.Error -> CenteredState(padding) {
+                        Text(
+                            text = homeUiState.message,
+                            style = MiuixTheme.textStyles.body1,
+                            textAlign = TextAlign.Center,
+                        )
+                        Spacer(Modifier.height(16.dp))
+                        Button(onClick = onRetry) { Text("重试") }
+                    }
 
-/**
- * Sections appear only when they have something to say. The web dashboard fills its grid with
- * "nothing here yet" cards because it has columns to keep square; a single mobile column has no
- * such obligation, so an empty block simply takes no room.
- */
-@Composable
-private fun DashboardList(
-    dashboard: Dashboard,
-    today: LocalDate?,
-    onAdventureClick: (Location) -> Unit,
-    onTripClick: (UltraSlimCollection) -> Unit,
-    onSeeCalendar: () -> Unit,
-    onSeeAllPlaces: () -> Unit,
-    onAddPlace: () -> Unit,
-    onAddPlaceToTrip: (UltraSlimCollection) -> Unit,
-    onAddCollection: () -> Unit,
-    onOpenEvent: (EventTarget) -> Unit,
-    firstName: String?,
-    onSeeWorld: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    // An in-progress trip outranks a future one: if the user is travelling right now, that is the
-    // single most useful thing the screen can lead with.
-    val featuredTrip = dashboard.activeTrip ?: dashboard.upcomingTrips.firstOrNull()
-
-    // The featured card above already covers the soonest trip (or the one in progress); the rest
-    // of upcomingTrips would otherwise never be reachable from Home.
-    val otherTrips = if (dashboard.activeTrip != null) {
-        dashboard.upcomingTrips
-    } else {
-        dashboard.upcomingTrips.drop(1)
-    }
-
-    // Hiding empty sections is right until every section is empty, and then the first screen of a
-    // new account is a card of zeros above a blank half-page. A counter reading 0 / 250 is not an
-    // invitation; it is a scoreboard for a game nobody has started.
-    val nothingYet = dashboard.stats.locationCount == 0 &&
-        dashboard.stats.tripsCount == 0 &&
-        featuredTrip == null &&
-        dashboard.upcomingEvents.isEmpty() &&
-        dashboard.recentLocations.isEmpty()
-
-    val headline = homeHeadline(firstName, featuredTrip, dashboard.stats.visitedLocationCount)
-
-    if (nothingYet) {
-        FirstRun(
-            onAddPlace = onAddPlace,
-            onAddCollection = onAddCollection,
-            modifier = modifier
-        )
-        return
-    }
-
-    // Wide enough and the leftover space becomes a second column instead of margin: the main
-    // column keeps the trip and the photographs, and a 348dp rail carries the numbers. That is
-    // the whole point of the layout - a tablet was showing one phone-shaped column with a third
-    // of the screen empty beside it.
-    //
-    // The threshold is the redesign's own width (1fr + 348 + gap). Below it there is no room for
-    // two columns that both read well, so everything stacks, which is what a phone had anyway.
-    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
-        val twoColumns = maxWidth >= 1000.dp
-
-        ContentColumn(maxWidth = if (twoColumns) MaxDashboardWidth else MaxContentWidth) {
-            if (twoColumns) {
-                Row(
-                    modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(24.dp)
-                ) {
-                    MainColumn(
-                        headline = headline,
-                        featuredTrip = featuredTrip,
-                        dashboard = dashboard,
-                        onTripClick = onTripClick,
-                        onAdventureClick = onAdventureClick,
-                        onSeeAllPlaces = onSeeAllPlaces,
-                        onAddPlaceToTrip = onAddPlaceToTrip,
-                        modifier = Modifier.weight(1f)
-                    )
-                    DataRail(
-                        dashboard = dashboard,
-                        onSeeWorld = onSeeWorld,
-                        featuredTripId = featuredTrip?.id,
-                        otherTrips = otherTrips,
-                        today = today,
+                    is HomeUiState.Success -> DashboardContent(
+                        state = homeUiState,
+                        padding = padding,
                         onTripClick = onTripClick,
                         onSeeCalendar = onSeeCalendar,
-                        onOpenEvent = onOpenEvent,
-                        modifier = Modifier.width(DataRailWidth)
-                    )
-                }
-            } else {
-                StackedDashboard(
-                    headline = headline,
-                    onSeeWorld = onSeeWorld,
-                    onAddPlaceToTrip = onAddPlaceToTrip,
-                    featuredTrip = featuredTrip,
-                    dashboard = dashboard,
-                    otherTrips = otherTrips,
-                    today = today,
-                    onTripClick = onTripClick,
-                    onAdventureClick = onAdventureClick,
-                    onSeeCalendar = onSeeCalendar,
-                    onSeeAllPlaces = onSeeAllPlaces,
-                    onOpenEvent = onOpenEvent
-                )
-            }
-        }
-    }
-}
-
-/** The left-hand column on a wide window: the trip you are about to take, then the photographs. */
-@Composable
-private fun MainColumn(
-    headline: HomeHeadline,
-    featuredTrip: UltraSlimCollection?,
-    dashboard: Dashboard,
-    onTripClick: (UltraSlimCollection) -> Unit,
-    onAdventureClick: (Location) -> Unit,
-    onSeeAllPlaces: () -> Unit,
-    onAddPlaceToTrip: (UltraSlimCollection) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    LazyVerticalGrid(
-        columns = GridCells.Adaptive(minSize = 240.dp),
-        modifier = modifier.fillMaxHeight(),
-        contentPadding = PaddingValues(top = 8.dp, bottom = 96.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        item(key = "hero", span = { GridItemSpan(maxLineSpan) }) { HomeHero(headline) }
-        if (featuredTrip != null) {
-            item(key = "trip", span = { GridItemSpan(maxLineSpan) }) {
-                FeaturedTrip(
-                    trip = featuredTrip,
-                    onClick = { onTripClick(featuredTrip) },
-                    onAddPlace = { onAddPlaceToTrip(featuredTrip) }
-                )
-            }
-        }
-        if (dashboard.recentLocations.isNotEmpty()) {
-            item(key = "recent-header", span = { GridItemSpan(maxLineSpan) }) {
-                SectionHeader(
-                    // Not the library total: the strip shows a handful, and "(22)" over three cards read as a
-                    // count of what was there. "See all" is the way to the rest.
-                    title = "最近更新",
-                    trailing = "查看全部",
-                    onTrailingClick = onSeeAllPlaces
-                )
-            }
-            items(dashboard.recentLocations, key = { "loc-${it.id}" }) { location ->
-                AdventureItem(
-                    location = location,
-                    onClick = { onAdventureClick(location) },
-                    showMenu = false
-                )
-            }
-        }
-    }
-}
-
-/**
- * The right-hand rail: everything that is a number or a date.
- *
- * It scrolls on its own so a long list of trips cannot drag the photographs off the screen with
- * it, and each block is a card because side by side they would otherwise run together.
- */
-@Composable
-private fun DataRail(
-    dashboard: Dashboard,
-    onSeeWorld: () -> Unit,
-    featuredTripId: String?,
-    otherTrips: List<UltraSlimCollection>,
-    today: LocalDate?,
-    onTripClick: (UltraSlimCollection) -> Unit,
-    onSeeCalendar: () -> Unit,
-    onOpenEvent: (EventTarget) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Column(
-        modifier = modifier
-            .fillMaxHeight()
-            .verticalScroll(rememberScrollState())
-            .padding(top = 8.dp, bottom = 96.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        YourMap(dashboard, onSeeWorld)
-
-        val comingUp = comingUpEntries(otherTrips, dashboard.upcomingEvents, today, onTripClick, featuredTripId, onOpenEvent)
-        if (comingUp.isNotEmpty()) {
-            SectionHeader(
-                title = "即将出行",
-                trailing = "查看全部",
-                onTrailingClick = onSeeCalendar
-            )
-            comingUp.forEach { ComingUpRow(it) }
-        }
-
-        // The next trip that still has room in it. A count of places is a fact; this is the one
-        // thing on the screen asking to be done, so it is the only tinted card in the rail.
-        val toPlan = otherTrips.firstOrNull { it.adventureCount in 1..4 }
-        if (toPlan != null) {
-            Card(
-                onClick = { onTripClick(toPlan) },
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.secondaryContainer
-                ),
-                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
-            ) {
-                Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
-                    Text(
-                        text = toPlan.name,
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSecondaryContainer
-                    )
-                    Spacer(Modifier.height(3.dp))
-                    Text(
-                        text = "目前已规划 ${toPlan.adventureCount} 个地点。",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSecondaryContainer
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        text = "规划行程 →",
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.primary
+                        onSeeAllPlaces = onSeeAllPlaces,
+                        onAddPlace = onAddPlace,
+                        onAddCollection = onAddCollection,
+                        onSeeWorld = onSeeWorld,
+                        onRefreshWeather = onRefreshWeather,
                     )
                 }
             }
@@ -380,390 +138,407 @@ private fun DataRail(
     }
 }
 
-/** One column, for phones and foldables: the same blocks, stacked in reading order. */
 @Composable
-private fun StackedDashboard(
-    headline: HomeHeadline,
-    onSeeWorld: () -> Unit,
-    featuredTrip: UltraSlimCollection?,
-    dashboard: Dashboard,
-    otherTrips: List<UltraSlimCollection>,
-    today: LocalDate?,
-    onTripClick: (UltraSlimCollection) -> Unit,
-    onAdventureClick: (Location) -> Unit,
-    onSeeCalendar: () -> Unit,
-    onSeeAllPlaces: () -> Unit,
-    onAddPlaceToTrip: (UltraSlimCollection) -> Unit,
-    onOpenEvent: (EventTarget) -> Unit
+private fun CenteredState(
+    padding: PaddingValues,
+    content: @Composable () -> Unit,
 ) {
-    val comingUp = comingUpEntries(otherTrips, dashboard.upcomingEvents, today, onTripClick, featuredTrip?.id, onOpenEvent)
-
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 120.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+    Box(
+        modifier = Modifier.fillMaxSize().padding(padding).padding(32.dp),
+        contentAlignment = Alignment.Center,
     ) {
-        HomeHero(headline)
-
-        if (featuredTrip != null) {
-            FeaturedTrip(
-                trip = featuredTrip,
-                onClick = { onTripClick(featuredTrip) },
-                onAddPlace = { onAddPlaceToTrip(featuredTrip) }
-            )
-        }
-
-        YourMap(dashboard, onSeeWorld)
-
-        if (comingUp.isNotEmpty()) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                SectionHeader(
-                    title = "即将出行",
-                    trailing = "查看全部",
-                    onTrailingClick = onSeeCalendar
-                )
-                comingUp.forEach { ComingUpRow(it) }
-            }
-        }
-
-        if (dashboard.recentLocations.isNotEmpty()) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                SectionHeader(
-                    // Not the library total: the strip shows a handful, and "(22)" over three cards read as a
-                    // count of what was there. "See all" is the way to the rest.
-                    title = "最近更新",
-                    trailing = "查看全部",
-                    onTrailingClick = onSeeAllPlaces
-                )
-                RecentPlacesCarousel(dashboard.recentLocations, onClick = onAdventureClick)
-            }
-        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally) { content() }
     }
 }
 
-/**
- * What a brand new account sees instead of its own emptiness.
- *
- * Both routes out are offered because both are real starting points: some people log the place
- * they just came back from, others open a collection for a trip they are about to take.
- */
 @Composable
-private fun FirstRun(
+private fun DashboardContent(
+    state: HomeUiState.Success,
+    padding: PaddingValues,
+    onTripClick: (UltraSlimCollection) -> Unit,
+    onSeeCalendar: () -> Unit,
+    onSeeAllPlaces: () -> Unit,
     onAddPlace: () -> Unit,
     onAddCollection: () -> Unit,
-    modifier: Modifier = Modifier
+    onSeeWorld: () -> Unit,
+    onRefreshWeather: () -> Unit,
 ) {
-    Column(
-        modifier = modifier.fillMaxSize().padding(horizontal = 32.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally
+    val dashboard = state.dashboard
+    val nextTrip = dashboard.nextTrip
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(
+            start = 16.dp,
+            end = 16.dp,
+            top = padding.calculateTopPadding() + 8.dp,
+            bottom = padding.calculateBottomPadding() + 104.dp,
+        ),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Icon(
-            imageVector = Icons.Default.Place,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(56.dp)
-        )
-        Spacer(Modifier.height(20.dp))
-        Text(
-            text = "你的旅行手账从这里开始",
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.Bold,
-            textAlign = TextAlign.Center
-        )
-        Spacer(Modifier.height(10.dp))
-        Text(
-            text = "添加你去过或计划去的地点。等行程有了" +
-                "雏形，就可以把这些地点整理成一个行程。",
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center
-        )
-        Spacer(Modifier.height(28.dp))
-        Button(
-            onClick = onAddPlace,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text("添加地点")
+        if (state.isOfflineSnapshot) {
+            item(key = "offline") { OfflineSnapshotNotice() }
         }
-        Spacer(Modifier.height(10.dp))
-        OutlinedButton(
-            onClick = onAddCollection,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text("创建行程")
+
+        item(key = "next-trip") {
+            if (nextTrip == null) {
+                EmptyTripCard(onAddCollection = onAddCollection, onAddPlace = onAddPlace)
+            } else {
+                NextTripDashboardCard(
+                    model = nextTrip.toCardUiModel(state.weather),
+                    onOpenTrip = { onTripClick(nextTrip.toTripShell()) },
+                )
+            }
+        }
+
+        if (dashboard.upcomingSchedule.isNotEmpty()) {
+            item(key = "schedule-title") {
+                SectionTitle(title = "今日 / 明日安排", action = "查看日历", onClick = onSeeCalendar)
+            }
+            items(
+                items = dashboard.upcomingSchedule.homeScheduleItems(),
+                key = { "${it.tripId}-${it.type}-${it.id}" },
+            ) { schedule ->
+                ScheduleCard(schedule = schedule, onClick = { onTripClick(schedule.toTripShell()) })
+            }
+        }
+
+        if (nextTrip.weatherQueryOrNull() != null) {
+            item(key = "weather") {
+                val weatherModel = state.weather?.toWeatherCardUiModelOrNull()
+                when {
+                    weatherModel != null -> DestinationWeatherCard(
+                        model = weatherModel,
+                        onRefresh = onRefreshWeather,
+                    )
+
+                    state.isWeatherLoading -> WeatherStatusCard("正在获取目的地天气…")
+                    else -> WeatherStatusCard(
+                        message = if (state.weatherLoadFailed) "天气暂时不可用，首页其他内容不受影响。" else "暂无完整天气数据。",
+                        onRetry = onRefreshWeather,
+                    )
+                }
+            }
+        }
+
+        dashboard.footprintSummary?.let { footprint ->
+            item(key = "footprint") {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FootprintSummaryCard(model = footprint.toUiModel(), onOpenFootprints = onSeeWorld)
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "已记录 ${footprint.visitedLocations.coerceAtLeast(0)} 个旅行地点",
+                            style = MiuixTheme.textStyles.footnote2,
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            modifier = Modifier.weight(1f),
+                        )
+                        TextButton(text = "查看地点", onClick = onSeeAllPlaces)
+                    }
+                }
+            }
+        }
+
+        dashboard.budgetSummary?.let { budget ->
+            item(key = "budget") {
+                TripBudgetSummaryCard(
+                    model = budget.toUiModel(),
+                    onClick = { onTripClick(budget.toTripShell(nextTrip)) },
+                )
+            }
         }
     }
 }
 
 @Composable
-private fun SectionHeader(
-    title: String,
-    trailing: String? = null,
-    onTrailingClick: (() -> Unit)? = null,
-    modifier: Modifier = Modifier
-) {
-    Row(
-        modifier = modifier.fillMaxWidth().padding(top = 8.dp, bottom = 2.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
+private fun OfflineSnapshotNotice() {
+    Card(modifier = Modifier.fillMaxWidth(), insideMargin = PaddingValues(16.dp)) {
         Text(
-            text = title,
-            style = AdventureType.display(28.sp),
-            modifier = Modifier.weight(1f, fill = false)
+            text = "当前处于离线状态，展示最近保存的旅行快照。",
+            style = MiuixTheme.textStyles.body2,
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
         )
-        if (trailing != null && onTrailingClick != null) {
-            // A TextButton, for its 48dp: the padded text it replaces measured 47dp tall.
-            TextButton(onClick = onTrailingClick) {
-                Text(text = trailing, style = MaterialTheme.typography.labelLarge)
+    }
+}
+
+@Composable
+private fun EmptyTripCard(onAddCollection: () -> Unit, onAddPlace: () -> Unit) {
+    Card(modifier = Modifier.fillMaxWidth(), insideMargin = PaddingValues(20.dp)) {
+        Text("还没有下一趟行程", style = MiuixTheme.textStyles.title3, fontWeight = FontWeight.SemiBold)
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = "创建一个行程，或先收藏想去的地方。",
+            style = MiuixTheme.textStyles.body2,
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+        )
+        Spacer(Modifier.height(16.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Button(onClick = onAddCollection, modifier = Modifier.weight(1f)) { Text("创建行程") }
+            TextButton(text = "添加地点", onClick = onAddPlace, modifier = Modifier.weight(1f))
+        }
+    }
+}
+
+@Composable
+private fun SectionTitle(title: String, action: String, onClick: () -> Unit) {
+    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(title, style = MiuixTheme.textStyles.title4, fontWeight = FontWeight.SemiBold)
+        Spacer(Modifier.weight(1f))
+        TextButton(text = action, onClick = onClick)
+    }
+}
+
+@Composable
+private fun ScheduleCard(schedule: ChinaUpcomingScheduleItem, onClick: () -> Unit) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        insideMargin = PaddingValues(horizontal = 16.dp, vertical = 13.dp),
+        onClick = onClick,
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = schedule.title,
+                    style = MiuixTheme.textStyles.body1,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                val detail = listOfNotNull(
+                    scheduleDateText(schedule).takeIf { it.isNotBlank() },
+                    schedule.location?.trim()?.takeIf { it.isNotEmpty() },
+                ).joinToString(" · ")
+                if (detail.isNotBlank()) {
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = detail,
+                        style = MiuixTheme.textStyles.footnote1,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
-        } else if (trailing != null) {
+            Spacer(Modifier.width(8.dp))
             Text(
-                text = trailing,
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                text = scheduleTypeLabel(schedule.type),
+                style = MiuixTheme.textStyles.footnote1,
+                color = MiuixTheme.colorScheme.primary,
             )
         }
     }
 }
 
-private fun tripSubtitle(trip: UltraSlimCollection): String = when {
-    trip.status == TripStatus.IN_PROGRESS -> "正在进行"
-    trip.daysUntilStart == 0 -> "今天出发"
-    trip.daysUntilStart == 1 -> "明天出发"
-    trip.daysUntilStart != null -> "还有 ${trip.daysUntilStart} 天出发"
+@Composable
+private fun WeatherStatusCard(message: String, onRetry: (() -> Unit)? = null) {
+    Card(modifier = Modifier.fillMaxWidth(), insideMargin = PaddingValues(16.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (onRetry == null) {
+                CircularProgressIndicator(size = 24.dp)
+                Spacer(Modifier.width(12.dp))
+            }
+            Text(message, style = MiuixTheme.textStyles.body2, modifier = Modifier.weight(1f))
+            onRetry?.let {
+                Spacer(Modifier.width(8.dp))
+                TextButton(text = "重试天气", onClick = it)
+            }
+        }
+    }
+}
+
+internal fun homeGreeting(name: String?): String =
+    "你好，${name?.trim()?.takeIf { it.isNotEmpty() } ?: "旅行者"}"
+
+internal fun homeSubtitle(trip: ChinaNextTripSummary?): String = when {
+    trip == null -> "每一次出发，都值得记录"
+    trip.status.equals("in_progress", ignoreCase = true) -> "正在${trip.title} · 旅程第 ${trip.daysOffset.coerceAtLeast(1)} 天"
+    trip.daysOffset == 0 -> "下一趟行程今天出发"
+    trip.daysOffset == 1 -> "下一趟行程明天出发"
+    trip.daysOffset > 1 -> "下一趟行程还有 ${trip.daysOffset} 天"
+    else -> "下一趟行程是 ${trip.title}"
+}
+
+internal fun ChinaNextTripSummary.statusBadgeText(): String = when {
+    status.equals("in_progress", ignoreCase = true) -> "进行中 · 第 ${daysOffset.coerceAtLeast(1)} 天"
+    daysOffset == 0 -> "今天出发"
+    daysOffset == 1 -> "明天出发"
+    daysOffset > 1 -> "还有 $daysOffset 天"
     else -> "即将出行"
 }
 
-/**
- * What Home leads with, the canvas's "Hi John, your next trip starts in 8 days": [lead], then the
- * part that changes inked in the primary colour ([emphasis]), then [tail].
- */
-data class HomeHeadline(val lead: String, val emphasis: String, val tail: String = "")
+internal fun ChinaNextTripSummary.toCardUiModel(weather: ChinaWeather?): NextTripCardUiModel =
+    NextTripCardUiModel(
+        tripId = tripId,
+        title = title,
+        destination = destination?.trim()?.takeIf { it.isNotEmpty() } ?: "目的地待定",
+        dateRangeText = dateRangeText(startDate, endDate),
+        statusBadge = statusBadgeText(),
+        checklistDone = checklistDone,
+        checklistTotal = checklistTotal,
+        weatherSummary = weather?.weatherSummary(),
+    )
 
-/** The headline for [trip] (in progress or the next one), or for no trip at all. */
-internal fun homeHeadline(firstName: String?, trip: UltraSlimCollection?, visitedPlaces: Int): HomeHeadline {
-    val hi = "你好，${firstName?.trim()?.takeIf { it.isNotEmpty() } ?: "旅行者"}，"
-    if (trip == null) {
-        return HomeHeadline(hi, "$visitedPlaces 个地点", " 已去过")
-    }
-    if (trip.status == TripStatus.IN_PROGRESS) return HomeHeadline("${hi}你正在 ", trip.name)
-    return when (val days = trip.daysUntilStart) {
-        null -> HomeHeadline("${hi}下一趟行程是 ", trip.name)
-        0 -> HomeHeadline("${hi}下一趟行程", "今天出发")
-        1 -> HomeHeadline("${hi}下一趟行程", "明天出发")
-        else -> HomeHeadline("${hi}下一趟行程还有 ", "$days 天", " 出发")
-    }
-}
-
-/** "5 SEP", as a ticket prints a date; null when there is no date to print. */
-internal fun ticketDate(date: String?): String? {
-    val parts = date?.substringBefore('T')?.split("-")?.takeIf { it.size == 3 } ?: return null
-    val month = parts[1].toIntOrNull()?.takeIf { it in 1..12 } ?: return null
-    val day = parts[2].toIntOrNull() ?: return null
-    return "${month}月${day}日"
-}
-
-/** The headline: condensed and heavy, the changing part in the primary colour. */
-@Composable
-private fun HomeHero(headline: HomeHeadline, modifier: Modifier = Modifier) {
-    val accent = MaterialTheme.colorScheme.primary
-    Text(
-        text = buildAnnotatedString {
-            append(headline.lead)
-            withStyle(SpanStyle(color = accent)) { append(headline.emphasis) }
-            append(headline.tail)
-        },
-        style = AdventureType.display(44.sp),
-        modifier = modifier.fillMaxWidth().padding(top = 8.dp)
+internal fun ChinaWeather.toWeatherCardUiModelOrNull(): WeatherCardUiModel? {
+    val firstForecast = forecasts.firstOrNull()
+    val currentTemp = live?.temperatureC ?: firstForecast?.highC ?: return null
+    val currentWeather = live?.weather?.trim()?.takeIf { it.isNotEmpty() }
+        ?: firstForecast?.dayWeather?.trim()?.takeIf { it.isNotEmpty() }
+        ?: "暂无实况"
+    return WeatherCardUiModel(
+        city = city.trim().ifEmpty { "目的地" },
+        currentTempC = currentTemp,
+        currentWeather = currentWeather,
+        humidityPct = live?.humidityPct,
+        updatedText = updatedAt?.let(::weatherUpdatedText) ?: "刚刚",
+        forecasts = forecasts.mapNotNull(ChinaWeatherForecast::toForecastUiModelOrNull).take(4),
+        outOfRangeTip = if (fallbackUsed) "当前展示可用的天气数据，联网后可刷新。" else null,
     )
 }
 
-/**
- * The trip the user is on, or the next one they will be on, as a ticket: photo, name, then the
- * stubs it would have printed on it - from, to, how many places.
- */
-@Composable
-private fun FeaturedTrip(
-    trip: UltraSlimCollection,
-    onClick: () -> Unit,
-    onAddPlace: () -> Unit = {},
-    modifier: Modifier = Modifier
-) {
-    val image = trip.featuredImage?.takeIf { it.isNotBlank() }
-    val imageLoader = LocalImageLoader.current
-    val stubs = listOfNotNull(
-        ticketDate(trip.startDate)?.let { TicketStub("出发", it) },
-        ticketDate(trip.endDate)?.takeIf { trip.endDate != trip.startDate }?.let { TicketStub("返程", it) },
-        TicketStub("地点", trip.adventureCount.toString()),
-    )
-    TicketCard(
-        onClick = onClick,
-        modifier = modifier,
-        photo = {
-            if (image != null) {
-                Image(
-                    painter = rememberAsyncImagePainter(model = image, imageLoader = imageLoader),
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize()
-                )
-            } else {
-                LocationPlaceholder(icon = null, modifier = Modifier.fillMaxSize())
-            }
-        },
-        title = trip.name,
-        // The canvas prints the trip's region here; a collection has no place of its own, and
-        // its description is the only line it carries.
-        subtitle = trip.description.lineSequence().firstOrNull()?.trim().orEmpty(),
-        stubs = stubs,
-        badge = {
-            // Adding to the trip from Home: the new place goes into this collection.
-            // A "+" alone, where the canvas has the status chip: with its words the button took
-            // half the row and broke the trip's name over two lines.
-            FilledTonalIconButton(onClick = onAddPlace, modifier = Modifier.size(48.dp)) {
-                Icon(Icons.Default.Add, contentDescription = "添加地点")
-            }
-        }
+private fun ChinaWeatherForecast.toForecastUiModelOrNull(): WeatherForecastItem? {
+    val high = highC ?: return null
+    val low = lowC ?: return null
+    return WeatherForecastItem(
+        date = date.orEmpty(),
+        week = chineseWeek(week),
+        dayWeather = dayWeather?.trim()?.takeIf { it.isNotEmpty() } ?: nightWeather.orEmpty().ifEmpty { "天气待定" },
+        highC = high,
+        lowC = low,
     )
 }
 
-/**
- * "Your map": the four figures, and a link to World, where the countries behind them are. It was
- * "Your map so far" over "22 places · 7 countries visited", straight under a greeting that already
- * says "visited so far" - the same words three times, and the figures said again below.
- */
-@Composable
-private fun YourMap(dashboard: Dashboard, onSeeWorld: () -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SectionHeader(title = "你的地图", trailing = "查看足迹", onTrailingClick = onSeeWorld)
-        MapSoFarTiles(dashboard.stats)
-    }
+private fun ChinaWeather.weatherSummary(): String? {
+    val temperature = live?.temperatureC ?: forecasts.firstOrNull()?.highC
+    val description = live?.weather ?: forecasts.firstOrNull()?.dayWeather
+    return listOfNotNull(
+        description?.trim()?.takeIf { it.isNotEmpty() },
+        temperature?.let { "$it°" },
+    ).joinToString(" ").takeIf { it.isNotBlank() }
 }
 
-/**
- * The server sends ISO 8601, either a plain date or a full timestamp. Only the day is worth the
- * width here, so this takes the date half rather than pulling in a full datetime parser.
- */
-private fun String.toShortDate(): String {
-    val date = substringBefore('T')
-    val parts = date.split('-')
-    return if (parts.size == 3) "${parts[2]}/${parts[1]}" else date
-}
-
-/**
- * One dated thing, whether it came from a trip or from the calendar.
- *
- * The redesign folds "Upcoming trips" and "Coming up" into a single list, and it is right to: a
- * trip that starts on the 5th and an event on the 5th are the same kind of fact to whoever is
- * looking, and two separate lists made the reader merge them by eye.
- */
-internal data class ComingUp(
-    val key: String,
-    val date: String,
-    val title: String,
-    val detail: String,
-    val onClick: (() -> Unit)?
+private fun ChinaFootprintSummary.toUiModel(): FootprintSummaryUiModel = FootprintSummaryUiModel(
+    provincesCount = visitedProvinces,
+    provincesTotal = 34,
+    citiesCount = visitedCities,
+    // 首页聚合没有区县和 5A 数据，不把旅行地点数误填为其他统计口径。
+    districtsCount = 0,
+    scenic5ACount = 0,
 )
 
-internal fun comingUpEntries(
-    trips: List<UltraSlimCollection>,
-    events: List<CalendarEvent>,
-    today: LocalDate?,
-    onTripClick: (UltraSlimCollection) -> Unit,
-    featuredTripId: String? = null,
-    onOpenEvent: (EventTarget) -> Unit = {}
-): List<ComingUp> {
-    // The calendar sends every dated collection as an event of its own. A trip already listed here,
-    // or already on the card above, came back a second time as that event - each trip twice, and
-    // the one in progress again under its past start date (measured).
-    val tripsShown = trips.map { it.id }.toSet() + listOfNotNull(featuredTripId)
-    val fromTrips = trips.map { trip ->
-        ComingUp(
-            key = "trip-${trip.id}",
-            date = trip.startDate.orEmpty(),
-            title = trip.name,
-            detail = listOfNotNull(
-                tripSubtitle(trip),
-                trip.adventureCount.takeIf { it > 0 }
-                    ?.let { "$it 个地点" }
-            ).joinToString(" \u00b7 "),
-            onClick = { onTripClick(trip) }
-        )
-    }
-    val fromEvents = events.filterNot { it.type == "collection" && it.collectionId in tripsShown }.map { event ->
-        val detail = listOfNotNull(
-            event.locationLabel.takeIf { it.isNotBlank() },
-            event.collectionName?.takeIf { it.isNotBlank() }
-        ).firstOrNull { it != event.title }.orEmpty()
-        // An event row opens what the calendar opens for it - its place, or the trip it belongs to.
-        // It used to open nothing while the trip rows beside it did.
-        val target = event.target()
-        ComingUp("event-${event.id}", event.start, event.title, detail, target?.let { { onOpenEvent(it) } })
-    }
-    return (fromTrips + fromEvents).sortedBy { it.date.substringBefore('T') }
-}
-
-private val MONTHS = listOf(
-    "1月", "2月", "3月", "4月", "5月", "6月", "7月", "8月", "9月", "10月", "11月", "12月"
+private fun ChinaBudgetSummary.toUiModel(): TripBudgetSummaryUiModel = TripBudgetSummaryUiModel(
+    totalBudgetCents = totalBudgetCents,
+    totalSpentCents = totalSpentCents,
 )
 
-/** A dated row: the day and month in a narrow column, then what happens on it. */
-@Composable
-private fun ComingUpRow(entry: ComingUp, modifier: Modifier = Modifier) {
-    val parts = entry.date.substringBefore('T').split("-")
-    val day = parts.getOrNull(2).orEmpty()
-    val month = parts.getOrNull(1)?.toIntOrNull()?.let { MONTHS.getOrNull(it - 1) }.orEmpty()
+private fun ChinaNextTripSummary.toTripShell(): UltraSlimCollection = tripShell(
+    id = tripId,
+    title = title,
+    startDate = startDate,
+    endDate = endDate,
+    status = TripStatus.fromApi(status),
+    daysOffset = daysOffset,
+)
 
-    Card(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
-    ) {
-        // Clickable only when there is somewhere to go. A disabled Card is not "not clickable",
-        // it is greyed out and faded, and a calendar entry that leads nowhere was reading as
-        // switched off next to a trip that does.
-        val clickable = entry.onClick?.let { Modifier.clickable(onClick = it) } ?: Modifier
-        Row(
-            modifier = clickable.padding(horizontal = 14.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(
-                modifier = Modifier.width(38.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Text(text = day, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
-                Text(
-                    text = month,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            Spacer(Modifier.width(12.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = entry.title,
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                if (entry.detail.isNotBlank()) {
-                    Text(
-                        text = entry.detail,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
-        }
+private fun ChinaUpcomingScheduleItem.toTripShell(): UltraSlimCollection = tripShell(
+    id = tripId,
+    title = title,
+    startDate = date ?: startAt,
+    endDate = date ?: endAt,
+)
+
+private fun ChinaBudgetSummary.toTripShell(nextTrip: ChinaNextTripSummary?): UltraSlimCollection =
+    if (nextTrip?.tripId == tripId) nextTrip.toTripShell() else tripShell(tripId, "行程预算")
+
+private fun tripShell(
+    id: String,
+    title: String,
+    startDate: String? = null,
+    endDate: String? = null,
+    status: TripStatus = TripStatus.FOLDER,
+    daysOffset: Int = 0,
+): UltraSlimCollection = UltraSlimCollection(
+    id = id,
+    name = title,
+    description = "",
+    isPublic = false,
+    isArchived = false,
+    createdAt = "",
+    updatedAt = "",
+    startDate = startDate,
+    endDate = endDate,
+    adventureCount = 0,
+    featuredImage = null,
+    link = null,
+    status = status,
+    daysUntilStart = daysOffset,
+)
+
+internal fun dateRangeText(start: String?, end: String?): String {
+    val startText = start?.let(::shortChineseDate)
+    val endText = end?.let(::shortChineseDate)
+    return when {
+        startText == null && endText == null -> "日期待定"
+        startText == null -> "至 $endText"
+        endText == null || startText == endText -> startText
+        else -> "$startText 至 $endText"
     }
 }
+
+private fun shortChineseDate(raw: String): String {
+    val parts = raw.substringBefore('T').split('-')
+    if (parts.size != 3) return raw.substringBefore('T')
+    val month = parts[1].toIntOrNull()
+    val day = parts[2].toIntOrNull()
+    return if (month != null && day != null && month in 1..12 && day in 1..31) {
+        "${parts[0]}年${month}月${day}日"
+    } else {
+        raw.substringBefore('T')
+    }
+}
+
+private fun scheduleDateText(schedule: ChinaUpcomingScheduleItem): String {
+    val raw = schedule.startAt ?: schedule.date ?: return ""
+    val date = raw.substringBefore('T').split('-')
+    val dateText = if (date.size == 3) {
+        val month = date[1].toIntOrNull()
+        val day = date[2].toIntOrNull()
+        if (month != null && day != null) "${month}月${day}日" else date.joinToString("-")
+    } else raw.substringBefore('T')
+    val time = raw.substringAfter('T', "").substringBefore('+').substringBefore('Z').take(5)
+    return listOf(dateText, time).filter { it.isNotBlank() }.joinToString(" ")
+}
+
+private fun scheduleTypeLabel(type: String): String = when (type.trim().lowercase()) {
+    "transport", "transportation" -> "交通"
+    "lodging", "hotel" -> "住宿"
+    "location", "visit", "scenic" -> "行程"
+    "note" -> "笔记"
+    else -> "安排"
+}
+
+private fun chineseWeek(week: String?): String {
+    val value = week?.trim().orEmpty()
+    if (value.isEmpty()) return "待定"
+    if (value.startsWith("周") || value.startsWith("星期")) return value
+    return when (value.lowercase()) {
+        "1", "mon", "monday" -> "周一"
+        "2", "tue", "tuesday" -> "周二"
+        "3", "wed", "wednesday" -> "周三"
+        "4", "thu", "thursday" -> "周四"
+        "5", "fri", "friday" -> "周五"
+        "6", "sat", "saturday" -> "周六"
+        "7", "sun", "sunday" -> "周日"
+        else -> "周$value"
+    }
+}
+
+private fun weatherUpdatedText(raw: String): String {
+    val time = raw.substringAfter('T', "").substringBefore('+').substringBefore('Z').take(5)
+    return if (time.isBlank()) raw else "${shortChineseDate(raw)} $time"
+}
+
+internal fun List<ChinaUpcomingScheduleItem>.homeScheduleItems(): List<ChinaUpcomingScheduleItem> =
+    take(MAX_SCHEDULE_ITEMS)
+
+private const val MAX_SCHEDULE_ITEMS = 6
