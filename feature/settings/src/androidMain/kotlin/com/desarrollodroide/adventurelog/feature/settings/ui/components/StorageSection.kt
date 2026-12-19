@@ -14,49 +14,55 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.LoadingIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.desarrollodroide.adventurelog.core.model.MediaUsage
 import com.desarrollodroide.adventurelog.core.model.formatBytes
 import com.desarrollodroide.adventurelog.feature.settings.viewmodel.StorageSectionState
-import com.desarrollodroide.adventurelog.feature.ui.components.settings.SettingsRow
-import com.desarrollodroide.adventurelog.feature.ui.components.settings.SettingsGroup
-import com.desarrollodroide.adventurelog.feature.ui.theme.AdventureType
+import com.desarrollodroide.adventurelog.feature.ui.icons.ChinaIcons
+import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.preference.ArrowPreference
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun StorageSection(
     state: StorageSectionState,
     onRetry: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
-    SettingsGroup(title = "媒体存储", modifier = modifier) {
+    SettingsSection(title = "媒体存储", modifier = modifier) {
         val usage = state.usage
         when {
             state.isLoading && usage == null -> Row(
-                modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp),
-                horizontalArrangement = Arrangement.Center
+                modifier = Modifier.fillMaxWidth().padding(vertical = 20.dp),
+                horizontalArrangement = Arrangement.Center,
             ) {
-                LoadingIndicator(Modifier.size(40.dp))
+                CircularProgressIndicator(size = 26.dp, strokeWidth = 2.5.dp)
             }
 
-            usage == null -> SettingsRow(
+            usage == null -> ArrowPreference(
                 title = "无法获取存储空间信息",
-                supporting = state.error,
-                tint = MaterialTheme.colorScheme.error,
-                showChevron = false,
-                trailing = { TextButton(onClick = onRetry, shapes = ButtonDefaults.shapes()) { Text("重试") } }
+                summary = localizeSettingsMessage(state.error).ifBlank { "点击重试获取存储用量" },
+                startAction = {
+                    SettingsIconBadge(
+                        icon = ChinaIcons.UploadCloud,
+                        tint = MiuixTheme.colorScheme.error,
+                    )
+                },
+                endActions = {
+                    Text(
+                        text = "重试",
+                        fontSize = MiuixTheme.textStyles.body2.fontSize,
+                        color = MiuixTheme.colorScheme.primary,
+                    )
+                },
+                onClick = onRetry,
             )
 
             else -> UsageBody(usage)
@@ -64,39 +70,25 @@ fun StorageSection(
     }
 }
 
-/**
- * One bar, split by what fills it.
- *
- * Three separate bars scaled against the largest slice said nothing useful: images are always
- * nearly all of it, so one bar was always full and the other two were always hairlines. Slices of
- * a single bar at least show the proportion honestly. Each slice is its own rounded segment, split
- * by the same thin gap the settings rows use.
- */
 @Composable
 private fun UsageBody(usage: MediaUsage) {
+    val colors = MiuixTheme.colorScheme
     val slices = listOf(
-        Slice("图片", usage.imagesBytes, usage.imagesFiles, MaterialTheme.colorScheme.primary),
-        Slice(
-            "附件",
-            usage.attachmentsBytes,
-            usage.attachmentsFiles,
-            MaterialTheme.colorScheme.tertiary
-        ),
-        Slice(
-            "头像",
-            usage.profilePicsBytes,
-            usage.profilePicsFiles,
-            MaterialTheme.colorScheme.secondary
-        )
+        Slice("图片", usage.imagesBytes, usage.imagesFiles, colors.primary),
+        Slice("附件", usage.attachmentsBytes, usage.attachmentsFiles, Color(0xFF00B8A9)),
+        Slice("头像", usage.profilePicsBytes, usage.profilePicsFiles, Color(0xFFFF9800)),
     )
     val limit = usage.limitBytes
     val scale = (limit ?: usage.totalBytes).coerceAtLeast(1L)
 
-    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp)) {
+    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 16.dp)) {
         Text(
             text = formatBytes(usage.totalBytes),
-            style = AdventureType.display(34.sp)
+            style = MiuixTheme.textStyles.title2,
+            fontWeight = FontWeight.Bold,
+            color = colors.onSurfaceContainer,
         )
+        Spacer(Modifier.height(2.dp))
         Text(
             text = buildString {
                 append(if (limit == null) "已用（无配额限制）" else "/ ${formatBytes(limit)} 已用")
@@ -104,44 +96,41 @@ private fun UsageBody(usage: MediaUsage) {
                 append(grouped(usage.totalFiles))
                 append(" 个文件")
             },
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            style = MiuixTheme.textStyles.body2,
+            color = colors.onSurfaceVariantSummary,
         )
 
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(14.dp))
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(12.dp)
+                .height(10.dp)
                 .clip(CircleShape),
-            horizontalArrangement = Arrangement.spacedBy(3.dp)
+            horizontalArrangement = Arrangement.spacedBy(3.dp),
         ) {
             slices.filter { it.bytes > 0 }.forEach { slice ->
-                // A slice worth a few kilobytes next to a few hundred megabytes rounds to nothing;
-                // a floor keeps it visible without pretending it is bigger than it is.
                 val fraction = (slice.bytes.toFloat() / scale.toFloat()).coerceAtLeast(0.02f)
                 Box(
                     modifier = Modifier
                         .weight(fraction)
                         .fillMaxHeight()
                         .clip(RoundedCornerShape(4.dp))
-                        .background(slice.color)
+                        .background(slice.color),
                 )
             }
             val used = slices.sumOf { it.bytes }
             if (used < scale) {
-                // What is left of the limit is a segment of its own, in the track colour.
                 Box(
-                    Modifier
+                    modifier = Modifier
                         .weight((scale - used).toFloat() / scale.toFloat())
                         .fillMaxHeight()
                         .clip(RoundedCornerShape(4.dp))
-                        .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+                        .background(colors.secondaryContainer),
                 )
             }
         }
 
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(14.dp))
         slices.forEach { LegendRow(it) }
     }
 }
@@ -151,29 +140,29 @@ private data class Slice(val label: String, val bytes: Long, val files: Int, val
 @Composable
 private fun LegendRow(slice: Slice) {
     Row(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp),
-        verticalAlignment = Alignment.CenterVertically
+        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
             modifier = Modifier
                 .size(10.dp)
                 .clip(CircleShape)
-                .background(slice.color)
+                .background(slice.color),
         )
-        Spacer(Modifier.width(12.dp))
+        Spacer(Modifier.width(10.dp))
         Text(
             text = slice.label,
-            style = MaterialTheme.typography.bodyMedium,
-            modifier = Modifier.weight(1f)
+            style = MiuixTheme.textStyles.body2,
+            color = MiuixTheme.colorScheme.onSurfaceContainer,
+            modifier = Modifier.weight(1f),
         )
         Text(
-            text = "${formatBytes(slice.bytes)} · ${grouped(slice.files)}",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            text = "${formatBytes(slice.bytes)} · ${grouped(slice.files)} 个",
+            style = MiuixTheme.textStyles.body2,
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
         )
     }
 }
 
-/** Four figures without a separator read as a serial number, not a count. */
 private fun grouped(value: Int): String =
     value.toString().reversed().chunked(3).joinToString(",").reversed()

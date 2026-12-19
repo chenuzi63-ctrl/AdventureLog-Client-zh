@@ -1,39 +1,15 @@
 package com.desarrollodroide.adventurelog.feature.settings.ui.components
 
-import com.desarrollodroide.adventurelog.feature.ui.components.settings.LocalSettingsSegmentColor
-import androidx.compose.ui.graphics.Color
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.Key
-import androidx.compose.material.icons.outlined.MailOutline
-import androidx.compose.material.icons.outlined.MoreVert
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.outlined.DeleteOutline
-import androidx.compose.material.icons.outlined.MarkEmailRead
-import androidx.compose.material.icons.outlined.Star
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.LoadingIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -41,21 +17,26 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.desarrollodroide.adventurelog.core.model.EmailAddress
 import com.desarrollodroide.adventurelog.feature.settings.viewmodel.EmailsSectionState
-import com.desarrollodroide.adventurelog.feature.ui.components.settings.SettingsRow
-import com.desarrollodroide.adventurelog.feature.ui.components.settings.SettingsGroup
+import com.desarrollodroide.adventurelog.feature.ui.icons.ChinaIcons
+import top.yukonga.miuix.kmp.basic.BasicComponent
+import top.yukonga.miuix.kmp.basic.BasicComponentDefaults
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.basic.TextField
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.extended.Email
+import top.yukonga.miuix.kmp.overlay.OverlayDialog
+import top.yukonga.miuix.kmp.preference.ArrowPreference
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
- * Everything that decides how you get back into the account: the password, and the addresses the
- * server will write to.
- *
- * The three text buttons each address used to carry are an overflow menu now - only one of them
- * ever applies to a given address, and a row of greyed-out verbs reads like a broken screen.
+ * 登录安全与邮箱管理分组（纯 Miuix 0.9.4 实现）。
  */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun SignInGroup(
     hasPassword: Boolean,
@@ -67,270 +48,299 @@ fun SignInGroup(
     onSetPrimaryEmail: (String) -> Unit,
     onRemoveEmail: (String) -> Unit,
     onRetryEmails: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     var passwordDialogOpen by remember { mutableStateOf(false) }
     var addDialogOpen by remember { mutableStateOf(false) }
+    var selectedEmailForActions by remember { mutableStateOf<EmailAddress?>(null) }
     var pendingRemoval by remember { mutableStateOf<String?>(null) }
 
-    SettingsGroup(
+    SettingsSection(
         title = "登录与邮箱",
         modifier = modifier,
         busy = emails.isBusy,
-        // Rows, as every other group: the email list is rows too, so it splits like them.
-        segmented = true,
-        iconContainer = MaterialTheme.colorScheme.secondaryContainer,
     ) {
-        SettingsRow(
+        ArrowPreference(
             title = if (hasPassword) "修改密码" else "设置密码",
-            icon = Icons.Outlined.Key,
-            supporting = if (hasPassword) {
-                "用于登录的密码"
+            summary = if (hasPassword) {
+                "用于账号登录的密码"
             } else {
-                "此账号通过第三方身份提供商登录。设置密码后，" +
-                    "你也可以直接使用密码登录。"
+                "当前通过第三方身份登录，设置密码后也可直接使用密码登录"
             },
-            onClick = { passwordDialogOpen = true }
+            startAction = { SettingsIconBadge(icon = ChinaIcons.Lock) },
+            holdDownState = passwordDialogOpen,
+            onClick = { passwordDialogOpen = true },
         )
+
+        SettingsItemDivider()
 
         when {
             emails.isLoading && emails.addresses.isEmpty() -> {
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(LocalSettingsSegmentColor.current ?: Color.Transparent, RoundedCornerShape(6.dp))
-                        .padding(vertical = 12.dp),
-                    horizontalArrangement = Arrangement.Center
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp),
+                    horizontalArrangement = Arrangement.Center,
                 ) {
-                    LoadingIndicator(Modifier.size(40.dp))
+                    CircularProgressIndicator(size = 24.dp, strokeWidth = 2.5.dp)
                 }
             }
 
             emails.error != null && emails.addresses.isEmpty() -> {
-                SettingsRow(
+                ArrowPreference(
                     title = "邮箱地址不可用",
-                    icon = Icons.Outlined.MailOutline,
-                    supporting = emails.error,
-                    tint = MaterialTheme.colorScheme.error,
+                    summary = localizeSettingsMessage(emails.error),
+                    startAction = {
+                        SettingsIconBadge(
+                            icon = MiuixIcons.Email,
+                            tint = MiuixTheme.colorScheme.error,
+                        )
+                    },
+                    endActions = {
+                        Text(
+                            text = "重试",
+                            fontSize = MiuixTheme.textStyles.body2.fontSize,
+                            color = MiuixTheme.colorScheme.primary,
+                        )
+                    },
                     onClick = onRetryEmails,
-                    showChevron = false,
-                    trailing = {
-                        TextButton(onClick = onRetryEmails, shapes = ButtonDefaults.shapes()) { Text("重试") }
-                    }
                 )
             }
 
             else -> emails.addresses.forEachIndexed { index, address ->
-                EmailRow(
+                if (index > 0) SettingsItemDivider()
+                val canRemove = !address.primary && emails.addresses.size > 1
+                val canPromote = !address.primary && address.verified
+                val canVerify = !address.verified
+                val hasAction = canVerify || canPromote || canRemove
+                EmailPreferenceRow(
                     address = address,
-                    // The server refuses to remove the primary address, and refuses to promote an
-                    // unverified one - so the menu only offers what will actually work.
-                    canRemove = !address.primary && emails.addresses.size > 1,
                     enabled = !emails.isBusy,
-                    onVerify = { onVerifyEmail(address.email) },
-                    onSetPrimary = { onSetPrimaryEmail(address.email) },
-                    onRemove = { pendingRemoval = address.email }
+                    hasAction = hasAction,
+                    isSelected = selectedEmailForActions?.email == address.email,
+                    onClick = {
+                        if (hasAction) selectedEmailForActions = address
+                    },
                 )
             }
         }
 
-        SettingsRow(
+        SettingsItemDivider()
+
+        ArrowPreference(
             title = "添加邮箱地址",
-            icon = Icons.Outlined.Add,
+            startAction = { SettingsIconBadge(icon = ChinaIcons.Add) },
             enabled = !emails.isBusy,
-            showChevron = false,
-            // Untinted, so it gets its icon square like every other row of the group.
-            onClick = { addDialogOpen = true }
+            holdDownState = addDialogOpen,
+            onClick = { addDialogOpen = true },
         )
     }
 
-    if (passwordDialogOpen) {
-        ChangePasswordDialog(
-            requiresCurrentPassword = hasPassword,
-            isSaving = isChangingPassword,
-            onDismiss = { passwordDialogOpen = false },
-            onConfirm = { current, new ->
-                onChangePassword(current, new) { passwordDialogOpen = false }
-            }
-        )
-    }
+    ChangePasswordDialog(
+        show = passwordDialogOpen,
+        requiresCurrentPassword = hasPassword,
+        isSaving = isChangingPassword,
+        onDismiss = { passwordDialogOpen = false },
+        onConfirm = { current, new ->
+            onChangePassword(current, new) { passwordDialogOpen = false }
+        },
+    )
 
-    if (addDialogOpen) {
-        AddEmailDialog(
-            isSaving = emails.isBusy,
-            onDismiss = { addDialogOpen = false },
-            onConfirm = { address ->
-                addDialogOpen = false
-                onAddEmail(address)
-            }
-        )
-    }
+    AddEmailDialog(
+        show = addDialogOpen,
+        isSaving = emails.isBusy,
+        onDismiss = { addDialogOpen = false },
+        onConfirm = { address ->
+            addDialogOpen = false
+            onAddEmail(address)
+        },
+    )
 
-    pendingRemoval?.let { address ->
-        AlertDialog(
-            onDismissRequest = { pendingRemoval = null },
-            icon = {
-                DialogBadge(
-                    Icons.Outlined.DeleteOutline,
-                    container = MaterialTheme.colorScheme.errorContainer,
-                    content = MaterialTheme.colorScheme.onErrorContainer
-                )
-            },
-            title = { Text("确定移除该邮箱地址吗？", textAlign = TextAlign.Center) },
-            text = {
-                Text(
-                    "$address 将不再接收来自此服务器的邮件。",
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            },
-            confirmButton = {
-                Button(
+    val activeEmail = selectedEmailForActions
+    val canRemoveActive = activeEmail != null && !activeEmail.primary && emails.addresses.size > 1
+    OverlayDialog(
+        show = activeEmail != null,
+        title = activeEmail?.email ?: "邮箱操作",
+        summary = "请选择要对该邮箱执行的操作",
+        onDismissRequest = { selectedEmailForActions = null },
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            if (activeEmail != null && !activeEmail.verified) {
+                TextButton(
+                    text = "发送验证邮件",
                     onClick = {
-                        pendingRemoval = null
-                        onRemoveEmail(address)
+                        val target = activeEmail.email
+                        selectedEmailForActions = null
+                        onVerifyEmail(target)
                     },
-                    shapes = ButtonDefaults.shapes(),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.error,
-                        contentColor = MaterialTheme.colorScheme.onError
-                    )
-                ) {
-                    Text("移除")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { pendingRemoval = null }, shapes = ButtonDefaults.shapes()) {
-                    Text("取消")
-                }
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.textButtonColorsPrimary(),
+                )
             }
-        )
+            if (activeEmail != null && !activeEmail.primary && activeEmail.verified) {
+                TextButton(
+                    text = "设为主要邮箱",
+                    onClick = {
+                        val target = activeEmail.email
+                        selectedEmailForActions = null
+                        onSetPrimaryEmail(target)
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.textButtonColorsPrimary(),
+                )
+            }
+            if (activeEmail != null && canRemoveActive) {
+                TextButton(
+                    text = "移除此邮箱",
+                    onClick = {
+                        val target = activeEmail.email
+                        selectedEmailForActions = null
+                        pendingRemoval = target
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.textButtonColors(
+                        textColor = MiuixTheme.colorScheme.error,
+                    ),
+                )
+            }
+            TextButton(
+                text = "取消",
+                onClick = { selectedEmailForActions = null },
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+    }
+
+    OverlayDialog(
+        show = pendingRemoval != null,
+        title = "确定移除该邮箱地址吗？",
+        summary = pendingRemoval?.let { "$it 将不再接收来自此服务器的邮件。" },
+        onDismissRequest = { pendingRemoval = null },
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            TextButton(
+                text = "取消",
+                onClick = { pendingRemoval = null },
+                modifier = Modifier.weight(1f),
+            )
+            TextButton(
+                text = "确认移除",
+                onClick = {
+                    val target = pendingRemoval
+                    pendingRemoval = null
+                    if (target != null) onRemoveEmail(target)
+                },
+                modifier = Modifier.weight(1f),
+                colors = ButtonDefaults.textButtonColorsPrimary(
+                    color = MiuixTheme.colorScheme.error,
+                    textColor = MiuixTheme.colorScheme.onError,
+                ),
+            )
+        }
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun EmailRow(
+private fun EmailPreferenceRow(
     address: EmailAddress,
-    canRemove: Boolean,
     enabled: Boolean,
-    onVerify: () -> Unit,
-    onSetPrimary: () -> Unit,
-    onRemove: () -> Unit
+    hasAction: Boolean,
+    isSelected: Boolean,
+    onClick: () -> Unit,
 ) {
-    var menuOpen by remember { mutableStateOf(false) }
-
     val status = buildList {
         if (address.primary) add("主要")
         add(if (address.verified) "已验证" else "未验证")
     }.joinToString(" · ")
 
-    SettingsRow(
-        title = address.email,
-        icon = Icons.Outlined.MailOutline,
-        supporting = status,
-        showChevron = false,
-        supportingColor = if (address.verified) null else MaterialTheme.colorScheme.error,
-        trailing = {
-            Box {
-                IconButton(
-                    onClick = { menuOpen = true },
-                    enabled = enabled,
-                    shapes = IconButtonDefaults.shapes()
-                ) {
-                    Icon(Icons.Outlined.MoreVert, contentDescription = "${address.email} 的操作")
-                }
-                DropdownMenu(
-                    expanded = menuOpen,
-                    onDismissRequest = { menuOpen = false },
-                    shape = RoundedCornerShape(16.dp),
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
-                ) {
-                    if (!address.verified) {
-                        DropdownMenuItem(
-                            text = { Text("发送验证邮件") },
-                            leadingIcon = { Icon(Icons.Outlined.MarkEmailRead, contentDescription = null) },
-                            onClick = {
-                                menuOpen = false
-                                onVerify()
-                            }
-                        )
-                    }
-                    if (!address.primary && address.verified) {
-                        DropdownMenuItem(
-                            text = { Text("设为主要邮箱") },
-                            leadingIcon = { Icon(Icons.Outlined.Star, contentDescription = null) },
-                            onClick = {
-                                menuOpen = false
-                                onSetPrimary()
-                            }
-                        )
-                    }
-                    if (canRemove) {
-                        DropdownMenuItem(
-                            text = {
-                                Text("移除", color = MaterialTheme.colorScheme.error)
-                            },
-                            leadingIcon = {
-                                Icon(
-                                    Icons.Outlined.DeleteOutline,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.error
-                                )
-                            },
-                            onClick = {
-                                menuOpen = false
-                                onRemove()
-                            }
-                        )
-                    }
-                }
-            }
-        }
-    )
+    val summaryColors = if (address.verified) {
+        BasicComponentDefaults.summaryColor()
+    } else {
+        BasicComponentDefaults.summaryColor(color = MiuixTheme.colorScheme.error)
+    }
+
+    if (hasAction) {
+        ArrowPreference(
+            title = address.email,
+            summary = status,
+            summaryColor = summaryColors,
+            startAction = { SettingsIconBadge(icon = MiuixIcons.Email) },
+            endActions = {
+                Text(
+                    text = "管理",
+                    fontSize = MiuixTheme.textStyles.body2.fontSize,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantActions,
+                )
+            },
+            enabled = enabled,
+            holdDownState = isSelected,
+            onClick = onClick,
+        )
+    } else {
+        BasicComponent(
+            title = address.email,
+            summary = status,
+            summaryColor = summaryColors,
+            startAction = { SettingsIconBadge(icon = MiuixIcons.Email) },
+            enabled = enabled,
+        )
+    }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun AddEmailDialog(
+    show: Boolean,
     isSaving: Boolean,
     onDismiss: () -> Unit,
-    onConfirm: (String) -> Unit
+    onConfirm: (String) -> Unit,
 ) {
     var address by remember { mutableStateOf("") }
+    LaunchedEffect(show) {
+        if (show) address = ""
+    }
     val looksLikeAnAddress = address.contains('@') && address.substringAfter('@').contains('.')
 
-    AlertDialog(
+    OverlayDialog(
+        show = show,
+        title = "添加邮箱地址",
+        summary = "添加后服务器将立即向该地址发送验证邮件。",
         onDismissRequest = { if (!isSaving) onDismiss() },
-        icon = { DialogBadge(Icons.Outlined.MailOutline) },
-        title = { Text("添加邮箱地址", textAlign = TextAlign.Center) },
-        text = {
-            OutlinedTextField(
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            TextField(
                 value = address,
                 onValueChange = { address = it.trim() },
-                label = { Text("邮箱地址") },
+                label = "邮箱地址",
                 singleLine = true,
-                supportingText = { Text("验证邮件将立即发送。") },
                 keyboardOptions = KeyboardOptions(
                     keyboardType = KeyboardType.Email,
-                    imeAction = ImeAction.Done
+                    imeAction = ImeAction.Done,
                 ),
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
             )
-        },
-        confirmButton = {
-            Button(
-                onClick = { onConfirm(address) },
-                enabled = looksLikeAnAddress && !isSaving,
-                shapes = ButtonDefaults.shapes()
+            Spacer(Modifier.height(18.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Text("添加")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss, enabled = !isSaving, shapes = ButtonDefaults.shapes()) {
-                Text("取消")
+                TextButton(
+                    text = "取消",
+                    onClick = onDismiss,
+                    enabled = !isSaving,
+                    modifier = Modifier.weight(1f),
+                )
+                TextButton(
+                    text = "添加",
+                    onClick = { onConfirm(address) },
+                    enabled = looksLikeAnAddress && !isSaving,
+                    modifier = Modifier.weight(1f),
+                    colors = ButtonDefaults.textButtonColorsPrimary(),
+                )
             }
         }
-    )
+    }
 }

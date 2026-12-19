@@ -1,158 +1,145 @@
 package com.desarrollodroide.adventurelog.feature.settings.ui.components
 
-import com.desarrollodroide.adventurelog.feature.ui.components.CookieBadge
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AlternateEmail
-import androidx.compose.material.icons.outlined.Person
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.Icon
-import androidx.compose.material3.LoadingIndicator
-import androidx.compose.material3.LocalContentColor
-import androidx.compose.material3.MaterialShapes
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.desarrollodroide.adventurelog.feature.settings.viewmodel.ProfileForm
+import com.desarrollodroide.adventurelog.feature.ui.icons.ChinaIcons
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.basic.TextField
+import top.yukonga.miuix.kmp.overlay.OverlayDialog
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
- * The three free-text fields of the profile, opened deliberately rather than left live on the
- * screen. Everything here is one PATCH, so it saves as one action.
+ * 编辑个人资料弹窗（基于 Miuix 0.9.4 `OverlayDialog`）。
  */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun EditProfileDialog(
     initial: ProfileForm,
     isSaving: Boolean,
     error: String? = null,
     onDismiss: () -> Unit,
-    onConfirm: (username: String, firstName: String, lastName: String) -> Unit
+    onConfirm: (username: String, firstName: String, lastName: String) -> Unit,
+    show: Boolean = true,
 ) {
     var username by remember { mutableStateOf(initial.username) }
     var firstName by remember { mutableStateOf(initial.firstName) }
     var lastName by remember { mutableStateOf(initial.lastName) }
+
+    LaunchedEffect(show) {
+        if (show) {
+            username = initial.username
+            firstName = initial.firstName
+            lastName = initial.lastName
+        }
+    }
 
     val blankUsername = username.isBlank()
     val changed = username != initial.username ||
         firstName != initial.firstName ||
         lastName != initial.lastName
 
-    AlertDialog(
+    OverlayDialog(
+        show = show,
+        title = "编辑资料",
+        summary = "其他用户可通过用户名搜索你的公开主页。",
         onDismissRequest = { if (!isSaving) onDismiss() },
-        icon = { DialogBadge(Icons.Outlined.Person) },
-        title = { Text("编辑资料", textAlign = TextAlign.Center) },
-        text = {
-            Column {
-                if (error != null) {
-                    Text(
-                        text = error,
-                        color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.padding(bottom = 8.dp)
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            if (!error.isNullOrBlank()) {
+                Text(
+                    text = localizeSettingsMessage(error),
+                    color = MiuixTheme.colorScheme.error,
+                    style = MiuixTheme.textStyles.body2,
+                    modifier = Modifier.padding(bottom = 10.dp),
+                )
+            }
+            TextField(
+                value = username,
+                onValueChange = { username = it },
+                label = "用户名",
+                singleLine = true,
+                leadingIcon = {
+                    Icon(
+                        imageVector = ChinaIcons.Contacts,
+                        contentDescription = null,
+                        tint = MiuixTheme.colorScheme.onSurfaceVariantActions,
+                        modifier = Modifier.padding(start = 14.dp, end = 4.dp).size(20.dp),
                     )
-                }
-                OutlinedTextField(
-                    value = username,
-                    onValueChange = { username = it },
-                    label = { Text("用户名") },
-                    leadingIcon = {
-                        Icon(Icons.Default.AlternateEmail, contentDescription = null)
-                    },
-                    singleLine = true,
-                    isError = blankUsername,
-                    supportingText = {
-                        Text(
-                            text = if (blankUsername) {
-                                "用户名不能为空。"
-                            } else {
-                                "其他用户可通过此名称找到你。"
-                            }
-                        )
-                    },
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Spacer(Modifier.height(8.dp))
-                OutlinedTextField(
-                    value = firstName,
-                    onValueChange = { firstName = it },
-                    label = { Text("名") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(
-                        capitalization = KeyboardCapitalization.Words,
-                        imeAction = ImeAction.Next
-                    ),
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Spacer(Modifier.height(12.dp))
-                OutlinedTextField(
-                    value = lastName,
-                    onValueChange = { lastName = it },
-                    label = { Text("姓") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(
-                        capitalization = KeyboardCapitalization.Words,
-                        imeAction = ImeAction.Done
-                    ),
-                    modifier = Modifier.fillMaxWidth()
+                },
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            if (blankUsername) {
+                Text(
+                    text = "用户名不能为空。",
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = MiuixTheme.colorScheme.error,
+                    modifier = Modifier.padding(start = 4.dp, top = 4.dp),
                 )
             }
-        },
-        confirmButton = {
-            Button(
-                onClick = { onConfirm(username.trim(), firstName.trim(), lastName.trim()) },
-                enabled = changed && !blankUsername && !isSaving,
-                shapes = ButtonDefaults.shapes()
+            Spacer(Modifier.height(12.dp))
+            TextField(
+                value = firstName,
+                onValueChange = { firstName = it },
+                label = "名",
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(
+                    capitalization = KeyboardCapitalization.Words,
+                    imeAction = ImeAction.Next,
+                ),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(12.dp))
+            TextField(
+                value = lastName,
+                onValueChange = { lastName = it },
+                label = "姓",
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(
+                    capitalization = KeyboardCapitalization.Words,
+                    imeAction = ImeAction.Done,
+                ),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(18.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                if (isSaving) {
-                    LoadingIndicator(modifier = Modifier.size(24.dp), color = LocalContentColor.current)
-                    Spacer(Modifier.size(8.dp))
-                }
-                Text("保存")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss, enabled = !isSaving, shapes = ButtonDefaults.shapes()) {
-                Text("取消")
+                TextButton(
+                    text = "取消",
+                    onClick = onDismiss,
+                    enabled = !isSaving,
+                    modifier = Modifier.weight(1f),
+                )
+                TextButton(
+                    text = if (isSaving) "保存中…" else "保存",
+                    onClick = { onConfirm(username.trim(), firstName.trim(), lastName.trim()) },
+                    enabled = changed && !blankUsername && !isSaving,
+                    modifier = Modifier.weight(1f),
+                    colors = ButtonDefaults.textButtonColorsPrimary(),
+                )
             }
         }
-    )
-}
-
-/** The badge a settings dialog opens with: its subject's icon on a tonal cookie. */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-internal fun DialogBadge(
-    icon: ImageVector,
-    container: Color = MaterialTheme.colorScheme.secondaryContainer,
-    content: Color = MaterialTheme.colorScheme.onSecondaryContainer
-) {
-    CookieBadge(icon = icon, container = container, content = content, size = 56.dp)
+    }
 }
