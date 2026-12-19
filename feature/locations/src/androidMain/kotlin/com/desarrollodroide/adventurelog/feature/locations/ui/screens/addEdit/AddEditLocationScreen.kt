@@ -47,6 +47,7 @@ import kotlin.math.roundToInt
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.desarrollodroide.adventurelog.core.model.Category
+import com.desarrollodroide.adventurelog.core.model.ChinaTripExtData
 import com.desarrollodroide.adventurelog.core.model.City
 import com.desarrollodroide.adventurelog.core.model.Country
 import com.desarrollodroide.adventurelog.core.model.GeocodeSearchResult
@@ -60,6 +61,7 @@ import com.desarrollodroide.adventurelog.core.model.TrailFormData
 import com.desarrollodroide.adventurelog.core.model.VisitFormData
 import com.desarrollodroide.adventurelog.feature.locations.ui.screens.addEdit.components.BasicInfoSection
 import com.desarrollodroide.adventurelog.feature.locations.ui.screens.addEdit.components.DateSection
+import com.desarrollodroide.adventurelog.feature.locations.ui.screens.addEdit.components.ScenicChinaExtSection
 import com.desarrollodroide.adventurelog.feature.locations.ui.screens.addEdit.components.TrailsSection
 import com.desarrollodroide.adventurelog.feature.ui.components.ImagesSection
 import com.desarrollodroide.adventurelog.feature.locations.ui.screens.addEdit.components.LocationSection
@@ -120,6 +122,8 @@ fun AddEditLocationScreen(
             openVisits = openVisits,
             isEditMode = locationId != null,
             existingLocation = uiState.existingLocation,
+            existingLocationExt = uiState.existingLocationExt,
+            chinaExtLoaded = uiState.chinaExtLoaded,
             categories = uiState.categories,
             isLoading = uiState.isLoading,
             isSaving = uiState.isSavingLocation,
@@ -171,6 +175,8 @@ fun AddEditLocationContent(
     openVisits: Boolean = false,
     isEditMode: Boolean = false,
     existingLocation: Location? = null,
+    existingLocationExt: ChinaTripExtData.Location? = null,
+    chinaExtLoaded: Boolean = true,
     categories: List<Category>,
     isLoading: Boolean = false,
     isSaving: Boolean = false,
@@ -193,7 +199,7 @@ fun AddEditLocationContent(
     defaultCurrency: String = Currencies.DEFAULT,
     modifier: Modifier = Modifier
 ) {
-    if (isEditMode && existingLocation == null) {
+    if (isEditMode && (existingLocation == null || !chinaExtLoaded)) {
         // Editing needs the place as the server has it. Until it arrives there is no form: an
         // empty one could be saved over the place.
         Box(
@@ -224,8 +230,8 @@ fun AddEditLocationContent(
 
     // Saveable, so a form half filled in survives the process being killed in the background: it
     // came back empty (measured). Keyed by the place, so a different place starts from its own data.
-    var formData by rememberSaveable(existingLocation?.id, stateSaver = LocationFormSaver) {
-        mutableStateOf(locationFormOf(existingLocation, defaultCurrency))
+    var formData by rememberSaveable(existingLocation?.id, existingLocationExt, stateSaver = LocationFormSaver) {
+        mutableStateOf(locationFormOf(existingLocation, defaultCurrency, existingLocationExt))
     }
 
     // Update location when reverse geocode completes
@@ -241,7 +247,9 @@ fun AddEditLocationContent(
 
     // A filled-in form is worth something. Back used to throw it away without a word, which is
     // the one thing a form must never do.
-    val initialFormData = remember(existingLocation) { locationFormOf(existingLocation, defaultCurrency) }
+    val initialFormData = remember(existingLocation, existingLocationExt) {
+        locationFormOf(existingLocation, defaultCurrency, existingLocationExt)
+    }
     var confirmDiscard by remember { mutableStateOf(false) }
     val hasChanges = formData != initialFormData
 
@@ -325,6 +333,11 @@ fun AddEditLocationContent(
                 onClearLocationSearch = onClearLocationSearch,
                 onAddressCopied = onAddressCopied,
                 onReverseGeocode = onReverseGeocode
+            )
+
+            ScenicChinaExtSection(
+                formData = formData,
+                onFormDataChange = { formData = it }
             )
 
             TagsSection(

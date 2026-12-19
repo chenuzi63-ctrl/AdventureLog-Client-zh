@@ -20,8 +20,11 @@ import com.desarrollodroide.adventurelog.core.model.Category
 import com.desarrollodroide.adventurelog.core.domain.repository.ChinaRepository
 import com.desarrollodroide.adventurelog.core.domain.repository.UserRepository
 import com.desarrollodroide.adventurelog.core.model.ChinaPoiCategoryLabels
+import com.desarrollodroide.adventurelog.core.model.ChinaTripExtData
+import com.desarrollodroide.adventurelog.core.model.ChinaTripExtKind
 import com.desarrollodroide.adventurelog.core.model.Currencies
 import com.desarrollodroide.adventurelog.core.model.Location
+import com.desarrollodroide.adventurelog.core.model.hasDisplayableFields
 import com.desarrollodroide.adventurelog.core.domain.usecase.GetCategoriesUseCase
 import com.desarrollodroide.adventurelog.core.domain.usecase.SearchLocationsUseCase
 import com.desarrollodroide.adventurelog.core.domain.usecase.ReverseGeocodeUseCase
@@ -41,6 +44,8 @@ data class AddEditAdventureUiState(
     val errorMessage: String? = null,
     val categories: List<Category> = emptyList(),
     val existingLocation: Location? = null,
+    val existingLocationExt: ChinaTripExtData.Location? = null,
+    val chinaExtLoaded: Boolean = false,
     val locationSearchResults: List<GeocodeSearchResult> = emptyList(),
     val locationSearchCity: String = "",
     val locationSearchDegraded: Boolean = false,
@@ -91,7 +96,9 @@ class AddEditAdventureViewModel(
             // on the web in the meantime (measured).
             loadAdventure(adventureId)
         } else if (existingLocation != null) {
-            _uiState.value = _uiState.value.copy(existingLocation = existingLocation)
+            _uiState.value = _uiState.value.copy(existingLocation = existingLocation, chinaExtLoaded = true)
+        } else {
+            _uiState.value = _uiState.value.copy(chinaExtLoaded = true)
         }
     }
 
@@ -101,19 +108,26 @@ class AddEditAdventureViewModel(
     
     private fun loadAdventure(adventureId: String) {
         // Set before the coroutine starts, so the screen never shows an empty form in between.
-        _uiState.value = _uiState.value.copy(isLoading = true, loadError = null)
+        _uiState.value = _uiState.value.copy(isLoading = true, loadError = null, chinaExtLoaded = false)
         viewModelScope.launch {
             when (val result = getLocationUseCase(adventureId, fromServer = true)) {
                 is Either.Left -> {
                     _uiState.value = _uiState.value.copy(
                         isLoading = false,
+                        chinaExtLoaded = true,
                         loadError = result.value
                     )
                 }
                 is Either.Right -> {
+                    val chinaExt = (chinaRepository?.getTripExt(
+                        kind = ChinaTripExtKind.LOCATION,
+                        id = adventureId,
+                    ) as? Either.Right)?.value?.data as? ChinaTripExtData.Location
                     _uiState.value = _uiState.value.copy(
                         isLoading = false,
-                        existingLocation = result.value
+                        existingLocation = result.value,
+                        existingLocationExt = chinaExt,
+                        chinaExtLoaded = true,
                     )
                 }
             }
@@ -258,6 +272,30 @@ class AddEditAdventureViewModel(
                         )
                         if (imagesResult is Either.Left) {
                             _uiState.value = _uiState.value.copy(errorMessage = imagesResult.value)
+                        }
+                    }
+
+                    val previousExt = _uiState.value.existingLocationExt
+                    val repo = chinaRepository
+                    if (repo != null && (formData.hasChinaLocationExt() || previousExt?.hasDisplayableFields() == true)) {
+                        val extPayload = formData.toChinaLocationExtData(previousExt)
+                        when (val extResult = repo.patchTripExt(
+                            kind = ChinaTripExtKind.LOCATION,
+                            id = createdLocation.id,
+                            data = extPayload,
+                        )) {
+                            is Either.Left -> {
+                                _uiState.value = _uiState.value.copy(
+                                    isLoading = false,
+                                    errorMessage = "地点已保存，但国内预约扩展信息保存失败，请重试。"
+                                )
+                                return
+                            }
+                            is Either.Right -> {
+                                _uiState.value = _uiState.value.copy(
+                                    existingLocationExt = extResult.value.data as? ChinaTripExtData.Location,
+                                )
+                            }
                         }
                     }
 

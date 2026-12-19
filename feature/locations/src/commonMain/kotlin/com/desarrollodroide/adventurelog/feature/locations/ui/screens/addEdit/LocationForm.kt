@@ -1,5 +1,6 @@
 package com.desarrollodroide.adventurelog.feature.locations.ui.screens.addEdit
 
+import com.desarrollodroide.adventurelog.core.model.ChinaTripExtData
 import com.desarrollodroide.adventurelog.core.model.ContentImage
 import com.desarrollodroide.adventurelog.core.model.Currencies
 import com.desarrollodroide.adventurelog.core.model.Location
@@ -28,7 +29,11 @@ fun formImageOf(image: ContentImage) = ImageFormData(
  * screen so the unchanged state can be told from an edited one, and restored after a process death.
  * Public: Swift screens build the ViewModel's form input with it.
  */
-fun locationFormOf(existingLocation: Location?, defaultCurrency: String): LocationFormData =
+fun locationFormOf(
+    existingLocation: Location?,
+    defaultCurrency: String,
+    chinaExt: ChinaTripExtData.Location? = null,
+): LocationFormData =
     if (existingLocation != null) {
         LocationFormData(
             name = existingLocation.name,
@@ -52,7 +57,7 @@ fun locationFormOf(existingLocation: Location?, defaultCurrency: String): Locati
                 )
             },
             images = existingLocation.images.map(::formImageOf)
-        )
+        ).withChinaExt(chinaExt)
     } else {
         LocationFormData(
             // No category is chosen for a new place, as on the web: the one this used to pick was
