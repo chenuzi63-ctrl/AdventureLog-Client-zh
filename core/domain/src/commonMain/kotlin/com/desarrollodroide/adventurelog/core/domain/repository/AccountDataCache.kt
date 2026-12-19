@@ -9,5 +9,5 @@ package com.desarrollodroide.adventurelog.core.domain.repository
  * empties every one of them.
  */
 interface AccountDataCache {
-    fun clearAccountData()
+    suspend fun clearAccountData()
 }

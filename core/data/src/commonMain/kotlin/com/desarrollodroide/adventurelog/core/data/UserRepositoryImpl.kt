@@ -181,7 +181,7 @@ class UserRepositoryImpl(
         get() = userSessionFlow.value
 
     /** The stats; the session itself is [clearUserSession]'s. */
-    override fun clearAccountData() {
+    override suspend fun clearAccountData() {
         userStatsFlow.value = null
     }
 

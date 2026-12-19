@@ -236,7 +236,7 @@ class HomeDashboardRefreshTest {
 
     @Test
     fun `unchanged snapshot version marks an offline fallback`() = runTest(dispatcher) {
-        val cache = OfflineSnapshotCache(store = MemorySnapshotStore(), clock = { 100L })
+        val cache = OfflineSnapshotCache(store = MemorySnapshotStore(), clock = { 100L }, ioDispatcher = dispatcher)
         cache.put("home_dashboard", JsonPrimitive("cached"))
         val server = Server(Either.Right(dashboard()))
         val vm = viewModel(server, cache)

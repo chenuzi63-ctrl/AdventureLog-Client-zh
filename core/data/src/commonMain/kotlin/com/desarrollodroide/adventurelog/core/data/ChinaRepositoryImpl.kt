@@ -306,13 +306,13 @@ class ChinaRepositoryImpl(
         }
     }
 
-    override fun clearAccountData() {
+    override suspend fun clearAccountData() {
         snapshotCache?.clearAll()
     }
 
     private suspend inline fun <T> safeCall(
         operation: String,
-        block: () -> T,
+        block: suspend () -> T,
     ): Either<ApiResponse, T> = try {
         Either.Right(block())
     } catch (e: CancellationException) {

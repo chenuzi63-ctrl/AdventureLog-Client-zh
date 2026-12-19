@@ -42,7 +42,7 @@ class CollectionsRepositoryImpl(
     // Version counter to force paging invalidation
     private val _version = MutableStateFlow(0)
 
-    override fun clearAccountData() {
+    override suspend fun clearAccountData() {
         _collectionsFlow.value = emptyList()
         _version.value++
     }

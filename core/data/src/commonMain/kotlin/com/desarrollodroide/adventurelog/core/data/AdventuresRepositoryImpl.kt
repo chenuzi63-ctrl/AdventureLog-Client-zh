@@ -36,7 +36,7 @@ class AdventuresRepositoryImpl(
 
     override var selectedLocation: Location? = null
 
-    override fun clearAccountData() {
+    override suspend fun clearAccountData() {
         selectedLocation = null
         _version.value++
     }

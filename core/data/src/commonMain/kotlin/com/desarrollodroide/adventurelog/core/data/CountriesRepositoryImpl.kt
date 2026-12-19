@@ -33,7 +33,7 @@ class CountriesRepositoryImpl(
     override val visitedCitiesFlow: StateFlow<List<VisitedCity>> = _visitedCitiesFlow.asStateFlow()
     
     /** Countries carry the account's own visit counts, and the regions and cities are its visits. */
-    override fun clearAccountData() {
+    override suspend fun clearAccountData() {
         _countriesFlow.value = emptyList()
         _visitedRegionsFlow.value = emptyList()
         _visitedCitiesFlow.value = emptyList()

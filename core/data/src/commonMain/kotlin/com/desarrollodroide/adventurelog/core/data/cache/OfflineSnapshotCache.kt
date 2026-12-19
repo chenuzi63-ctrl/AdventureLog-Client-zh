@@ -1,5 +1,8 @@
 package com.desarrollodroide.adventurelog.core.data.cache
 
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -56,55 +59,60 @@ class OfflineSnapshotCache(
     private val store: OfflineSnapshotStore,
     private val json: Json = DefaultJson,
     private val clock: () -> Long = { currentEpochMillis() },
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
 
     /**
      * Atomically persists [value] under [key] stamped with the current epoch time.
      * Returns `true` on success, or `false` if [key] is blank or an IO / serialization error occurs.
      */
-    fun <T> put(key: String, value: T, serializer: KSerializer<T>): Boolean {
+    suspend fun <T> put(key: String, value: T, serializer: KSerializer<T>): Boolean {
         val safeKey = sanitizeSnapshotKey(key) ?: return false
-        return try {
-            val snapshot = OfflineSnapshot(data = value, savedAtEpochMs = clock())
-            val encoded = json.encodeToString(OfflineSnapshot.serializer(serializer), snapshot)
-            store.writeTextAtomically(safeKey, encoded)
-            true
-        } catch (_: Exception) {
-            false
+        return withContext(ioDispatcher) {
+            try {
+                val snapshot = OfflineSnapshot(data = value, savedAtEpochMs = clock())
+                val encoded = json.encodeToString(OfflineSnapshot.serializer(serializer), snapshot)
+                store.writeTextAtomically(safeKey, encoded)
+                true
+            } catch (_: Exception) {
+                false
+            }
         }
     }
 
     /**
      * Reified convenience overload of [put].
      */
-    inline fun <reified T> put(key: String, value: T): Boolean =
+    suspend inline fun <reified T> put(key: String, value: T): Boolean =
         put(key, value, serializer())
 
     /**
      * Reads the [OfflineSnapshot] envelope (including [OfflineSnapshot.savedAtEpochMs]) for [key],
      * returning `null` if absent, corrupted, or unreadable.
      */
-    fun <T> getSnapshot(key: String, serializer: KSerializer<T>): OfflineSnapshot<T>? {
+    suspend fun <T> getSnapshot(key: String, serializer: KSerializer<T>): OfflineSnapshot<T>? {
         val safeKey = sanitizeSnapshotKey(key) ?: return null
-        return try {
-            val raw = store.readText(safeKey) ?: return null
-            json.decodeFromString(OfflineSnapshot.serializer(serializer), raw)
-        } catch (_: Exception) {
-            null
+        return withContext(ioDispatcher) {
+            try {
+                val raw = store.readText(safeKey) ?: return@withContext null
+                json.decodeFromString(OfflineSnapshot.serializer(serializer), raw)
+            } catch (_: Exception) {
+                null
+            }
         }
     }
 
     /**
      * Reified convenience overload of [getSnapshot].
      */
-    inline fun <reified T> getSnapshot(key: String): OfflineSnapshot<T>? =
+    suspend inline fun <reified T> getSnapshot(key: String): OfflineSnapshot<T>? =
         getSnapshot(key, serializer())
 
     /**
      * Reads the payload stored under [key]. When [ttlMs] is non-null, returns `null` if the
      * snapshot is expired relative to this cache's [clock].
      */
-    fun <T> get(key: String, serializer: KSerializer<T>, ttlMs: Long? = null): T? {
+    suspend fun <T> get(key: String, serializer: KSerializer<T>, ttlMs: Long? = null): T? {
         val snapshot = getSnapshot(key, serializer) ?: return null
         if (ttlMs != null && snapshot.isExpired(ttlMs, nowEpochMs = clock())) {
             return null
@@ -115,53 +123,59 @@ class OfflineSnapshotCache(
     /**
      * Reified convenience overload of [get].
      */
-    inline fun <reified T> get(key: String, ttlMs: Long? = null): T? =
+    suspend inline fun <reified T> get(key: String, ttlMs: Long? = null): T? =
         get(key, serializer(), ttlMs)
 
     /**
      * Checks whether the snapshot under [key] is missing, unreadable, or older than [ttlMs].
      */
-    fun isExpired(key: String, ttlMs: Long): Boolean {
+    suspend fun isExpired(key: String, ttlMs: Long): Boolean {
         if (ttlMs <= 0L) return true
         val safeKey = sanitizeSnapshotKey(key) ?: return true
-        return try {
-            val raw = store.readText(safeKey) ?: return true
-            val savedAt = json.parseToJsonElement(raw)
-                .jsonObject["savedAtEpochMs"]
-                ?.jsonPrimitive
-                ?.longOrNull
-                ?: return true
-            (clock() - savedAt) >= ttlMs
-        } catch (_: Exception) {
-            true
+        return withContext(ioDispatcher) {
+            try {
+                val raw = store.readText(safeKey) ?: return@withContext true
+                val savedAt = json.parseToJsonElement(raw)
+                    .jsonObject["savedAtEpochMs"]
+                    ?.jsonPrimitive
+                    ?.longOrNull
+                    ?: return@withContext true
+                (clock() - savedAt) >= ttlMs
+            } catch (_: Exception) {
+                true
+            }
         }
     }
 
     /**
      * Deletes the cached snapshot for [key]. Returns `true` if a stored entry was removed.
      */
-    fun remove(key: String): Boolean {
+    suspend fun remove(key: String): Boolean {
         val safeKey = sanitizeSnapshotKey(key) ?: return false
-        return try {
-            store.delete(safeKey)
-        } catch (_: Exception) {
-            false
+        return withContext(ioDispatcher) {
+            try {
+                store.delete(safeKey)
+            } catch (_: Exception) {
+                false
+            }
         }
     }
 
     /**
      * Alias for [remove] to clear a single snapshot key safely.
      */
-    fun clear(key: String): Boolean = remove(key)
+    suspend fun clear(key: String): Boolean = remove(key)
 
     /**
      * Clears all cached snapshots without throwing on IO errors.
      */
-    fun clearAll() {
-        try {
-            store.deleteAll()
-        } catch (_: Exception) {
-            // Swallow IO errors to keep offline cache teardown crash-free.
+    suspend fun clearAll() {
+        withContext(ioDispatcher) {
+            try {
+                store.deleteAll()
+            } catch (_: Exception) {
+                // Swallow IO errors to keep offline cache teardown crash-free.
+            }
         }
     }
 
