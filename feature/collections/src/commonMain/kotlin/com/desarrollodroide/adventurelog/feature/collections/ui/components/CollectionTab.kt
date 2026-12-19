@@ -11,5 +11,6 @@ enum class CollectionTab(val title: String, val isEnabled: Boolean = true) {
     TRANSPORTATIONS("Transport"),
     LODGING("Lodging"),
     NOTES("Notes"),
-    CHECKLISTS("Checklists")
+    CHECKLISTS("Checklists"),
+    BUDGET("Budget"),
 }

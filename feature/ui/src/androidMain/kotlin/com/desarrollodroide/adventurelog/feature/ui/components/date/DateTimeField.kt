@@ -63,14 +63,14 @@ fun DateTimeField(
         ) {
             OutlinedTextField(
                 value = if (date.isNotEmpty()) {
-                    "${formatDateForDisplay(date)}, ${time ?: "--:--"}"
+                    "${formatDateForDisplay(date)} ${time ?: "--:--"}"
                 } else {
                     ""
                 },
                 onValueChange = { },
                 placeholder = {
                     Text(
-                        text = "年/月/日, --:--",
+                        text = "年/月/日 --:--",
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 },

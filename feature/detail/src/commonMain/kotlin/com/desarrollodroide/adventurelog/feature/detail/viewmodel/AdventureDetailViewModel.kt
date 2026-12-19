@@ -3,11 +3,15 @@ package com.desarrollodroide.adventurelog.feature.detail.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.desarrollodroide.adventurelog.core.common.Either
+import com.desarrollodroide.adventurelog.core.domain.repository.ChinaRepository
 import com.desarrollodroide.adventurelog.core.domain.usecase.GetLocationUseCase
 import com.desarrollodroide.adventurelog.core.domain.usecase.GetShareImageUseCase
 import com.desarrollodroide.adventurelog.core.domain.usecase.ObserveCollectionsUseCase
 import com.desarrollodroide.adventurelog.core.model.Attachment
+import com.desarrollodroide.adventurelog.core.model.ChinaTripExtData
+import com.desarrollodroide.adventurelog.core.model.ChinaTripExtKind
 import com.desarrollodroide.adventurelog.core.model.Location
+import com.desarrollodroide.adventurelog.core.model.hasDisplayableFields
 import com.desarrollodroide.adventurelog.core.model.toSafeFileName
 import com.desarrollodroide.adventurelog.core.model.UltraSlimCollection
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -33,7 +37,8 @@ class AdventureDetailViewModel(
     private val getLocationUseCase: GetLocationUseCase,
     private val fileHandoff: FileHandoff,
     private val getShareImageUseCase: GetShareImageUseCase,
-    observeCollectionsUseCase: ObserveCollectionsUseCase
+    observeCollectionsUseCase: ObserveCollectionsUseCase,
+    private val chinaRepository: ChinaRepository? = null,
 ) : ViewModel() {
 
     private val _attachmentMessage = MutableStateFlow<String?>(null)
@@ -44,6 +49,9 @@ class AdventureDetailViewModel(
 
     private val _locationState = MutableStateFlow<LocationState>(LocationState.Loading)
     val locationState: StateFlow<LocationState> = _locationState.asStateFlow()
+
+    private val _locationExt = MutableStateFlow<ChinaTripExtData.Location?>(null)
+    val locationExt: StateFlow<ChinaTripExtData.Location?> = _locationExt.asStateFlow()
 
     private val allCollections: StateFlow<List<UltraSlimCollection>> = observeCollectionsUseCase()
         .stateIn(
@@ -80,6 +88,7 @@ class AdventureDetailViewModel(
      * no attachments, so a GPX track never reached the map (#64).
      */
     fun loadLocation(locationId: String) {
+        _locationExt.value = null
         viewModelScope.launch {
             val listCopy = getLocationUseCase.listCopy(locationId)
             getLocationUseCase.clearSelectedLocation()
@@ -92,6 +101,13 @@ class AdventureDetailViewModel(
                     // With the list's copy on screen, a failed read leaves it there.
                     if (listCopy == null) _locationState.value = LocationState.Error(result.value)
                 }
+            }
+        }
+        chinaRepository?.let { repo ->
+            viewModelScope.launch {
+                val ext = (repo.getTripExt(ChinaTripExtKind.LOCATION, locationId) as? Either.Right)
+                    ?.value?.data as? ChinaTripExtData.Location
+                _locationExt.value = ext?.takeIf { it.hasDisplayableFields() }
             }
         }
     }

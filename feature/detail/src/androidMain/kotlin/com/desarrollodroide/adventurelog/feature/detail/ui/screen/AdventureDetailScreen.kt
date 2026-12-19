@@ -28,7 +28,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalUriHandler
 import com.desarrollodroide.adventurelog.feature.detail.ui.components.AttachmentsSection
 import com.desarrollodroide.adventurelog.feature.detail.ui.components.TrailsSection
+import com.adventurelog.china.contract.LodgingScenicExtUiModel
+import com.adventurelog.china.ui.components.LodgingScenicExtCard
+import com.desarrollodroide.adventurelog.core.common.utils.formatChineseDateTime24
+import com.desarrollodroide.adventurelog.core.model.ChinaTripExtData
 import com.desarrollodroide.adventurelog.core.model.Location
+import com.desarrollodroide.adventurelog.core.model.hasDisplayableFields
+import com.desarrollodroide.adventurelog.feature.ui.theme.ChinaMiuixTheme
 import com.desarrollodroide.adventurelog.core.model.ContentImage
 import com.desarrollodroide.adventurelog.core.model.Category
 import com.desarrollodroide.adventurelog.core.model.City
@@ -74,6 +80,7 @@ fun AdventureDetailScreenRoute(
     }
     
     val locationState by viewModel.locationState.collectAsStateWithLifecycle()
+    val locationExt by viewModel.locationExt.collectAsStateWithLifecycle()
     val collections by viewModel.collections.collectAsStateWithLifecycle()
     val openingAttachmentId by viewModel.openingAttachmentId.collectAsStateWithLifecycle()
     val attachmentMessage by viewModel.attachmentMessage.collectAsStateWithLifecycle()
@@ -106,6 +113,7 @@ fun AdventureDetailScreenRoute(
                 AdventureDetailScreen(
                     location = state.location,
                     collections = collections,
+                    locationExt = locationExt,
                     onBackClick = onBackClick,
                     onEditClick = onEditClick?.let { edit -> { edit(state.location) } },
                     onAddPhotoClick = (onAddPhotoClick ?: onEditClick)?.let { add -> { add(state.location) } },
@@ -169,6 +177,7 @@ fun AdventureDetailScreenRoute(
 fun AdventureDetailScreen(
     location: Location,
     collections: List<UltraSlimCollection> = emptyList(),
+    locationExt: ChinaTripExtData.Location? = null,
     onBackClick: () -> Unit,
     onEditClick: (() -> Unit)? = null,
     onAddPhotoClick: (() -> Unit)? = onEditClick,
@@ -235,6 +244,24 @@ fun AdventureDetailScreen(
                                 facts = placeFacts(location, collections),
                                 onCollectionClick = onCollectionClick
                             )
+                        }
+
+                        locationExt?.takeIf { it.hasDisplayableFields() }?.let { ext ->
+                            ChinaMiuixTheme {
+                                LodgingScenicExtCard(
+                                    model = LodgingScenicExtUiModel(
+                                        title = location.name,
+                                        isLodging = false,
+                                        roomTypeOrHours = ext.openingHours,
+                                        phoneOrPlatform = ext.reservationPlatform,
+                                        nearbyOrTicketNote = ext.ticketPriceNote,
+                                        reservationRequired = ext.reservationRequired == true,
+                                        reservationTimeText = ext.reservationTime
+                                            ?.let(::formatChineseDateTime24)
+                                            ?.takeIf { it.isNotBlank() },
+                                    ),
+                                )
+                            }
                         }
 
                         if (cover == null && onAddPhotoClick != null) {

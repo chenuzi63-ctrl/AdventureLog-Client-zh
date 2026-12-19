@@ -51,6 +51,8 @@ val collectionsModule = module {
             getShareImageUseCase = get(),
             removeLocationFromCollectionUseCase = get(),
             platformFiles = get(),
+            chinaRepository = getOrNull(),
+            saveChecklistUseCase = get(),
         )
     }
 
@@ -80,7 +82,8 @@ val collectionsModule = module {
             getCollectionDetailUseCase = get(),
             transportationId = params.get(0),
             existingTransportation = params.getOrNull(),
-            collectionId = params.get(2)
+            collectionId = params.get(2),
+            chinaRepository = getOrNull(),
         )
     }
 
@@ -89,10 +92,18 @@ val collectionsModule = module {
     }
 
     viewModel {
-        AddEditChecklistViewModel(saveChecklistUseCase = get(), getCollectionItemUseCase = get())
+        AddEditChecklistViewModel(
+            saveChecklistUseCase = get(),
+            getCollectionItemUseCase = get(),
+            chinaRepository = getOrNull(),
+        )
     }
 
     viewModel {
-        AddEditLodgingViewModel(saveLodgingUseCase = get(), getCollectionItemUseCase = get())
+        AddEditLodgingViewModel(
+            saveLodgingUseCase = get(),
+            getCollectionItemUseCase = get(),
+            chinaRepository = getOrNull(),
+        )
     }
 }

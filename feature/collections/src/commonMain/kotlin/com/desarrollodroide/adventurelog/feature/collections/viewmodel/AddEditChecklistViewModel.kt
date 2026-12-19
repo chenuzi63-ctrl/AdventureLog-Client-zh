@@ -3,9 +3,12 @@ package com.desarrollodroide.adventurelog.feature.collections.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.desarrollodroide.adventurelog.core.common.Either
+import com.desarrollodroide.adventurelog.core.domain.repository.ChinaRepository
 import com.desarrollodroide.adventurelog.core.domain.usecase.GetCollectionItemUseCase
 import com.desarrollodroide.adventurelog.core.domain.usecase.SaveChecklistUseCase
 import com.desarrollodroide.adventurelog.core.model.Checklist
+import com.desarrollodroide.adventurelog.feature.collections.ui.state.PackingTemplateSheetUiState
+import com.desarrollodroide.adventurelog.feature.collections.ui.state.appendPackingTemplateItems
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -37,11 +40,15 @@ data class ChecklistFormState(
 
 class AddEditChecklistViewModel(
     private val saveChecklistUseCase: SaveChecklistUseCase,
-    private val getCollectionItemUseCase: GetCollectionItemUseCase
+    private val getCollectionItemUseCase: GetCollectionItemUseCase,
+    private val chinaRepository: ChinaRepository? = null,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(ChecklistFormState())
     val state: StateFlow<ChecklistFormState> = _state.asStateFlow()
+
+    private val _templateSheet = MutableStateFlow(PackingTemplateSheetUiState())
+    val templateSheet: StateFlow<PackingTemplateSheetUiState> = _templateSheet.asStateFlow()
 
     private var checklistId: String? = null
 
@@ -110,6 +117,69 @@ class AddEditChecklistViewModel(
 
     fun removeLine(index: Int) = _state.update { state ->
         state.copy(lines = state.lines.filterIndexed { i, _ -> i != index })
+    }
+
+    /**
+     * 打开「从模板导入」弹层并拉取行前清单模板列表。
+     */
+    fun openTemplatePicker() {
+        val current = _templateSheet.value
+        _templateSheet.value = current.copy(
+            isVisible = true,
+            selectedTemplateIds = emptySet(),
+            errorMessage = null,
+        )
+        if (current.templates.isEmpty() && chinaRepository != null) {
+            loadPackingTemplates()
+        }
+    }
+
+    fun dismissTemplatePicker() {
+        _templateSheet.update { it.copy(isVisible = false, errorMessage = null) }
+    }
+
+    fun loadPackingTemplates() {
+        val repo = chinaRepository ?: return
+        _templateSheet.update { it.copy(isLoading = true, errorMessage = null) }
+        viewModelScope.launch {
+            when (val result = repo.getPackingTemplates()) {
+                is Either.Left -> _templateSheet.update {
+                    it.copy(isLoading = false, errorMessage = "加载行前清单模板失败，请稍后重试。")
+                }
+                is Either.Right -> _templateSheet.update {
+                    it.copy(isLoading = false, templates = result.value, errorMessage = null)
+                }
+            }
+        }
+    }
+
+    fun togglePackingTemplate(templateId: String) {
+        _templateSheet.update { current ->
+            val updated = if (templateId in current.selectedTemplateIds) {
+                current.selectedTemplateIds - templateId
+            } else {
+                current.selectedTemplateIds + templateId
+            }
+            current.copy(selectedTemplateIds = updated)
+        }
+    }
+
+    /**
+     * 以**追加模式**把选中模板中的条目合入当前清单草稿（严禁覆盖已有条目与勾选状态）。
+     */
+    fun confirmAppendTemplates() {
+        val sheet = _templateSheet.value
+        val selected = sheet.templates.filter { it.id in sheet.selectedTemplateIds }
+        if (selected.isEmpty()) return
+        _state.update { current ->
+            val merged = appendPackingTemplateItems(
+                existingItems = current.lines.map { it.name to it.checked },
+                selectedTemplates = selected,
+            ).map { (itemName, checked) -> ChecklistLine(itemName, checked) }
+            val resolvedName = current.name.ifBlank { "行前清单" }
+            current.copy(name = resolvedName, lines = merged)
+        }
+        _templateSheet.update { it.copy(isVisible = false, selectedTemplateIds = emptySet()) }
     }
 
     fun save(collectionId: String) {

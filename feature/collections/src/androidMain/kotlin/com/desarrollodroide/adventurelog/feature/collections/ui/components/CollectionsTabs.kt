@@ -155,5 +155,6 @@ private fun CollectionTab.zhTitle(): String = when (this.title) {
     "Lodging" -> "住宿"
     "Notes" -> "笔记"
     "Checklists" -> "清单"
+    "Budget" -> "预算"
     else -> this.title
 }
