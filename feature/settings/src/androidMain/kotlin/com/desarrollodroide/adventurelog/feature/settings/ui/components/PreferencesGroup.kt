@@ -1,24 +1,20 @@
 package com.desarrollodroide.adventurelog.feature.settings.ui.components
 
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Layers
-import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material.icons.outlined.Public
-import androidx.compose.material.icons.outlined.Straighten
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
 import com.desarrollodroide.adventurelog.core.model.MapStyles
 import com.desarrollodroide.adventurelog.feature.settings.viewmodel.ProfileForm
 import com.desarrollodroide.adventurelog.feature.settings.viewmodel.ProfileSectionState
-import com.desarrollodroide.adventurelog.feature.ui.components.settings.SettingsSwitchRow
-import com.desarrollodroide.adventurelog.feature.ui.components.settings.SettingsRowDivider
-import com.desarrollodroide.adventurelog.feature.ui.components.settings.SettingsRow
-import com.desarrollodroide.adventurelog.feature.ui.components.settings.SettingsGroup
+import com.desarrollodroide.adventurelog.feature.ui.icons.ChinaIcons
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.preference.ArrowPreference
+import top.yukonga.miuix.kmp.preference.SwitchPreference
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 private const val METRIC = "metric"
 private const val IMPERIAL = "imperial"
@@ -30,86 +26,103 @@ private const val IMPERIAL = "imperial"
 fun PreferencesGroup(
     state: ProfileSectionState,
     onChange: ((ProfileForm) -> ProfileForm) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     var openSheet by remember { mutableStateOf<PreferenceSheet?>(null) }
     val form = state.form
 
-    SettingsGroup(
-        segmented = true,
-        iconContainer = MaterialTheme.colorScheme.tertiaryContainer,
+    SettingsSection(
         title = "偏好设置",
         modifier = modifier,
         busy = state.isSaving,
-        caption = "保存在你的账号中，与网页端保持同步。"
+        caption = "保存在你的账号中，与网页端保持同步。",
     ) {
-        SettingsSwitchRow(
+        SwitchPreference(
+            checked = form.publicProfile,
+            onCheckedChange = { value -> onChange { it.copy(publicProfile = value) } },
             title = "公开个人主页",
-            icon = if (form.publicProfile) Icons.Outlined.Public else Icons.Outlined.Lock,
-            supporting = if (form.publicProfile) {
+            summary = if (form.publicProfile) {
                 "其他用户可以搜到你并查看你的公开地点"
             } else {
                 "仅自己可见"
             },
-            checked = form.publicProfile,
-            onCheckedChange = { value -> onChange { it.copy(publicProfile = value) } }
-        )
-        SettingsRowDivider()
-        SettingsRow(
-            title = "单位",
-            icon = Icons.Outlined.Straighten,
-            supporting = if (form.imperialUnits) "英制 - 英里与磅"
-            else "公制 - 公里与千克",
-            onClick = { openSheet = PreferenceSheet.UNITS }
-        )
-        SettingsRowDivider()
-        SettingsRow(
-            title = "地图样式",
-            icon = Icons.Outlined.Layers,
-            supporting = MapStyles.labelFor(form.mapStyle),
-            onClick = { openSheet = PreferenceSheet.MAP_STYLE }
-        )
-    }
-
-    when (openSheet) {
-        PreferenceSheet.UNITS -> SettingsChoiceSheet(
-            title = "单位",
-            selected = if (form.imperialUnits) IMPERIAL else METRIC,
-            entries = listOf(
-                ChoiceEntry(
-                    value = METRIC,
-                    label = "公制（公里/米）",
-                    supporting = "公里、米、千克"
-                ),
-                ChoiceEntry(
-                    value = IMPERIAL,
-                    label = "英制（英里/英尺）",
-                    supporting = "英里、英尺、磅"
+            startAction = {
+                SettingsIconBadge(
+                    icon = if (form.publicProfile) ChinaIcons.Community else ChinaIcons.Lock,
                 )
-            ),
-            onSelect = { value ->
-                openSheet = null
-                onChange { it.copy(imperialUnits = value == IMPERIAL) }
             },
-            onDismiss = { openSheet = null }
         )
-
-        PreferenceSheet.MAP_STYLE -> SettingsChoiceSheet(
+        SettingsItemDivider()
+        ArrowPreference(
+            title = "单位",
+            summary = if (form.imperialUnits) "英里与磅" else "公里与千克",
+            startAction = { SettingsIconBadge(icon = ChinaIcons.Tune) },
+            endActions = {
+                Text(
+                    text = if (form.imperialUnits) "英制" else "公制",
+                    fontSize = MiuixTheme.textStyles.body2.fontSize,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantActions,
+                )
+            },
+            holdDownState = openSheet == PreferenceSheet.UNITS,
+            onClick = { openSheet = PreferenceSheet.UNITS },
+        )
+        SettingsItemDivider()
+        ArrowPreference(
             title = "地图样式",
-            note = "用作全局默认底图。默认使用免密钥高德标准图，支持切换高德卫星图或 OpenFreeMap 兜底。",
-            selected = form.mapStyle,
-            entries = MapStyles.options.map { option ->
-                ChoiceEntry(value = option.code, label = option.label, group = option.group)
+            summary = "全局默认底图样式",
+            startAction = { SettingsIconBadge(icon = ChinaIcons.Layers) },
+            endActions = {
+                Text(
+                    text = MapStyles.labelFor(form.mapStyle),
+                    fontSize = MiuixTheme.textStyles.body2.fontSize,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantActions,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             },
-            onSelect = { value ->
-                openSheet = null
-                onChange { it.copy(mapStyle = value) }
-            },
-            onDismiss = { openSheet = null }
+            holdDownState = openSheet == PreferenceSheet.MAP_STYLE,
+            onClick = { openSheet = PreferenceSheet.MAP_STYLE },
         )
-
-        null -> Unit
     }
+
+    SettingsChoiceSheet(
+        show = openSheet == PreferenceSheet.UNITS,
+        title = "单位",
+        selected = if (form.imperialUnits) IMPERIAL else METRIC,
+        entries = listOf(
+            ChoiceEntry(
+                value = METRIC,
+                label = "公制（公里/米）",
+                supporting = "公里、米、千克",
+            ),
+            ChoiceEntry(
+                value = IMPERIAL,
+                label = "英制（英里/英尺）",
+                supporting = "英里、英尺、磅",
+            ),
+        ),
+        onSelect = { value ->
+            openSheet = null
+            onChange { it.copy(imperialUnits = value == IMPERIAL) }
+        },
+        onDismiss = { openSheet = null },
+    )
+
+    SettingsChoiceSheet(
+        show = openSheet == PreferenceSheet.MAP_STYLE,
+        title = "地图样式",
+        note = "用作全局默认底图。默认使用免密钥高德标准图，支持切换高德卫星图或 OpenFreeMap 兜底。",
+        selected = form.mapStyle,
+        entries = MapStyles.options.map { option ->
+            ChoiceEntry(value = option.code, label = option.label, group = option.group)
+        },
+        onSelect = { value ->
+            openSheet = null
+            onChange { it.copy(mapStyle = value) }
+        },
+        onDismiss = { openSheet = null },
+    )
 }
 
 private enum class PreferenceSheet { UNITS, MAP_STYLE }

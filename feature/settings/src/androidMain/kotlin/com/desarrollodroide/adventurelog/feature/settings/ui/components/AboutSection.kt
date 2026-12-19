@@ -5,29 +5,22 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Badge
-import androidx.compose.material.icons.outlined.Code
-import androidx.compose.material.icons.outlined.Dns
-import androidx.compose.material.icons.outlined.MenuBook
-import androidx.compose.material.icons.outlined.Feedback
-import androidx.compose.material.icons.outlined.Gavel
-import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.Security
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.desarrollodroide.adventurelog.core.model.UserDetails
-import com.desarrollodroide.adventurelog.feature.ui.components.settings.SettingsRowDivider
-import com.desarrollodroide.adventurelog.feature.ui.components.settings.SettingsRow
-import com.desarrollodroide.adventurelog.feature.ui.components.settings.SettingsGroup
+import com.desarrollodroide.adventurelog.feature.ui.icons.ChinaIcons
+import top.yukonga.miuix.kmp.basic.BasicComponent
+import top.yukonga.miuix.kmp.basic.HorizontalDivider
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.extended.Email
+import top.yukonga.miuix.kmp.preference.ArrowPreference
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
- * Where this account lives and what build is talking to it - the first questions anyone asks when
- * something goes wrong - followed by the links.
+ * 关于与协议分组（纯 Miuix 0.9.4 实现）。
  */
 @Composable
 fun AboutSection(
@@ -39,93 +32,89 @@ fun AboutSection(
     onSendFeedbackEmail: () -> Unit,
     onNavigateToTermsOfUse: () -> Unit,
     onNavigateToPrivacyPolicy: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
-        SettingsGroup(
-        segmented = true,
-        iconContainer = MaterialTheme.colorScheme.surfaceContainerHighest,
-        title = "关于") {
-            SettingsRow(
+        SettingsSection(title = "关于") {
+            BasicComponent(
                 title = "服务器",
-                icon = Icons.Outlined.Dns,
-                supporting = serverUrl.ifBlank { "未连接" },
-                showChevron = false
+                summary = serverUrl.ifBlank { "未连接" },
+                startAction = { SettingsIconBadge(icon = ChinaIcons.UploadCloud) },
             )
             user?.let {
-                SettingsRowDivider()
-                SettingsRow(
+                SettingsItemDivider()
+                BasicComponent(
                     title = "账号",
-                    icon = Icons.Outlined.Badge,
-                    supporting = buildString {
+                    summary = buildString {
                         append(if (it.isStaff) "管理员" else "普通用户")
-                        // "28 Aug 2026", as dates read everywhere else in the app, not ISO.
-                        val joined = readableDay(it.dateJoined)
+                        val joined = readableChineseDay(it.dateJoined)
                         if (joined.isNotBlank()) append(" · 加入于 $joined")
                     },
-                    showChevron = false
+                    startAction = { SettingsIconBadge(icon = ChinaIcons.Contacts) },
                 )
             }
-            SettingsRowDivider()
-            SettingsRow(
+            SettingsItemDivider()
+            BasicComponent(
                 title = "应用版本",
-                icon = Icons.Outlined.Info,
-                supporting = appVersion.ifBlank { "未知" },
-                showChevron = false
+                summary = appVersion.ifBlank { "未知" },
+                startAction = { SettingsIconBadge(icon = ChinaIcons.Info) },
             )
-            SettingsRowDivider(inset = false)
-            SettingsRow(
+            HorizontalDivider(
+                modifier = Modifier.padding(horizontal = 16.dp),
+                color = MiuixTheme.colorScheme.dividerLine.copy(alpha = 0.6f),
+            )
+            ArrowPreference(
                 title = "服务器搭建指南",
-                icon = Icons.Outlined.MenuBook,
-                onClick = onNavigateToServerGuide
+                startAction = { SettingsIconBadge(icon = ChinaIcons.Help) },
+                onClick = onNavigateToServerGuide,
             )
-            SettingsRowDivider()
-            SettingsRow(
+            SettingsItemDivider()
+            ArrowPreference(
                 title = "源代码",
-                icon = Icons.Outlined.Code,
-                onClick = onNavigateToSourceCode
+                startAction = { SettingsIconBadge(icon = ChinaIcons.Link) },
+                onClick = onNavigateToSourceCode,
             )
-            SettingsRowDivider()
-            SettingsRow(
+            SettingsItemDivider()
+            ArrowPreference(
                 title = "发送反馈",
-                icon = Icons.Outlined.Feedback,
-                onClick = onSendFeedbackEmail
+                startAction = { SettingsIconBadge(icon = MiuixIcons.Email) },
+                onClick = onSendFeedbackEmail,
             )
-            SettingsRowDivider()
-            SettingsRow(
+            SettingsItemDivider()
+            ArrowPreference(
                 title = "使用条款",
-                icon = Icons.Outlined.Gavel,
-                onClick = onNavigateToTermsOfUse
+                startAction = { SettingsIconBadge(icon = ChinaIcons.Notes) },
+                onClick = onNavigateToTermsOfUse,
             )
-            SettingsRowDivider()
-            SettingsRow(
+            SettingsItemDivider()
+            ArrowPreference(
                 title = "隐私政策",
-                icon = Icons.Outlined.Security,
-                onClick = onNavigateToPrivacyPolicy
+                startAction = { SettingsIconBadge(icon = ChinaIcons.Lock) },
+                onClick = onNavigateToPrivacyPolicy,
             )
         }
 
-        // The account's UUID matters exactly once - when someone administering the server asks
-        // for it - so it sits in the footer rather than taking a row of its own.
-        user?.uuid?.takeIf { it.isNotBlank() }?.let {
-            Spacer(Modifier.height(20.dp))
+        user?.uuid?.takeIf { it.isNotBlank() }?.let { uuid ->
+            Spacer(Modifier.height(16.dp))
             Text(
-                text = it,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                text = "账号标识：$uuid",
+                style = MiuixTheme.textStyles.footnote2,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp)
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
             )
         }
     }
 }
 
-private val MonthNames = listOf("1月", "2月", "3月", "4月", "5月", "6月", "7月", "8月", "9月", "10月", "11月", "12月")
-
-/** "28 Aug 2026" from an ISO date or date-time; blank when it is not one. */
-private fun readableDay(iso: String): String {
+private fun readableChineseDay(iso: String): String {
     val parts = iso.substringBefore('T').split("-")
-    val month = parts.getOrNull(1)?.toIntOrNull()?.let { MonthNames.getOrNull(it - 1) }
+    val year = parts.getOrNull(0)?.toIntOrNull()
+    val month = parts.getOrNull(1)?.toIntOrNull()
     val day = parts.getOrNull(2)?.toIntOrNull()
-    return if (parts.size == 3 && month != null && day != null) "$day $month ${parts[0]}" else ""
+    return if (year != null && month in 1..12 && day in 1..31) {
+        "${year}年${month}月${day}日"
+    } else {
+        ""
+    }
 }

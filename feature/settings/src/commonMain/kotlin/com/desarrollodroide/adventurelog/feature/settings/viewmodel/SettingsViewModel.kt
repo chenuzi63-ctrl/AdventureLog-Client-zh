@@ -49,8 +49,8 @@ class SettingsViewModel(
         _backupInProgress.value = true
         viewModelScope.launch {
             _regionsMessage.value = when (backupExporter.export(server, backupFileName())) {
-                BackupResult.CouldNotDownload -> "Could not download the backup"
-                BackupResult.NowhereToPutIt -> "Nothing on this device can take the file"
+                BackupResult.CouldNotDownload -> "无法下载备份文件"
+                BackupResult.NowhereToPutIt -> "当前设备没有可接收备份文件的应用"
                 BackupResult.Handed -> null
             }
             _backupInProgress.value = false
@@ -82,14 +82,11 @@ class SettingsViewModel(
                 is Either.Right -> {
                     val (regions, cities) = result.value
                     _regionsMessage.value = when {
-                        regions == 0 && cities == 0 -> "Everything was already up to date"
+                        regions == 0 && cities == 0 -> "已访地区已是最新状态"
                         else -> buildString {
-                            append(regions)
-                            append(if (regions == 1) " new region" else " new regions")
+                            append("新增 ${regions} 个地区")
                             if (cities > 0) {
-                                append(", ")
-                                append(cities)
-                                append(if (cities == 1) " new city" else " new cities")
+                                append("，${cities} 座城市")
                             }
                         }
                     }
@@ -200,7 +197,7 @@ class SettingsViewModel(
 
         if (form.username.isBlank()) {
             _profile.update { it.copy(form = it.saved) }
-            val message = "Username cannot be empty."
+            val message = "用户名不能为空。"
             if (onResult != null) onResult(message) else viewModelScope.launch { _messages.send(message) }
             return
         }
@@ -251,7 +248,7 @@ class SettingsViewModel(
             _isChangingPassword.value = false
             when (result) {
                 is Either.Right -> {
-                    _messages.send("Password changed.")
+                    _messages.send("密码已修改。")
                     onSuccess()
                 }
                 is Either.Left -> _messages.send(result.value.message)
@@ -276,23 +273,23 @@ class SettingsViewModel(
     fun addEmail(address: String) {
         val trimmed = address.trim()
         if (trimmed.isEmpty() || _emails.value.isBusy) return
-        runEmailAction("Verification email sent to $trimmed.") {
+        runEmailAction("已向 $trimmed 发送验证邮件。") {
             accountRepository.addEmailAddress(trimmed)
         }
     }
 
     fun verifyEmail(address: String) =
-        runEmailAction("Verification email sent to $address.") {
+        runEmailAction("已向 $address 发送验证邮件。") {
             accountRepository.requestEmailVerification(address)
         }
 
     fun setPrimaryEmail(address: String) =
-        runEmailAction("$address is now the primary address.") {
+        runEmailAction("已将 $address 设为主要邮箱。") {
             accountRepository.setPrimaryEmailAddress(address)
         }
 
     fun removeEmail(address: String) =
-        runEmailAction("$address removed.") {
+        runEmailAction("已移除 $address。") {
             accountRepository.removeEmailAddress(address)
         }
 
