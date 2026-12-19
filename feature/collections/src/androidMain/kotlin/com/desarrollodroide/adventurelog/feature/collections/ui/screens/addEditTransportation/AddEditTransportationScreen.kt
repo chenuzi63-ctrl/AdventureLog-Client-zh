@@ -31,6 +31,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.desarrollodroide.adventurelog.core.model.ChinaTransportModeOption
+import com.desarrollodroide.adventurelog.core.model.ChinaTripExtData
 import com.desarrollodroide.adventurelog.core.model.GeocodeSearchResult
 import com.desarrollodroide.adventurelog.core.model.Transportation
 import com.desarrollodroide.adventurelog.feature.collections.ui.screens.addEditTransportation.components.BasicInfoTransportationSection
@@ -40,6 +42,7 @@ import com.desarrollodroide.adventurelog.feature.collections.ui.screens.addEditT
 import com.desarrollodroide.adventurelog.feature.collections.viewmodel.AddEditTransportationViewModel
 import com.desarrollodroide.adventurelog.feature.ui.components.ImagesSection
 import com.desarrollodroide.adventurelog.feature.ui.components.PrimaryButton
+import com.desarrollodroide.adventurelog.feature.ui.theme.ChinaMiuixTheme
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 import com.desarrollodroide.adventurelog.feature.ui.components.ContentColumn
@@ -72,32 +75,36 @@ fun AddEditTransportationScreen(
         }
     }
 
-    Box(modifier = modifier.fillMaxSize()) {
-        AddEditTransportationContent(
-            isEditMode = transportationId != null,
-            existingTransportation = uiState.existingTransportation,
-            transportationTypes = uiState.transportationTypes,
-            isLoading = uiState.isLoading,
-            onNavigateBack = onNavigateBack,
-            onSave = { formData ->
-                viewModel.saveTransportation(formData)
-            },
-            locationSearchResults = uiState.locationSearchResults,
-            isSearchingLocation = uiState.isSearchingLocation,
-            onSearchLocation = { query ->
-                viewModel.searchLocations(query)
-            },
-            onClearLocationSearch = {
-                viewModel.clearLocationSearch()
-            },
-            collectionStart = uiState.collectionStart,
-            collectionEnd = uiState.collectionEnd
-        )
+    ChinaMiuixTheme {
+        Box(modifier = modifier.fillMaxSize()) {
+            AddEditTransportationContent(
+                isEditMode = transportationId != null,
+                existingTransportation = uiState.existingTransportation,
+                existingChinaExt = uiState.existingChinaExt,
+                chinaExtLoaded = uiState.chinaExtLoaded,
+                transportationTypes = uiState.transportationTypes,
+                isLoading = uiState.isLoading,
+                onNavigateBack = onNavigateBack,
+                onSave = { formData ->
+                    viewModel.saveTransportation(formData)
+                },
+                locationSearchResults = uiState.locationSearchResults,
+                isSearchingLocation = uiState.isSearchingLocation,
+                onSearchLocation = { query ->
+                    viewModel.searchLocations(query)
+                },
+                onClearLocationSearch = {
+                    viewModel.clearLocationSearch()
+                },
+                collectionStart = uiState.collectionStart,
+                collectionEnd = uiState.collectionEnd
+            )
 
-        SnackbarHost(
-            hostState = snackbarHostState,
-            modifier = Modifier.align(Alignment.BottomCenter)
-        )
+            SnackbarHost(
+                hostState = snackbarHostState,
+                modifier = Modifier.align(Alignment.BottomCenter)
+            )
+        }
     }
 }
 
@@ -105,6 +112,8 @@ fun AddEditTransportationScreen(
 fun AddEditTransportationContent(
     isEditMode: Boolean = false,
     existingTransportation: Transportation? = null,
+    existingChinaExt: ChinaTripExtData.Transportation? = null,
+    chinaExtLoaded: Boolean = true,
     transportationTypes: List<String>,
     isLoading: Boolean = false,
     onNavigateBack: () -> Unit,
@@ -117,14 +126,14 @@ fun AddEditTransportationContent(
     collectionEnd: String? = null,
     modifier: Modifier = Modifier
 ) {
-    val initialFormData = remember(existingTransportation) {
+    val initialFormData = remember(existingTransportation, existingChinaExt) {
         if (existingTransportation != null) {
-            TransportationFormData.fromTransportation(existingTransportation)
+            TransportationFormData.fromTransportation(existingTransportation, existingChinaExt)
         } else {
-            TransportationFormData()
+            TransportationFormData().withChinaMode(ChinaTransportModeOption.HIGH_SPEED_RAIL)
         }
     }
-    var formData by remember(existingTransportation) { mutableStateOf(initialFormData) }
+    var formData by remember(existingTransportation, existingChinaExt) { mutableStateOf(initialFormData) }
     // Full screen on a phone, as the canvas draws its forms: Close at the top, no app bars.
     HideShellChrome()
     val leave = rememberDiscardGuard(
@@ -134,7 +143,7 @@ fun AddEditTransportationContent(
         onLeave = onNavigateBack
     )
 
-    if (isEditMode && existingTransportation == null) {
+    if (isEditMode && (existingTransportation == null || !chinaExtLoaded)) {
         // Editing needs the record from the server; without it there is no form to save.
         Box(
             modifier = modifier.fillMaxSize(),

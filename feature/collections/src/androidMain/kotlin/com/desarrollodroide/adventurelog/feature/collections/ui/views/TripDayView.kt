@@ -89,6 +89,10 @@ import com.desarrollodroide.adventurelog.core.model.Note
 import com.desarrollodroide.adventurelog.core.model.Transportation
 import com.desarrollodroide.adventurelog.core.model.Visit
 import com.desarrollodroide.adventurelog.core.model.parseMarkdown
+import com.adventurelog.china.ui.components.BoardingTransportCard
+import com.desarrollodroide.adventurelog.core.model.ChinaTripExtData
+import com.desarrollodroide.adventurelog.feature.collections.ui.components.toBoardingCardUiModel
+import com.desarrollodroide.adventurelog.feature.collections.ui.state.CollectionChinaExtMap
 import com.desarrollodroide.adventurelog.feature.collections.ui.state.DayRow
 import com.desarrollodroide.adventurelog.feature.collections.ui.state.ItineraryDay
 import com.desarrollodroide.adventurelog.feature.collections.ui.state.StayPill
@@ -193,7 +197,13 @@ fun TripDayBar(
  * apart they are, journeys and notes are cards read whole.
  */
 @Composable
-fun TripDay(day: ItineraryDay, collection: Collection, actions: TripDayActions, modifier: Modifier = Modifier) {
+fun TripDay(
+    day: ItineraryDay,
+    collection: Collection,
+    actions: TripDayActions,
+    chinaExts: CollectionChinaExtMap = CollectionChinaExtMap(),
+    modifier: Modifier = Modifier,
+) {
     val rows = remember(day, collection) { dayRows(day, collection) }
     Column(modifier = modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(start = 2.dp, bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -213,7 +223,7 @@ fun TripDay(day: ItineraryDay, collection: Collection, actions: TripDayActions, 
         // The line ends on the last mark: an empty day's card hangs under the stay, off the line.
         val lastOnLine = rows.indexOfLast { it !is DayRow.Empty }
         rows.forEachIndexed { index, row ->
-            DayRowView(row, first = index == 0, last = index >= lastOnLine, actions = actions)
+            DayRowView(row, first = index == 0, last = index >= lastOnLine, actions = actions, chinaExts = chinaExts)
         }
     }
 }
@@ -224,12 +234,18 @@ private val NodeSlot = 36.dp
 private val NodeSize = 30.dp
 
 @Composable
-private fun DayRowView(row: DayRow, first: Boolean, last: Boolean, actions: TripDayActions) {
+private fun DayRowView(
+    row: DayRow,
+    first: Boolean,
+    last: Boolean,
+    actions: TripDayActions,
+    chinaExts: CollectionChinaExtMap,
+) {
     val large = largeText()
     when (row) {
         is DayRow.Stay -> Railed(lineTop = !first, lineBottom = !last, nodeTop = 8.dp, node = { StayNode() }) {
             Pressable(row, actions, onClick = { actions.onEditStay(row.stay) }, shape = RoundedCornerShape(18.dp), modifier = Modifier.padding(bottom = 6.dp)) {
-                StayStrip(row.stay, row.kicker.text, row.pill)
+                StayStrip(row.stay, row.kicker.text, row.pill, chinaExts.lodging[row.stay.id])
             }
         }
 
@@ -237,15 +253,18 @@ private fun DayRowView(row: DayRow, first: Boolean, last: Boolean, actions: Trip
 
         is DayRow.Stop -> Railed(lineTop = !first, lineBottom = !last, nodeTop = if (large) 8.dp else 14.dp, node = { StopNode(row.number) }) {
             Pressable(row, actions, onClick = { actions.onOpenPlace(row.place) }, shape = RoundedCornerShape(16.dp), modifier = Modifier.padding(bottom = 8.dp)) {
-                StopCard(row.place, row.visit)
+                StopCard(row.place, row.visit, chinaExts.locations[row.place.id])
             }
         }
 
         is DayRow.Journey -> Railed(lineTop = !first, lineBottom = !last, nodeTop = 9.dp, node = {
             RoundNode(TripDates.icon(row.journey.type), MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.colorScheme.onSurface)
         }) {
-            Pressable(row, actions, onClick = { actions.onEditJourney(row.journey) }, shape = RoundedCornerShape(24.dp), modifier = Modifier.padding(bottom = 14.dp)) {
-                JourneyCard(row.journey)
+            Box(modifier = Modifier.padding(bottom = 14.dp)) {
+                BoardingTransportCard(
+                    model = row.journey.toBoardingCardUiModel(chinaExts.transportations[row.journey.id]),
+                    onClick = { actions.onEditJourney(row.journey) },
+                )
             }
         }
 
@@ -382,8 +401,17 @@ private fun RoundNode(icon: ImageVector, fill: Color, ink: Color) {
 // MARK: Cards
 
 @Composable
-private fun StayStrip(stay: Lodging, kicker: String, pill: StayPill?) {
+private fun StayStrip(
+    stay: Lodging,
+    kicker: String,
+    pill: StayPill?,
+    ext: ChinaTripExtData.Lodging? = null,
+) {
     val colors = MaterialTheme.colorScheme
+    val subLine = listOfNotNull(
+        ext?.roomType?.trim()?.takeIf { it.isNotEmpty() },
+        ext?.nearbyTransit?.trim()?.takeIf { it.isNotEmpty() },
+    ).joinToString(" · ").takeIf { it.isNotBlank() }
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -396,6 +424,15 @@ private fun StayStrip(stay: Lodging, kicker: String, pill: StayPill?) {
         Column(Modifier.weight(1f).padding(vertical = 6.dp)) {
             Text(kicker, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, letterSpacing = 0.5.sp, color = colors.onSurfaceVariant)
             Text(stay.name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+            if (subLine != null) {
+                Text(
+                    text = subLine,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
         pill?.let {
             Text(
@@ -438,7 +475,11 @@ private fun LegPill(meters: Double) {
 
 /** A place on the day: its photo, name, category and what it is, then the time of the visit and its note. */
 @Composable
-private fun StopCard(place: Location, visit: Visit?) {
+private fun StopCard(
+    place: Location,
+    visit: Visit?,
+    ext: ChinaTripExtData.Location? = null,
+) {
     val large = largeText()
     val colors = MaterialTheme.colorScheme
     val photo: @Composable (Modifier) -> Unit = { frame ->
@@ -462,6 +503,21 @@ private fun StopCard(place: Location, visit: Visit?) {
             Text(place.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, fontSize = 17.sp)
             place.category?.let {
                 Text("${it.icon} ${it.displayName}".trim(), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium, color = colors.onSurfaceVariant)
+            }
+            val scenicSummary = listOfNotNull(
+                "需提前预约".takeIf { ext?.reservationRequired == true },
+                ext?.openingHours?.trim()?.takeIf { it.isNotEmpty() },
+                ext?.ticketPriceNote?.trim()?.takeIf { it.isNotEmpty() },
+            ).joinToString(" · ").takeIf { it.isNotBlank() }
+            if (scenicSummary != null) {
+                Text(
+                    text = scenicSummary,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Medium,
+                    color = colors.primary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
             place.description?.let(::plainText)?.takeIf { it.isNotBlank() }?.let {
                 Text(

@@ -5,10 +5,14 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.desarrollodroide.adventurelog.core.common.Either
 import com.desarrollodroide.adventurelog.core.common.data.TimezoneData
+import com.desarrollodroide.adventurelog.core.domain.repository.ChinaRepository
 import com.desarrollodroide.adventurelog.core.domain.usecase.GetCollectionItemUseCase
 import com.desarrollodroide.adventurelog.core.domain.usecase.SaveLodgingUseCase
+import com.desarrollodroide.adventurelog.core.model.ChinaTripExtData
+import com.desarrollodroide.adventurelog.core.model.ChinaTripExtKind
 import com.desarrollodroide.adventurelog.core.model.Currencies
 import com.desarrollodroide.adventurelog.core.model.Lodging
+import com.desarrollodroide.adventurelog.core.model.hasDisplayableFields
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -36,6 +40,11 @@ data class LodgingFormState(
     val link: String = "",
     val location: String = "",
     val isPublic: Boolean = false,
+    // ── F2 国内住宿扩展字段（严禁包含身份证/护照号） ──
+    val roomType: String = "",
+    val phone: String = "",
+    val nearbyTransit: String = "",
+    val bookingChannelNote: String = "",
     val isSaving: Boolean = false,
     val isLoading: Boolean = false,
     val loadError: String? = null,
@@ -43,11 +52,35 @@ data class LodgingFormState(
     val saved: Boolean = false
 ) {
     val canSave: Boolean get() = name.isNotBlank() && !isSaving
+
+    fun hasChinaExtFields(): Boolean =
+        roomType.isNotBlank() ||
+            phone.isNotBlank() ||
+            nearbyTransit.isNotBlank() ||
+            bookingChannelNote.isNotBlank()
+
+    fun toChinaLodgingExtData(previous: ChinaTripExtData.Lodging? = null): ChinaTripExtData.Lodging {
+        fun clean(current: String, old: String?): String? {
+            val trimmed = current.trim()
+            return when {
+                trimmed.isNotEmpty() -> trimmed
+                !old.isNullOrBlank() -> ""
+                else -> null
+            }
+        }
+        return ChinaTripExtData.Lodging(
+            roomType = clean(roomType, previous?.roomType),
+            phone = clean(phone, previous?.phone),
+            nearbyTransit = clean(nearbyTransit, previous?.nearbyTransit),
+            bookingChannelNote = clean(bookingChannelNote, previous?.bookingChannelNote),
+        )
+    }
 }
 
 class AddEditLodgingViewModel(
     private val saveLodgingUseCase: SaveLodgingUseCase,
-    private val getCollectionItemUseCase: GetCollectionItemUseCase
+    private val getCollectionItemUseCase: GetCollectionItemUseCase,
+    private val chinaRepository: ChinaRepository? = null,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(LodgingFormState())
@@ -55,6 +88,7 @@ class AddEditLodgingViewModel(
 
     private var lodgingId: String? = null
     private var existingTimezone: String? = null
+    private var loadedChinaExt: ChinaTripExtData.Lodging? = null
 
     /** The stay as it was read; null for a new one. */
     private var asLoaded: LodgingFormState? = null
@@ -74,7 +108,13 @@ class AddEditLodgingViewModel(
         viewModelScope.launch {
             when (val result = getCollectionItemUseCase(collectionId) { c -> c.lodging.firstOrNull { it.id == id } }) {
                 is Either.Left -> _state.update { it.copy(isLoading = false, loadError = result.value) }
-                is Either.Right -> fill(result.value)
+                is Either.Right -> {
+                    val chinaExt = (chinaRepository?.getTripExt(
+                        kind = ChinaTripExtKind.LODGING,
+                        id = id,
+                    ) as? Either.Right)?.value?.data as? ChinaTripExtData.Lodging
+                    fill(result.value, chinaExt)
+                }
             }
         }
     }
@@ -85,8 +125,9 @@ class AddEditLodgingViewModel(
         load(collectionId, id)
     }
 
-    private fun fill(lodging: Lodging) {
+    private fun fill(lodging: Lodging, chinaExt: ChinaTripExtData.Lodging? = null) {
         existingTimezone = lodging.timezone
+        loadedChinaExt = chinaExt?.takeIf { it.hasDisplayableFields() }
         val zone = zone()
         _state.value = LodgingFormState(
             name = lodging.name,
@@ -101,7 +142,11 @@ class AddEditLodgingViewModel(
             priceCurrency = lodging.priceCurrency.orEmpty(),
             link = lodging.link.orEmpty(),
             location = lodging.location.orEmpty(),
-            isPublic = lodging.isPublic
+            isPublic = lodging.isPublic,
+            roomType = chinaExt?.roomType.orEmpty(),
+            phone = chinaExt?.phone.orEmpty(),
+            nearbyTransit = chinaExt?.nearbyTransit.orEmpty(),
+            bookingChannelNote = chinaExt?.bookingChannelNote.orEmpty(),
         ).also { asLoaded = it }
     }
 
@@ -115,6 +160,10 @@ class AddEditLodgingViewModel(
     fun onLinkChange(v: String) = _state.update { it.copy(link = v) }
     fun onLocationChange(v: String) = _state.update { it.copy(location = v) }
     fun onPublicChange(v: Boolean) = _state.update { it.copy(isPublic = v) }
+    fun onRoomTypeChange(v: String) = _state.update { it.copy(roomType = v) }
+    fun onPhoneChange(v: String) = _state.update { it.copy(phone = v) }
+    fun onNearbyTransitChange(v: String) = _state.update { it.copy(nearbyTransit = v) }
+    fun onBookingChannelNoteChange(v: String) = _state.update { it.copy(bookingChannelNote = v) }
     fun clearError() = _state.update { it.copy(error = null) }
 
     fun save(collectionId: String) {
@@ -143,7 +192,32 @@ class AddEditLodgingViewModel(
                 isPublic = form.isPublic
             )
             when (result) {
-                is Either.Right -> _state.update { it.copy(isSaving = false, saved = true) }
+                is Either.Right -> {
+                    val savedLodging = result.value
+                    val repo = chinaRepository
+                    if (repo != null && (form.hasChinaExtFields() || loadedChinaExt != null)) {
+                        val payload = form.toChinaLodgingExtData(loadedChinaExt)
+                        when (val extResult = repo.patchTripExt(
+                            kind = ChinaTripExtKind.LODGING,
+                            id = savedLodging.id,
+                            data = payload,
+                        )) {
+                            is Either.Left -> {
+                                _state.update {
+                                    it.copy(
+                                        isSaving = false,
+                                        error = "住宿已保存，但国内扩展信息保存失败，请重试。",
+                                    )
+                                }
+                                return@launch
+                            }
+                            is Either.Right -> {
+                                loadedChinaExt = extResult.value.data as? ChinaTripExtData.Lodging
+                            }
+                        }
+                    }
+                    _state.update { it.copy(isSaving = false, saved = true) }
+                }
                 is Either.Left -> _state.update { it.copy(isSaving = false, error = result.value) }
             }
         }

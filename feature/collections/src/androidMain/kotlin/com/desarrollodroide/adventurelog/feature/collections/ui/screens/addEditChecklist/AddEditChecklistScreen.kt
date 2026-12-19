@@ -50,17 +50,26 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.ui.graphics.Color
+import com.adventurelog.china.ui.components.PackingTemplatePickerContent
 import com.desarrollodroide.adventurelog.core.model.Checklist
+import com.desarrollodroide.adventurelog.feature.collections.ui.components.toPackingTemplateUiModel
 import com.desarrollodroide.adventurelog.feature.collections.viewmodel.AddEditChecklistViewModel
 import com.desarrollodroide.adventurelog.feature.ui.components.ContentColumn
 import com.desarrollodroide.adventurelog.feature.ui.components.StyledTextField
+import com.desarrollodroide.adventurelog.feature.ui.theme.ChinaMiuixTheme
 import org.koin.compose.viewmodel.koinViewModel
 import com.desarrollodroide.adventurelog.feature.ui.components.SectionCard
-import com.desarrollodroide.adventurelog.feature.ui.components.PrimaryButton
 import com.desarrollodroide.adventurelog.feature.ui.components.rememberDiscardGuard
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.material.icons.filled.Checklist
+import top.yukonga.miuix.kmp.basic.CircularProgressIndicator as MiuixLoadingIndicator
+import top.yukonga.miuix.kmp.basic.Scaffold as MiuixScaffold
+import top.yukonga.miuix.kmp.basic.Text as MiuixText
+import top.yukonga.miuix.kmp.basic.TextButton as MiuixTextButton
+import top.yukonga.miuix.kmp.overlay.OverlayBottomSheet
 
 /**
  * A checklist and its lines.
@@ -78,6 +87,7 @@ fun AddEditChecklistScreen(
     viewModel: AddEditChecklistViewModel = koinViewModel()
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val templateSheet by viewModel.templateSheet.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     var listOpen by remember { mutableStateOf(true) }
 
@@ -117,7 +127,13 @@ fun AddEditChecklistScreen(
         }
         return
     }
-    Box(modifier = modifier.fillMaxSize()) {
+    ChinaMiuixTheme {
+    MiuixScaffold(
+        modifier = modifier.fillMaxSize(),
+        containerColor = Color.Transparent,
+        contentWindowInsets = WindowInsets(0),
+    ) { _ ->
+    Box(modifier = Modifier.fillMaxSize()) {
         ContentColumn {
             Column(Modifier.fillMaxSize()) {
                 Column(
@@ -160,6 +176,23 @@ fun AddEditChecklistScreen(
                         icon = Icons.Default.Title,
                         modifier = Modifier.fillMaxWidth()
                     )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "清单条目",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        MiuixTextButton(
+                            text = "从模板导入",
+                            onClick = viewModel::openTemplatePicker,
+                            minHeight = 36.dp,
+                        )
+                    }
 
                     Card(
                         modifier = Modifier.fillMaxWidth(),
@@ -248,6 +281,50 @@ fun AddEditChecklistScreen(
             hostState = snackbarHostState,
             modifier = Modifier.align(Alignment.BottomCenter)
         )
+
+        OverlayBottomSheet(
+            show = templateSheet.isVisible,
+            title = "选择行前清单模板",
+            onDismissRequest = viewModel::dismissTemplatePicker,
+        ) {
+            when {
+                templateSheet.isLoading -> {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 36.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        MiuixLoadingIndicator(size = 28.dp)
+                    }
+                }
+                templateSheet.errorMessage != null && templateSheet.templates.isEmpty() -> {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        MiuixText(text = templateSheet.errorMessage!!)
+                        MiuixTextButton(
+                            text = "重试",
+                            onClick = viewModel::loadPackingTemplates,
+                        )
+                    }
+                }
+                else -> {
+                    PackingTemplatePickerContent(
+                        templates = templateSheet.templates.map { it.toPackingTemplateUiModel() },
+                        selectedIds = templateSheet.selectedTemplateIds,
+                        onToggleTemplate = viewModel::togglePackingTemplate,
+                        onConfirmAppend = viewModel::confirmAppendTemplates,
+                    )
+                }
+            }
+        }
+    }
+    }
     }
 }
 

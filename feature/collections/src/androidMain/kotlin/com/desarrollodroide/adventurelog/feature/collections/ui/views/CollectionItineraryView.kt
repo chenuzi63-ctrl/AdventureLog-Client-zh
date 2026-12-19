@@ -55,6 +55,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.desarrollodroide.adventurelog.core.model.Collection
 import com.desarrollodroide.adventurelog.core.model.ItineraryItemKind
+import com.desarrollodroide.adventurelog.feature.collections.ui.state.CollectionChinaExtMap
 import com.desarrollodroide.adventurelog.feature.collections.ui.state.CollectionItinerary
 import com.desarrollodroide.adventurelog.feature.collections.ui.state.ItineraryDay
 import com.desarrollodroide.adventurelog.feature.collections.ui.state.ItineraryItem
@@ -81,6 +82,7 @@ fun CollectionItineraryView(
     onAddToDay: (date: String?, label: String) -> Unit,
     onAddToPlan: (kind: ItineraryItemKind, itemId: String, date: String?) -> Unit,
     actions: TripDayActions,
+    chinaExts: CollectionChinaExtMap = CollectionChinaExtMap(),
     modifier: Modifier = Modifier
 ) {
     Column(
@@ -96,7 +98,7 @@ fun CollectionItineraryView(
 
         val day = itinerary.days.firstOrNull { it.dayNumber == selection }
         if (day != null) {
-            TripDay(day = day, collection = collection, actions = actions)
+            TripDay(day = day, collection = collection, actions = actions, chinaExts = chinaExts)
             return@Column
         }
 

@@ -26,13 +26,40 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.SharingStarted
+import com.desarrollodroide.adventurelog.core.domain.repository.ChinaRepository
 import com.desarrollodroide.adventurelog.core.domain.usecase.DeleteChecklistUseCase
 import com.desarrollodroide.adventurelog.core.domain.usecase.DeleteLodgingUseCase
 import com.desarrollodroide.adventurelog.core.domain.usecase.DeleteNoteUseCase
 import com.desarrollodroide.adventurelog.core.domain.usecase.AddItineraryEntryUseCase
 import com.desarrollodroide.adventurelog.core.domain.usecase.AutoGenerateItineraryUseCase
 import com.desarrollodroide.adventurelog.core.domain.usecase.DeleteItineraryEntryUseCase
+import com.desarrollodroide.adventurelog.core.domain.usecase.SaveChecklistUseCase
+import com.desarrollodroide.adventurelog.core.model.ChinaBudgetMoney
+import com.desarrollodroide.adventurelog.core.model.ChinaExpenseCategory
+import com.desarrollodroide.adventurelog.core.model.ChinaTripExtData
+import com.desarrollodroide.adventurelog.core.model.ChinaTripExtKind
 import com.desarrollodroide.adventurelog.core.model.ItineraryItemKind
+import com.desarrollodroide.adventurelog.core.model.TripBudgetSummary
+import com.desarrollodroide.adventurelog.core.model.TripBudgetUpdateRequest
+import com.desarrollodroide.adventurelog.core.model.TripExpense
+import com.desarrollodroide.adventurelog.core.model.TripExpenseCreateRequest
+import com.desarrollodroide.adventurelog.core.model.TripExpenseUpdateRequest
+import com.desarrollodroide.adventurelog.core.model.hasDisplayableFields
+import com.desarrollodroide.adventurelog.feature.collections.ui.state.CollectionBudgetUiState
+import com.desarrollodroide.adventurelog.feature.collections.ui.state.CollectionChinaExtMap
+import com.desarrollodroide.adventurelog.feature.collections.ui.state.CollectionWeatherUiState
+import com.desarrollodroide.adventurelog.feature.collections.ui.state.PackingTemplateSheetUiState
+import com.desarrollodroide.adventurelog.feature.collections.ui.state.appendPackingTemplateItems
+import com.desarrollodroide.adventurelog.feature.collections.ui.state.computeWeatherOutOfRangeTip
+import com.desarrollodroide.adventurelog.feature.collections.ui.state.resolveDestinationWeatherQuery
+import kotlin.time.ExperimentalTime
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.supervisorScope
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
 
 data class CollectionDetailUiState(
     val collection: Collection? = null,
@@ -79,7 +106,10 @@ class CollectionDetailViewModel(
     private val duplicateLocationUseCase: DuplicateLocationUseCase,
     private val getShareImageUseCase: GetShareImageUseCase,
     private val removeLocationFromCollectionUseCase: RemoveLocationFromCollectionUseCase,
-    private val platformFiles: PlatformFiles
+    private val platformFiles: PlatformFiles,
+    private val chinaRepository: ChinaRepository? = null,
+    private val saveChecklistUseCase: SaveChecklistUseCase? = null,
+    private val todayProvider: () -> LocalDate = ::defaultChinaToday,
 ) : ViewModel() {
 
     /** The outcome of a place card's action, for the snackbar. */
@@ -99,7 +129,7 @@ class CollectionDetailViewModel(
         viewModelScope.launch {
             _actionMessage.value = when (val result = duplicateLocationUseCase(location.id)) {
                 is Either.Left -> result.value
-                is Either.Right -> "Duplicated as \"${result.value.name}\" in Places"
+                is Either.Right -> "已在「地点」中复制为「${result.value.name}」"
             }
         }
     }
@@ -111,7 +141,7 @@ class CollectionDetailViewModel(
                 is Either.Left -> result.value
                 is Either.Right ->
                     if (platformFiles.share(result.value, location.name.toSafeFileName(extension = "png"))) null
-                    else "Nothing on this device can share an image."
+                    else "当前设备暂无可分享图片的应用。"
             }
         }
     }
@@ -123,7 +153,7 @@ class CollectionDetailViewModel(
                 is Either.Left -> result.value
                 is Either.Right -> {
                     loadCollection(collectionId)
-                    "\"${location.name}\" is no longer in this collection"
+                    "已将「${location.name}」移出当前行程"
                 }
             }
         }
@@ -166,6 +196,24 @@ class CollectionDetailViewModel(
 
     private val _selectedView = MutableStateFlow(CollectionView.ITEMS)
     val selectedView: StateFlow<CollectionView> = _selectedView.asStateFlow()
+
+    // ── F2 中国化扩展字段缓存、F4 旅行预算、F5 目的地天气与行前清单模板 ──
+    private val _chinaExts = MutableStateFlow(CollectionChinaExtMap())
+    val chinaExts: StateFlow<CollectionChinaExtMap> = _chinaExts.asStateFlow()
+
+    private val _budgetState = MutableStateFlow(CollectionBudgetUiState())
+    val budgetState: StateFlow<CollectionBudgetUiState> = _budgetState.asStateFlow()
+
+    private val _weatherState = MutableStateFlow(CollectionWeatherUiState())
+    val weatherState: StateFlow<CollectionWeatherUiState> = _weatherState.asStateFlow()
+
+    private val _templateSheetState = MutableStateFlow(PackingTemplateSheetUiState())
+    val templateSheetState: StateFlow<PackingTemplateSheetUiState> = _templateSheetState.asStateFlow()
+
+    private var activeTripId: String? = null
+    private var weatherJob: Job? = null
+    private var extJob: Job? = null
+    private var budgetJob: Job? = null
 
     /**
      * Whether an itinerary call is in flight. Separate from [_deleteState] because these are the
@@ -248,13 +296,24 @@ class CollectionDetailViewModel(
                     }
                 }
                 is Either.Right -> {
+                    val loaded = result.value
+                    val tripChanged = activeTripId != loaded.id
+                    activeTripId = loaded.id
+                    if (tripChanged) {
+                        _chinaExts.value = CollectionChinaExtMap()
+                        _budgetState.value = CollectionBudgetUiState()
+                        _weatherState.value = CollectionWeatherUiState()
+                    }
                     _uiState.update { currentState ->
                         currentState.copy(
-                            collection = result.value,
+                            collection = loaded,
                             isLoading = false,
                             errorMessage = null
                         )
                     }
+                    loadChinaTripExtensions(loaded)
+                    loadDestinationWeather(loaded)
+                    loadBudget(loaded.id)
                 }
             }
         }
@@ -269,7 +328,7 @@ class CollectionDetailViewModel(
                     _deleteState.update { DeleteState.Error(result.value) }
                 }
                 is Either.Right -> {
-                    _deleteState.update { DeleteState.Success("Place deleted successfully") }
+                    _deleteState.update { DeleteState.Success("地点已删除") }
                     _uiState.value.collection?.let { collection ->
                         loadCollection(collection.id)
                     }
@@ -284,7 +343,7 @@ class CollectionDetailViewModel(
             when (val result = deleteLodgingUseCase(lodgingId)) {
                 is Either.Left -> _deleteState.update { DeleteState.Error(result.value) }
                 is Either.Right -> {
-                    _deleteState.update { DeleteState.Success("Lodging deleted") }
+                    _deleteState.update { DeleteState.Success("住宿记录已删除") }
                     _uiState.value.collection?.let { loadCollection(it.id) }
                 }
             }
@@ -297,7 +356,7 @@ class CollectionDetailViewModel(
             when (val result = deleteChecklistUseCase(checklistId)) {
                 is Either.Left -> _deleteState.update { DeleteState.Error(result.value) }
                 is Either.Right -> {
-                    _deleteState.update { DeleteState.Success("Checklist deleted") }
+                    _deleteState.update { DeleteState.Success("清单已删除") }
                     _uiState.value.collection?.let { loadCollection(it.id) }
                 }
             }
@@ -310,7 +369,7 @@ class CollectionDetailViewModel(
             when (val result = deleteNoteUseCase(noteId)) {
                 is Either.Left -> _deleteState.update { DeleteState.Error(result.value) }
                 is Either.Right -> {
-                    _deleteState.update { DeleteState.Success("Note deleted") }
+                    _deleteState.update { DeleteState.Success("笔记已删除") }
                     _uiState.value.collection?.let { loadCollection(it.id) }
                 }
             }
@@ -326,7 +385,7 @@ class CollectionDetailViewModel(
                     _deleteState.update { DeleteState.Error(result.value) }
                 }
                 is Either.Right -> {
-                    _deleteState.update { DeleteState.Success("Transportation deleted successfully") }
+                    _deleteState.update { DeleteState.Success("交通记录已删除") }
                     _uiState.value.collection?.let { collection ->
                         loadCollection(collection.id)
                     }
@@ -379,4 +438,482 @@ class CollectionDetailViewModel(
     fun onTabSelected(tab: CollectionTab) {
         _selectedTab.value = tab
     }
+
+    // ── F2 批量加载行程条目的中国化扩展信息（非阻塞，兼容无扩展历史数据） ──
+
+    private fun loadChinaTripExtensions(collection: Collection) {
+        val repo = chinaRepository ?: return
+        extJob?.cancel()
+        extJob = viewModelScope.launch {
+            supervisorScope {
+                val transportDeferred = collection.transportations.map { item ->
+                    async {
+                        val ext = (repo.getTripExt(ChinaTripExtKind.TRANSPORTATION, item.id) as? Either.Right)
+                            ?.value?.data as? ChinaTripExtData.Transportation
+                        ext?.takeIf { it.hasDisplayableFields() }?.let { item.id to it }
+                    }
+                }
+                val lodgingDeferred = collection.lodging.map { item ->
+                    async {
+                        val ext = (repo.getTripExt(ChinaTripExtKind.LODGING, item.id) as? Either.Right)
+                            ?.value?.data as? ChinaTripExtData.Lodging
+                        ext?.takeIf { it.hasDisplayableFields() }?.let { item.id to it }
+                    }
+                }
+                val locationDeferred = collection.locations.map { item ->
+                    async {
+                        val ext = (repo.getTripExt(ChinaTripExtKind.LOCATION, item.id) as? Either.Right)
+                            ?.value?.data as? ChinaTripExtData.Location
+                        ext?.takeIf { it.hasDisplayableFields() }?.let { item.id to it }
+                    }
+                }
+                val transportMap = transportDeferred.awaitAll().filterNotNull().toMap()
+                val lodgingMap = lodgingDeferred.awaitAll().filterNotNull().toMap()
+                val locationMap = locationDeferred.awaitAll().filterNotNull().toMap()
+                if (activeTripId == collection.id) {
+                    _chinaExts.value = CollectionChinaExtMap(
+                        transportations = transportMap,
+                        lodging = lodgingMap,
+                        locations = locationMap,
+                    )
+                }
+            }
+        }
+    }
+
+    // ── F5 目的地天气（独立降级，绝不阻塞行程详情） ──
+
+    fun refreshWeather() {
+        val collection = _uiState.value.collection ?: return
+        loadDestinationWeather(collection)
+    }
+
+    private fun loadDestinationWeather(collection: Collection) {
+        val repo = chinaRepository ?: return
+        weatherJob?.cancel()
+        val query = collection.resolveDestinationWeatherQuery()
+        if (query == null) {
+            _weatherState.value = CollectionWeatherUiState()
+            return
+        }
+        _weatherState.update { it.copy(isLoading = true, isDegraded = false, degradedMessage = null) }
+        weatherJob = viewModelScope.launch {
+            var resolvedAdcode = query.adcode
+            var resolvedCity = query.city
+            if (resolvedAdcode == null && query.fallbackCoords != null) {
+                val (lat, lon) = query.fallbackCoords
+                val rev = (repo.reverseGeocode(lat, lon) as? Either.Right)?.value
+                if (rev != null) {
+                    resolvedAdcode = rev.adcode?.takeIf { it.isNotBlank() }
+                    resolvedCity = rev.city?.takeIf { it.isNotBlank() } ?: resolvedCity
+                }
+            }
+            if (resolvedAdcode.isNullOrBlank() && resolvedCity.isNullOrBlank()) {
+                if (activeTripId == collection.id) {
+                    _weatherState.value = CollectionWeatherUiState()
+                }
+                return@launch
+            }
+            when (val result = repo.getWeather(adcode = resolvedAdcode, city = resolvedCity)) {
+                is Either.Left -> {
+                    if (activeTripId == collection.id) {
+                        _weatherState.update {
+                            it.copy(
+                                isLoading = false,
+                                isDegraded = true,
+                                degradedMessage = "目的地天气暂不可用，不影响行程浏览与编辑。",
+                            )
+                        }
+                    }
+                }
+                is Either.Right -> {
+                    if (activeTripId == collection.id) {
+                        val tip = computeWeatherOutOfRangeTip(
+                            weather = result.value,
+                            startDate = collection.startDate,
+                            endDate = collection.endDate,
+                            today = todayProvider(),
+                        )
+                        _weatherState.value = CollectionWeatherUiState(
+                            isLoading = false,
+                            weather = result.value,
+                            outOfRangeTip = tip,
+                            isDegraded = false,
+                            degradedMessage = null,
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    // ── F4 旅行预算与费用增删改（整数分 Long，实时刷新汇总） ──
+
+    fun loadBudget(tripId: String? = _uiState.value.collection?.id) {
+        val id = tripId?.takeIf { it.isNotBlank() } ?: return
+        val repo = chinaRepository ?: return
+        budgetJob?.cancel()
+        _budgetState.update { it.copy(isLoading = true, errorMessage = null) }
+        budgetJob = viewModelScope.launch {
+            supervisorScope {
+                val summaryDeferred = async { repo.getTripBudget(id) }
+                val expensesDeferred = async { repo.getTripExpenses(id) }
+                val summaryResult = summaryDeferred.await()
+                val expensesResult = expensesDeferred.await()
+
+                if (activeTripId != null && activeTripId != id) return@supervisorScope
+
+                val nextSummary = (summaryResult as? Either.Right)?.value ?: _budgetState.value.summary
+                val nextExpenses = (expensesResult as? Either.Right)?.value ?: _budgetState.value.expenses
+                val error = if (summaryResult is Either.Left && expensesResult is Either.Left) {
+                    "加载行程预算失败，请点击重试。"
+                } else {
+                    null
+                }
+                _budgetState.update {
+                    it.copy(
+                        isLoading = false,
+                        summary = nextSummary,
+                        expenses = nextExpenses,
+                        errorMessage = error,
+                    )
+                }
+            }
+        }
+    }
+
+    fun openBudgetEditor() {
+        val current = _budgetState.value.summary
+        _budgetState.update {
+            it.copy(
+                showBudgetEditor = true,
+                budgetInputYuan = if (current.totalBudgetCents > 0L) {
+                    ChinaBudgetMoney.formatCentsToInputYuan(current.totalBudgetCents)
+                } else {
+                    ""
+                },
+                budgetNoteInput = current.note,
+            )
+        }
+    }
+
+    fun dismissBudgetEditor() {
+        _budgetState.update { it.copy(showBudgetEditor = false) }
+    }
+
+    fun onBudgetYuanChange(value: String) {
+        _budgetState.update { it.copy(budgetInputYuan = value) }
+    }
+
+    fun onBudgetNoteChange(value: String) {
+        _budgetState.update { it.copy(budgetNoteInput = value) }
+    }
+
+    fun saveBudget() {
+        val tripId = _uiState.value.collection?.id ?: activeTripId ?: return
+        val repo = chinaRepository ?: return
+        val form = _budgetState.value
+        val cents = if (form.budgetInputYuan.trim().isEmpty()) {
+            0L
+        } else {
+            ChinaBudgetMoney.parseYuanToCentsOrNull(form.budgetInputYuan)
+        }
+        if (cents == null || cents < 0L) {
+            _actionMessage.value = "请输入合法的总预算金额（元，最多保留两位小数）"
+            return
+        }
+        _budgetState.update { it.copy(isSaving = true) }
+        viewModelScope.launch {
+            val request = TripBudgetUpdateRequest(
+                totalBudgetCents = cents,
+                note = form.budgetNoteInput.trim(),
+            )
+            when (val result = repo.patchTripBudget(tripId, request)) {
+                is Either.Left -> {
+                    _budgetState.update { it.copy(isSaving = false) }
+                    _actionMessage.value = "保存总预算失败，请稍后重试。"
+                }
+                is Either.Right -> {
+                    _budgetState.update {
+                        it.copy(
+                            isSaving = false,
+                            showBudgetEditor = false,
+                            summary = result.value,
+                        )
+                    }
+                    loadBudget(tripId)
+                }
+            }
+        }
+    }
+
+    fun openNewExpense() {
+        val defaultDate = _uiState.value.collection?.startDate?.take(10)
+            ?.takeIf { it.length == 10 }
+            ?: todayProvider().toString()
+        _budgetState.update {
+            it.copy(
+                showExpenseEditor = true,
+                editingExpense = null,
+                expenseTitleInput = "",
+                expenseAmountYuanInput = "",
+                expenseCategoryInput = ChinaExpenseCategory.FOOD,
+                expenseDateInput = defaultDate,
+                expenseNoteInput = "",
+                expenseLocationIdInput = null,
+            )
+        }
+    }
+
+    fun openEditExpense(expense: TripExpense) {
+        _budgetState.update {
+            it.copy(
+                showExpenseEditor = true,
+                editingExpense = expense,
+                expenseTitleInput = expense.title,
+                expenseAmountYuanInput = ChinaBudgetMoney.formatCentsToInputYuan(expense.amountCents),
+                expenseCategoryInput = ChinaExpenseCategory.fromWire(expense.category),
+                expenseDateInput = expense.spentDate.take(10),
+                expenseNoteInput = expense.note,
+                expenseLocationIdInput = expense.locationId,
+            )
+        }
+    }
+
+    fun dismissExpenseEditor() {
+        _budgetState.update { it.copy(showExpenseEditor = false, editingExpense = null) }
+    }
+
+    fun onExpenseTitleChange(value: String) {
+        _budgetState.update { it.copy(expenseTitleInput = value) }
+    }
+
+    fun onExpenseAmountChange(value: String) {
+        _budgetState.update { it.copy(expenseAmountYuanInput = value) }
+    }
+
+    fun onExpenseCategoryChange(category: ChinaExpenseCategory) {
+        _budgetState.update { it.copy(expenseCategoryInput = category) }
+    }
+
+    fun onExpenseDateChange(value: String) {
+        _budgetState.update { it.copy(expenseDateInput = value) }
+    }
+
+    fun onExpenseNoteChange(value: String) {
+        _budgetState.update { it.copy(expenseNoteInput = value) }
+    }
+
+    fun onExpenseLocationChange(locationId: String?) {
+        _budgetState.update { it.copy(expenseLocationIdInput = locationId) }
+    }
+
+    fun saveExpense() {
+        val tripId = _uiState.value.collection?.id ?: activeTripId ?: return
+        val repo = chinaRepository ?: return
+        val form = _budgetState.value
+        val title = form.expenseTitleInput.trim()
+        if (title.isEmpty()) {
+            _actionMessage.value = "请填写费用名称"
+            return
+        }
+        val cents = ChinaBudgetMoney.parseYuanToCentsOrNull(form.expenseAmountYuanInput)
+        if (cents == null || cents < 1L) {
+            _actionMessage.value = "请输入大于 0 的费用金额（元，最多保留两位小数）"
+            return
+        }
+        val spentDate = form.expenseDateInput.trim().take(10).ifEmpty { todayProvider().toString() }
+        val note = form.expenseNoteInput.trim()
+        val editing = form.editingExpense
+
+        _budgetState.update { it.copy(isSaving = true) }
+        viewModelScope.launch {
+            val outcome = if (editing == null) {
+                repo.createTripExpense(
+                    tripId = tripId,
+                    request = TripExpenseCreateRequest(
+                        title = title,
+                        amountCents = cents,
+                        category = form.expenseCategoryInput.wireValue,
+                        spentDate = spentDate,
+                        note = note.ifEmpty { null },
+                        locationId = form.expenseLocationIdInput,
+                    ),
+                )
+            } else {
+                val clearedLocation = editing.locationId != null && form.expenseLocationIdInput == null
+                repo.patchTripExpense(
+                    tripId = tripId,
+                    expenseId = editing.id,
+                    request = TripExpenseUpdateRequest(
+                        title = title,
+                        amountCents = cents,
+                        category = form.expenseCategoryInput.wireValue,
+                        spentDate = spentDate,
+                        note = note,
+                        locationId = form.expenseLocationIdInput,
+                        clearLocation = clearedLocation,
+                    ),
+                )
+            }
+            when (outcome) {
+                is Either.Left -> {
+                    _budgetState.update { it.copy(isSaving = false) }
+                    _actionMessage.value = "保存费用失败，请稍后重试。"
+                }
+                is Either.Right -> {
+                    _budgetState.update {
+                        it.copy(
+                            isSaving = false,
+                            showExpenseEditor = false,
+                            editingExpense = null,
+                        )
+                    }
+                    loadBudget(tripId)
+                }
+            }
+        }
+    }
+
+    fun requestDeleteExpense(expense: TripExpense) {
+        _budgetState.update { it.copy(deletingExpense = expense) }
+    }
+
+    fun dismissDeleteExpense() {
+        _budgetState.update { it.copy(deletingExpense = null) }
+    }
+
+    fun confirmDeleteExpense() {
+        val tripId = _uiState.value.collection?.id ?: activeTripId ?: return
+        val repo = chinaRepository ?: return
+        val target = _budgetState.value.deletingExpense ?: return
+        _budgetState.update { it.copy(isSaving = true) }
+        viewModelScope.launch {
+            when (repo.deleteTripExpense(tripId, target.id)) {
+                is Either.Left -> {
+                    _budgetState.update { it.copy(isSaving = false, deletingExpense = null) }
+                    _actionMessage.value = "删除费用失败，请稍后重试。"
+                }
+                is Either.Right -> {
+                    _budgetState.update {
+                        it.copy(
+                            isSaving = false,
+                            deletingExpense = null,
+                            showExpenseEditor = false,
+                            editingExpense = null,
+                        )
+                    }
+                    loadBudget(tripId)
+                }
+            }
+        }
+    }
+
+    // ── F5 行前清单模板导入（追加模式，严禁覆盖已有清单条目） ──
+
+    fun openPackingTemplatePicker(targetChecklistId: String? = null) {
+        val defaultTarget = targetChecklistId ?: _uiState.value.collection?.checklists?.firstOrNull()?.id
+        val current = _templateSheetState.value
+        _templateSheetState.value = current.copy(
+            isVisible = true,
+            selectedTemplateIds = emptySet(),
+            targetChecklistId = defaultTarget,
+            errorMessage = null,
+        )
+        if (current.templates.isEmpty() && chinaRepository != null) {
+            loadPackingTemplates()
+        }
+    }
+
+    fun dismissPackingTemplatePicker() {
+        _templateSheetState.update { it.copy(isVisible = false, errorMessage = null) }
+    }
+
+    fun selectTargetChecklist(checklistId: String) {
+        _templateSheetState.update { it.copy(targetChecklistId = checklistId) }
+    }
+
+    fun loadPackingTemplates() {
+        val repo = chinaRepository ?: return
+        _templateSheetState.update { it.copy(isLoading = true, errorMessage = null) }
+        viewModelScope.launch {
+            when (val result = repo.getPackingTemplates()) {
+                is Either.Left -> _templateSheetState.update {
+                    it.copy(isLoading = false, errorMessage = "获取行前清单模板失败，请重试。")
+                }
+                is Either.Right -> _templateSheetState.update {
+                    it.copy(isLoading = false, templates = result.value, errorMessage = null)
+                }
+            }
+        }
+    }
+
+    fun togglePackingTemplate(templateId: String) {
+        _templateSheetState.update { current ->
+            val updated = if (templateId in current.selectedTemplateIds) {
+                current.selectedTemplateIds - templateId
+            } else {
+                current.selectedTemplateIds + templateId
+            }
+            current.copy(selectedTemplateIds = updated)
+        }
+    }
+
+    fun confirmAppendPackingTemplates() {
+        val collection = _uiState.value.collection ?: return
+        val saver = saveChecklistUseCase ?: return
+        val sheet = _templateSheetState.value
+        val selected = sheet.templates.filter { it.id in sheet.selectedTemplateIds }
+        if (selected.isEmpty() || sheet.isAppending) return
+
+        val targetChecklist = collection.checklists.firstOrNull { it.id == sheet.targetChecklistId }
+            ?: collection.checklists.firstOrNull()
+        val existingItems = targetChecklist?.items?.map { it.name to it.isChecked }.orEmpty()
+        val mergedItems = appendPackingTemplateItems(
+            existingItems = existingItems,
+            selectedTemplates = selected,
+        )
+        val addedCount = (mergedItems.size - existingItems.size).coerceAtLeast(0)
+        val checklistName = targetChecklist?.name ?: "行前清单"
+
+        _templateSheetState.update { it.copy(isAppending = true) }
+        viewModelScope.launch {
+            when (
+                val result = saver(
+                    checklistId = targetChecklist?.id,
+                    collectionId = collection.id,
+                    name = checklistName,
+                    items = mergedItems,
+                    date = targetChecklist?.date?.substringBefore('T')?.takeIf { it.isNotBlank() },
+                    isPublic = targetChecklist?.isPublic ?: collection.isPublic,
+                )
+            ) {
+                is Either.Left -> {
+                    _templateSheetState.update { it.copy(isAppending = false) }
+                    _actionMessage.value = "导入清单模板失败：${result.value}"
+                }
+                is Either.Right -> {
+                    _templateSheetState.update {
+                        it.copy(
+                            isVisible = false,
+                            isAppending = false,
+                            selectedTemplateIds = emptySet(),
+                        )
+                    }
+                    _actionMessage.value = if (addedCount > 0) {
+                        "已向「$checklistName」追加 $addedCount 项清单"
+                    } else {
+                        "所选模板条目均已在「$checklistName」中，未覆盖已有内容"
+                    }
+                    loadCollection(collection.id)
+                }
+            }
+        }
+    }
 }
+
+@OptIn(ExperimentalTime::class)
+private fun defaultChinaToday(): LocalDate =
+    kotlin.time.Clock.System.now()
+        .toLocalDateTime(runCatching { TimeZone.of("Asia/Shanghai") }.getOrDefault(TimeZone.currentSystemDefault()))
+        .date

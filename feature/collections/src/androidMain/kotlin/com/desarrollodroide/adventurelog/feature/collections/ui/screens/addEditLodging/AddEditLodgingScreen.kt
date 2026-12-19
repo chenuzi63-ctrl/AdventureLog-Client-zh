@@ -47,18 +47,29 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
+import com.desarrollodroide.adventurelog.core.model.ChinaLodgingTypeLabels
 import com.desarrollodroide.adventurelog.core.model.Lodging
 import com.desarrollodroide.adventurelog.feature.collections.viewmodel.AddEditLodgingViewModel
 import com.desarrollodroide.adventurelog.feature.collections.viewmodel.LodgingTypes
 import com.desarrollodroide.adventurelog.feature.ui.components.ContentColumn
 import com.desarrollodroide.adventurelog.feature.ui.components.StyledTextField
+import com.desarrollodroide.adventurelog.feature.ui.theme.ChinaMiuixTheme
 import org.koin.compose.viewmodel.koinViewModel
 import com.desarrollodroide.adventurelog.feature.ui.components.rememberDiscardGuard
 import com.desarrollodroide.adventurelog.feature.ui.components.SectionCard
-import com.desarrollodroide.adventurelog.feature.ui.components.PrimaryButton
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.material.icons.filled.Hotel
+import top.yukonga.miuix.kmp.basic.Card as MiuixCard
+import top.yukonga.miuix.kmp.basic.Text as MiuixText
+import top.yukonga.miuix.kmp.basic.TextField as MiuixTextField
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /** Somewhere to sleep: the dates, the booking, and where it is. */
 @Composable
@@ -73,6 +84,9 @@ fun AddEditLodgingScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     var stayOpen by remember { mutableStateOf(true) }
+    var chinaExtExpanded by remember(state.hasChinaExtFields()) {
+        mutableStateOf(existingLodging == null || state.hasChinaExtFields())
+    }
 
     LaunchedEffect(existingLodging?.id) { viewModel.load(collectionId, existingLodging?.id) }
     // Full screen on a phone, as the canvas draws its forms: Close at the top, no app bars.
@@ -109,6 +123,7 @@ fun AddEditLodgingScreen(
         }
         return
     }
+    ChinaMiuixTheme {
     Box(modifier = modifier.fillMaxSize()) {
         ContentColumn {
             Column(Modifier.fillMaxSize()) {
@@ -128,7 +143,7 @@ fun AddEditLodgingScreen(
                         // The rows below it already sit inside the form's 16dp; the card added its own and
                         // came out narrower than everything else on the page.
                         inset = 0.dp,
-                        title = "住宿",
+                        title = "住宿信息",
                         icon = Icons.Default.Hotel,
                         expanded = stayOpen,
                         onExpandedChange = { stayOpen = it }
@@ -137,12 +152,12 @@ fun AddEditLodgingScreen(
                     StyledTextField(
                         value = state.name,
                         onValueChange = viewModel::onNameChange,
-                        label = "名称",
+                        label = "酒店 / 住宿名称",
                         icon = Icons.Default.Title,
                         modifier = Modifier.fillMaxWidth()
                     )
 
-                    Text("类型", style = MaterialTheme.typography.labelLarge)
+                    Text("住宿类型", style = MaterialTheme.typography.labelLarge)
 
                     @OptIn(ExperimentalLayoutApi::class)
                     FlowRow(
@@ -154,21 +169,21 @@ fun AddEditLodgingScreen(
                             FilterChip(
                                 selected = state.type == type,
                                 onClick = { viewModel.onTypeChange(type) },
-                                label = { Text(type.replaceFirstChar { it.uppercase() }) }
+                                label = { Text(ChinaLodgingTypeLabels.labelFor(type)) }
                             )
                         }
                     }
 
                     // Stacked: side by side on a phone there is no room for a date and its clear button.
                     DatePickerField(
-                        label = "入住",
+                        label = "入住（24 小时制）",
                         value = state.checkIn,
                         onValueChange = viewModel::onCheckInChange,
                         withTime = true,
                         modifier = Modifier.fillMaxWidth()
                     )
                     DatePickerField(
-                        label = "退房",
+                        label = "退房（24 小时制）",
                         value = state.checkOut,
                         onValueChange = viewModel::onCheckOutChange,
                         earliest = state.checkIn,
@@ -179,7 +194,7 @@ fun AddEditLodgingScreen(
                     StyledTextField(
                         value = state.location,
                         onValueChange = viewModel::onLocationChange,
-                        label = "位置",
+                        label = "地址 / 位置",
                         icon = Icons.Default.Place,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -188,16 +203,14 @@ fun AddEditLodgingScreen(
                     StyledTextField(
                         value = state.reservationNumber,
                         onValueChange = viewModel::onReservationChange,
-                        label = "预订号",
+                        label = "订单 / 预订号",
                         icon = Icons.Default.ConfirmationNumber,
                         modifier = Modifier.fillMaxWidth()
                     )
                     StyledTextField(
                         value = state.price,
                         onValueChange = viewModel::onPriceChange,
-                        // Not a dollar sign over a price in euros: the currency the stay is in, by its
-                        // code, and a plain money icon.
-                        label = state.priceCurrency.takeIf { it.isNotBlank() }?.let { "价格 ($it)" } ?: "价格",
+                        label = state.priceCurrency.takeIf { it.isNotBlank() }?.let { "价格 ($it)" } ?: "价格 (CNY)",
                         icon = Icons.Outlined.Payments,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -205,7 +218,7 @@ fun AddEditLodgingScreen(
                     StyledTextField(
                         value = state.link,
                         onValueChange = viewModel::onLinkChange,
-                        label = "预订链接",
+                        label = "预订链接（可选）",
                         icon = Icons.Default.Link,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -213,10 +226,87 @@ fun AddEditLodgingScreen(
                     }
                     }
 
+                    // ── F2 国内住宿渐进式扩展字段（严禁出现身份证/护照号输入框） ──
+                    MiuixCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        cornerRadius = 18.dp,
+                        insideMargin = PaddingValues(16.dp),
+                    ) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { chinaExtExpanded = !chinaExtExpanded },
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    MiuixText(
+                                        text = "国内住宿扩展信息",
+                                        style = MiuixTheme.textStyles.body1,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MiuixTheme.colorScheme.onSurfaceContainer,
+                                    )
+                                    Spacer(modifier = Modifier.height(2.dp))
+                                    MiuixText(
+                                        text = "房型、前台电话、附近地铁车站与预订渠道",
+                                        style = MiuixTheme.textStyles.footnote1,
+                                        color = MiuixTheme.colorScheme.onSurfaceContainerVariant,
+                                    )
+                                }
+                                MiuixText(
+                                    text = if (chinaExtExpanded) "收起" else "展开填写",
+                                    style = MiuixTheme.textStyles.footnote1,
+                                    fontWeight = FontWeight.Medium,
+                                    color = MiuixTheme.colorScheme.primary,
+                                )
+                            }
+
+                            AnimatedVisibility(visible = chinaExtExpanded) {
+                                Column(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                                ) {
+                                    MiuixTextField(
+                                        value = state.roomType,
+                                        onValueChange = viewModel::onRoomTypeChange,
+                                        label = "房型（如 大床房含双早）",
+                                        singleLine = true,
+                                        modifier = Modifier.fillMaxWidth(),
+                                    )
+                                    MiuixTextField(
+                                        value = state.phone,
+                                        onValueChange = viewModel::onPhoneChange,
+                                        label = "联系电话（如 0877-0000000）",
+                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                                        singleLine = true,
+                                        modifier = Modifier.fillMaxWidth(),
+                                    )
+                                    MiuixTextField(
+                                        value = state.nearbyTransit,
+                                        onValueChange = viewModel::onNearbyTransitChange,
+                                        label = "附近地铁 / 车站（如 距地铁1号线步行5分钟）",
+                                        singleLine = true,
+                                        modifier = Modifier.fillMaxWidth(),
+                                    )
+                                    MiuixTextField(
+                                        value = state.bookingChannelNote,
+                                        onValueChange = viewModel::onBookingChannelNoteChange,
+                                        label = "预订渠道备注（如 携程预订，14:00后入住；勿填证件号）",
+                                        maxLines = 3,
+                                        modifier = Modifier.fillMaxWidth(),
+                                    )
+                                }
+                            }
+                        }
+                    }
+
                     StyledTextField(
                         value = state.description,
                         onValueChange = viewModel::onDescriptionChange,
-                        label = "笔记",
+                        label = "补充笔记",
                         icon = Icons.Default.Notes,
                         singleLine = false,
                         minLines = 4,
@@ -253,5 +343,6 @@ fun AddEditLodgingScreen(
             hostState = snackbarHostState,
             modifier = Modifier.align(Alignment.BottomCenter)
         )
+    }
     }
 }

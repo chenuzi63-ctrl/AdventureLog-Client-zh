@@ -5,10 +5,13 @@ import com.desarrollodroide.adventurelog.core.domain.usecase.GetCollectionDetail
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.desarrollodroide.adventurelog.core.common.Either
+import com.desarrollodroide.adventurelog.core.domain.repository.ChinaRepository
 import com.desarrollodroide.adventurelog.core.domain.usecase.CreateTransportationUseCase
 import com.desarrollodroide.adventurelog.core.domain.usecase.UpdateTransportationUseCase
 import com.desarrollodroide.adventurelog.core.domain.usecase.GetTransportationUseCase
 import com.desarrollodroide.adventurelog.core.domain.usecase.SearchLocationsUseCase
+import com.desarrollodroide.adventurelog.core.model.ChinaTripExtData
+import com.desarrollodroide.adventurelog.core.model.ChinaTripExtKind
 import com.desarrollodroide.adventurelog.core.model.GeocodeSearchResult
 import com.desarrollodroide.adventurelog.core.model.Transportation
 import com.desarrollodroide.adventurelog.feature.collections.ui.screens.addEditTransportation.data.TransportationFormData
@@ -25,6 +28,8 @@ data class AddEditTransportationUiState(
     val isSaved: Boolean = false,
     val errorMessage: String? = null,
     val existingTransportation: Transportation? = null,
+    val existingChinaExt: ChinaTripExtData.Transportation? = null,
+    val chinaExtLoaded: Boolean = false,
     val transportationTypes: List<String> = TransportationFormData.getDefaultTransportationTypes(),
     val locationSearchResults: List<GeocodeSearchResult> = emptyList(),
     val isSearchingLocation: Boolean = false,
@@ -43,7 +48,8 @@ class AddEditTransportationViewModel(
     private val existingTransportation: Transportation? = null,
     // Transportations belong to a collection; created without one they are orphaned and never
     // appear in the collection detail screen.
-    private val collectionId: String? = null
+    private val collectionId: String? = null,
+    private val chinaRepository: ChinaRepository? = null,
 ) : ViewModel() {
     
     private val _uiState = MutableStateFlow(AddEditTransportationUiState())
@@ -55,7 +61,12 @@ class AddEditTransportationViewModel(
             // back every field as it was when the collection was opened (measured).
             loadTransportation(transportationId)
         } else if (existingTransportation != null) {
-            _uiState.value = _uiState.value.copy(existingTransportation = existingTransportation)
+            _uiState.value = _uiState.value.copy(
+                existingTransportation = existingTransportation,
+                chinaExtLoaded = true,
+            )
+        } else {
+            _uiState.value = _uiState.value.copy(chinaExtLoaded = true)
         }
         collectionId?.takeIf { it.isNotBlank() }?.let(::loadCollectionDates)
     }
@@ -79,7 +90,7 @@ class AddEditTransportationViewModel(
     }
     
     private fun loadTransportation(transportationId: String) {
-        _uiState.value = _uiState.value.copy(isLoading = true, errorMessage = null)
+        _uiState.value = _uiState.value.copy(isLoading = true, errorMessage = null, chinaExtLoaded = false)
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isLoading = true)
             
@@ -87,13 +98,20 @@ class AddEditTransportationViewModel(
                 is Either.Left -> {
                     _uiState.value = _uiState.value.copy(
                         isLoading = false,
-                        errorMessage = "Failed to load transportation: ${result.value}"
+                        chinaExtLoaded = true,
+                        errorMessage = "加载交通记录失败：${result.value}"
                     )
                 }
                 is Either.Right -> {
+                    val chinaExt = (chinaRepository?.getTripExt(
+                        kind = ChinaTripExtKind.TRANSPORTATION,
+                        id = transportationId,
+                    ) as? Either.Right)?.value?.data as? ChinaTripExtData.Transportation
                     _uiState.value = _uiState.value.copy(
                         isLoading = false,
-                        existingTransportation = result.value
+                        existingTransportation = result.value,
+                        existingChinaExt = chinaExt,
+                        chinaExtLoaded = true,
                     )
                     result.value.collection?.takeIf { it.isNotBlank() }?.let(::loadCollectionDates)
                 }
@@ -104,7 +122,7 @@ class AddEditTransportationViewModel(
     fun saveTransportation(formData: TransportationFormData) {
         // The form let an arrival before the departure through, and the server kept it.
         if (TransportDates.arrivesBeforeDeparting(formData.departureDate, formData.arrivalDate)) {
-            _uiState.value = _uiState.value.copy(errorMessage = "The arrival can't be before the departure.")
+            _uiState.value = _uiState.value.copy(errorMessage = "到达时间不能早于出发时间。")
             return
         }
         viewModelScope.launch {
@@ -121,6 +139,7 @@ class AddEditTransportationViewModel(
                 )
             }
             
+            val codeToSave = if (formData.chinaMode.showsCode) formData.flightNumber.trim() else ""
             val result = if (transportationId != null) {
                 updateTransportationUseCase(
                     transportationId = transportationId,
@@ -135,7 +154,7 @@ class AddEditTransportationViewModel(
                     arrivalDate = formData.arrivalDate,
                     departureTimezone = formData.departureTimezone,
                     arrivalTimezone = formData.arrivalTimezone,
-                    flightNumber = formData.flightNumber,
+                    flightNumber = codeToSave,
                     distance = formData.distance,
                     originLatitude = formData.originLatitude,
                     originLongitude = formData.originLongitude,
@@ -158,7 +177,7 @@ class AddEditTransportationViewModel(
                     arrivalDate = formData.arrivalDate,
                     departureTimezone = formData.departureTimezone,
                     arrivalTimezone = formData.arrivalTimezone,
-                    flightNumber = formData.flightNumber,
+                    flightNumber = codeToSave,
                     distance = formData.distance,
                     originLatitude = formData.originLatitude,
                     originLongitude = formData.originLongitude,
@@ -179,6 +198,29 @@ class AddEditTransportationViewModel(
                     )
                 }
                 is Either.Right -> {
+                    val savedTransportation = result.value
+                    val repo = chinaRepository
+                    if (repo != null) {
+                        val extPayload = formData.toChinaTransportationExtData(_uiState.value.existingChinaExt)
+                        when (val extResult = repo.patchTripExt(
+                            kind = ChinaTripExtKind.TRANSPORTATION,
+                            id = savedTransportation.id,
+                            data = extPayload,
+                        )) {
+                            is Either.Left -> {
+                                _uiState.value = _uiState.value.copy(
+                                    isLoading = false,
+                                    errorMessage = "交通主体已保存，但国内扩展信息保存失败，请重试。"
+                                )
+                                return@launch
+                            }
+                            is Either.Right -> {
+                                _uiState.value = _uiState.value.copy(
+                                    existingChinaExt = extResult.value.data as? ChinaTripExtData.Transportation,
+                                )
+                            }
+                        }
+                    }
                     _uiState.value = _uiState.value.copy(
                         isLoading = false,
                         isSaved = true
