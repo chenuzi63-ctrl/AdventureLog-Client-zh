@@ -278,7 +278,7 @@ class ChinaRepositoryImpl(
         kind: String,
     ): Either<ApiResponse, List<TransportLineRecord>> = withContext(ioDispatcher) {
         safeCall("getTransportFootprints") {
-            chinaApi.getTransportFootprints(kind).toDomain()
+            chinaApi.getTransportFootprints(kind.trim()).toDomain()
         }
     }
 

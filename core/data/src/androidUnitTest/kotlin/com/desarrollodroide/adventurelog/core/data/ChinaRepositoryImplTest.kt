@@ -725,7 +725,7 @@ class ChinaRepositoryImplTest {
         val rail = assertIs<Either.Right<List<TransportLineRecord>>>(
             repo.getTransportFootprints(" rail_line "),
         ).value.single()
-        assertEquals(" rail_line ", api.lastTransportKind)
+        assertEquals("rail_line", api.lastTransportKind)
         assertEquals("HSR_JINGHU", rail.code)
         assertEquals("rail_line", rail.kind)
         assertEquals("北京", rail.startCity)
