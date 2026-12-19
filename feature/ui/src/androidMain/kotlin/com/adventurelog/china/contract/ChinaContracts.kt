@@ -129,3 +129,38 @@ data class ScenicSpotItemUiModel(
     val checkedIn: Boolean = false,
     val checkInDateText: String? = null,
 )
+
+// ── 第 4 批（F2 住宿 / 景区预约扩展详情 / F3 高铁线路 & 国道打卡 / F3 年度足迹分享长图） ──
+
+@Serializable
+data class LodgingScenicExtUiModel(
+    val title: String,
+    val isLodging: Boolean,
+    val roomTypeOrHours: String? = null,
+    val phoneOrPlatform: String? = null,
+    val nearbyOrTicketNote: String? = null,
+    val reservationRequired: Boolean = false,
+    val reservationTimeText: String? = null,
+    val extraNote: String? = null,
+)
+
+@Serializable
+data class TransportLineItemUiModel(
+    val code: String,
+    val name: String,
+    val isHighSpeedRail: Boolean,
+    val subtitle: String,
+    val checkedIn: Boolean = false,
+    val checkInDateText: String? = null,
+)
+
+@Serializable
+data class AnnualFootprintPosterUiModel(
+    val year: Int,
+    val newProvincesCount: Int = 0,
+    val newCitiesCount: Int = 0,
+    val newScenicCount: Int = 0,
+    val newLinesCount: Int = 0,
+    val travelDays: Int = 0,
+    val topProvinces: List<String> = emptyList(),
+)
