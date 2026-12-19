@@ -6,6 +6,7 @@ import com.desarrollodroide.adventurelog.core.common.Either
 import com.desarrollodroide.adventurelog.core.data.cache.OfflineSnapshotCache
 import com.desarrollodroide.adventurelog.core.domain.repository.AccountDataCache
 import com.desarrollodroide.adventurelog.core.domain.repository.ChinaRepository
+import com.desarrollodroide.adventurelog.core.model.AnnualFootprintReport
 import com.desarrollodroide.adventurelog.core.model.ChinaHomeDashboard
 import com.desarrollodroide.adventurelog.core.model.ChinaPackingTemplate
 import com.desarrollodroide.adventurelog.core.model.ChinaPoiSearchResult
@@ -14,12 +15,24 @@ import com.desarrollodroide.adventurelog.core.model.ChinaTripExt
 import com.desarrollodroide.adventurelog.core.model.ChinaTripExtData
 import com.desarrollodroide.adventurelog.core.model.ChinaTripExtKind
 import com.desarrollodroide.adventurelog.core.model.ChinaWeather
+import com.desarrollodroide.adventurelog.core.model.FootprintCheckInRecord
+import com.desarrollodroide.adventurelog.core.model.FootprintCheckInRequest
+import com.desarrollodroide.adventurelog.core.model.FootprintSummary
+import com.desarrollodroide.adventurelog.core.model.ScenicSpotRecord
+import com.desarrollodroide.adventurelog.core.model.TransportLineRecord
+import com.desarrollodroide.adventurelog.core.model.TripBudgetSummary
+import com.desarrollodroide.adventurelog.core.model.TripBudgetUpdateRequest
+import com.desarrollodroide.adventurelog.core.model.TripExpense
+import com.desarrollodroide.adventurelog.core.model.TripExpenseCreateRequest
+import com.desarrollodroide.adventurelog.core.model.TripExpenseUpdateRequest
 import com.desarrollodroide.adventurelog.core.network.api.ChinaApi
 import com.desarrollodroide.adventurelog.core.network.ktor.HttpException
 import com.desarrollodroide.adventurelog.core.network.model.china.ChinaHomeDashboardDTO
 import com.desarrollodroide.adventurelog.core.network.model.china.ChinaPackingTemplatesResponseDTO
 import com.desarrollodroide.adventurelog.core.network.model.china.ChinaWeatherResponseDTO
+import com.desarrollodroide.adventurelog.core.network.model.china.FootprintSummaryDTO
 import com.desarrollodroide.adventurelog.core.network.model.china.toDomain
+import com.desarrollodroide.adventurelog.core.network.model.china.toDto
 import com.desarrollodroide.adventurelog.core.network.model.china.toJsonObject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -167,6 +180,132 @@ class ChinaRepositoryImpl(
         }
     }
 
+    // ── F4 旅行预算 ──
+
+    override suspend fun getTripBudget(tripId: String): Either<ApiResponse, TripBudgetSummary> =
+        withContext(ioDispatcher) {
+            safeCall("getTripBudget") {
+                chinaApi.getTripBudget(tripId).toDomain()
+            }
+        }
+
+    override suspend fun patchTripBudget(
+        tripId: String,
+        request: TripBudgetUpdateRequest,
+    ): Either<ApiResponse, TripBudgetSummary> = withContext(ioDispatcher) {
+        safeCall("patchTripBudget") {
+            chinaApi.patchTripBudget(tripId, request.toDto()).toDomain()
+        }
+    }
+
+    override suspend fun getTripExpenses(tripId: String): Either<ApiResponse, List<TripExpense>> =
+        withContext(ioDispatcher) {
+            safeCall("getTripExpenses") {
+                chinaApi.getTripExpenses(tripId).toDomain()
+            }
+        }
+
+    override suspend fun createTripExpense(
+        tripId: String,
+        request: TripExpenseCreateRequest,
+    ): Either<ApiResponse, TripExpense> = withContext(ioDispatcher) {
+        safeCall("createTripExpense") {
+            chinaApi.createTripExpense(tripId, request.toDto()).toDomain()
+        }
+    }
+
+    override suspend fun patchTripExpense(
+        tripId: String,
+        expenseId: String,
+        request: TripExpenseUpdateRequest,
+    ): Either<ApiResponse, TripExpense> = withContext(ioDispatcher) {
+        safeCall("patchTripExpense") {
+            chinaApi.patchTripExpense(tripId, expenseId, request.toDto()).toDomain()
+        }
+    }
+
+    override suspend fun deleteTripExpense(
+        tripId: String,
+        expenseId: String,
+    ): Either<ApiResponse, Unit> = withContext(ioDispatcher) {
+        safeCall("deleteTripExpense") {
+            chinaApi.deleteTripExpense(tripId, expenseId)
+        }
+    }
+
+    // ── F3 中国式足迹 ──
+
+    override suspend fun getFootprintSummary(): Either<ApiResponse, FootprintSummary> =
+        withContext(ioDispatcher) {
+            val result = safeCall("getFootprintSummary") {
+                val dto = chinaApi.getFootprintSummary()
+                snapshotCache?.put(
+                    FOOTPRINT_SUMMARY_KEY,
+                    dto,
+                    FootprintSummaryDTO.serializer(),
+                )
+                dto.toDomain()
+            }
+            if (result is Either.Left && result.value.isDegradableToCache()) {
+                val cached = snapshotCache?.get(
+                    FOOTPRINT_SUMMARY_KEY,
+                    FootprintSummaryDTO.serializer(),
+                    ttlMs = null,
+                )
+                if (cached != null) {
+                    logger.w { "Falling back to offline footprint summary snapshot" }
+                    return@withContext Either.Right(cached.toDomain())
+                }
+            }
+            result
+        }
+
+    override suspend fun getScenicFootprints(
+        level: String?,
+        province: String?,
+        checkedIn: Boolean?,
+    ): Either<ApiResponse, List<ScenicSpotRecord>> = withContext(ioDispatcher) {
+        safeCall("getScenicFootprints") {
+            chinaApi.getScenicFootprints(
+                level = level,
+                province = province,
+                checkedIn = checkedIn,
+            ).toDomain()
+        }
+    }
+
+    override suspend fun getTransportFootprints(
+        kind: String,
+    ): Either<ApiResponse, List<TransportLineRecord>> = withContext(ioDispatcher) {
+        safeCall("getTransportFootprints") {
+            chinaApi.getTransportFootprints(kind.trim()).toDomain()
+        }
+    }
+
+    override suspend fun createFootprintCheckIn(
+        request: FootprintCheckInRequest,
+    ): Either<ApiResponse, FootprintCheckInRecord> = withContext(ioDispatcher) {
+        safeCall("createFootprintCheckIn") {
+            chinaApi.createFootprintCheckIn(request.toDto()).toDomain()
+        }
+    }
+
+    override suspend fun deleteFootprintCheckIn(
+        checkInId: String,
+    ): Either<ApiResponse, Unit> = withContext(ioDispatcher) {
+        safeCall("deleteFootprintCheckIn") {
+            chinaApi.deleteFootprintCheckIn(checkInId)
+        }
+    }
+
+    override suspend fun getAnnualFootprintReport(
+        year: Int?,
+    ): Either<ApiResponse, AnnualFootprintReport> = withContext(ioDispatcher) {
+        safeCall("getAnnualFootprintReport") {
+            chinaApi.getAnnualFootprintReport(year).toDomain()
+        }
+    }
+
     override fun clearAccountData() {
         snapshotCache?.clearAll()
     }
@@ -201,6 +340,7 @@ class ChinaRepositoryImpl(
     companion object {
         const val HOME_DASHBOARD_KEY: String = "home_dashboard"
         const val PACKING_TEMPLATES_KEY: String = "packing_templates"
+        const val FOOTPRINT_SUMMARY_KEY: String = "footprint_summary"
         const val WEATHER_CACHE_TTL_MS: Long = 30L * 60L * 1000L
         const val PACKING_TEMPLATES_TTL_MS: Long = 24L * 60L * 60L * 1000L
 

@@ -188,3 +188,139 @@ data class ChinaTripExt(
     val kind: ChinaTripExtKind,
     val data: ChinaTripExtData,
 )
+
+// ── F4 旅行预算（币种固定 CNY，金额一律使用整数分 Long） ──
+
+data class TripBudgetCategoryStat(
+    val category: String,
+    val spentCents: Long,
+    val limitCents: Long? = null,
+    val remainingCents: Long? = null,
+    val isOverLimit: Boolean = false,
+)
+
+data class TripBudgetSummary(
+    val totalBudgetCents: Long = 0L,
+    val totalSpentCents: Long = 0L,
+    val remainingCents: Long = 0L,
+    val isOverBudget: Boolean = false,
+    val byCategory: List<TripBudgetCategoryStat> = emptyList(),
+    val categoryLimitsJson: Map<String, Long> = emptyMap(),
+    val note: String = "",
+    val updatedAt: String? = null,
+)
+
+data class TripExpense(
+    val id: String,
+    val title: String,
+    val amountCents: Long,
+    val category: String,
+    val spentDate: String,
+    val note: String = "",
+    val locationId: String? = null,
+)
+
+data class TripBudgetUpdateRequest(
+    val totalBudgetCents: Long? = null,
+    val categoryLimitsJson: Map<String, Long>? = null,
+    val note: String? = null,
+)
+
+data class TripExpenseCreateRequest(
+    val title: String,
+    val amountCents: Long,
+    val category: String,
+    val spentDate: String,
+    val note: String? = null,
+    val locationId: String? = null,
+)
+
+data class TripExpenseUpdateRequest(
+    val title: String? = null,
+    val amountCents: Long? = null,
+    val category: String? = null,
+    val spentDate: String? = null,
+    val note: String? = null,
+    val locationId: String? = null,
+    /** 为 true 时在 PATCH 请求体中显式发送 `"location_id": null`，用于解除地点关联。 */
+    val clearLocation: Boolean = false,
+)
+
+// ── F3 中国式足迹 ──
+
+data class FootprintSummary(
+    val provincesCount: Int = 0,
+    val provincesTotal: Int = 34,
+    val citiesCount: Int = 0,
+    val districtsCount: Int = 0,
+    val scenic5aCount: Int = 0,
+    val scenic4aCount: Int = 0,
+    val railLinesCount: Int = 0,
+    val nationalRoadsCount: Int = 0,
+    val litProvinceAdcodes: List<String> = emptyList(),
+)
+
+data class ScenicSpotRecord(
+    val id: String,
+    val name: String,
+    val level: String,
+    val provinceAdcode: String,
+    val cityAdcode: String? = null,
+    val regionText: String = "",
+    val checkedIn: Boolean = false,
+    val checkInId: String? = null,
+    val checkInDate: String? = null,
+) {
+    /** 景区目录编码，与服务端 `code` 一致。 */
+    val code: String get() = id
+}
+
+data class TransportLineRecord(
+    val code: String,
+    val name: String,
+    val kind: String,
+    val startCity: String? = null,
+    val endCity: String? = null,
+    val regionHint: String? = null,
+    val checkedIn: Boolean = false,
+    val checkInId: String? = null,
+    val checkInDate: String? = null,
+)
+
+data class FootprintTopProvince(
+    val adcode: String,
+    val name: String,
+    val visitDays: Int = 0,
+    val visitCount: Int = 0,
+)
+
+data class AnnualFootprintReport(
+    val year: Int,
+    val newProvincesCount: Int = 0,
+    val newCitiesCount: Int = 0,
+    val newDistrictsCount: Int = 0,
+    val newScenicCount: Int = 0,
+    val newLinesCount: Int = 0,
+    val travelDays: Int = 0,
+    val topProvinces: List<FootprintTopProvince> = emptyList(),
+)
+
+data class FootprintCheckInRequest(
+    val kind: String,
+    val targetCode: String,
+    val visitedDate: String? = null,
+    val note: String? = null,
+    val locationId: String? = null,
+)
+
+data class FootprintCheckInRecord(
+    val id: String,
+    val kind: String,
+    val targetCode: String,
+    val visitedDate: String,
+    val source: String = "manual",
+    val locationId: String? = null,
+    val note: String = "",
+    val createdAt: String? = null,
+    val updatedAt: String? = null,
+)
