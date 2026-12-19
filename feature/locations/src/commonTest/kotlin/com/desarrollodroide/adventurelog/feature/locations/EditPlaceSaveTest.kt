@@ -65,6 +65,8 @@ class EditPlaceSaveTest {
         override suspend fun getLocation(objectId: String): Either<ApiResponse, Location> = Either.Right(listCopy)
         override suspend fun fetchLocation(objectId: String): Either<ApiResponse, Location> = onServer
         val updated = mutableListOf<String>()
+        var updatedCurrency: String? = null
+        var createdCurrency: String? = null
         var created = 0
         var createdInto: List<String>? = null
         /** Holds a create on the wire, as the network does, until the test lets it through. */
@@ -74,7 +76,11 @@ class EditPlaceSaveTest {
             link: String, location: String, latitude: String?, longitude: String?, isPublic: Boolean,
             tags: List<String>, collections: List<String>?, visits: List<VisitFormData>, price: Double?,
             priceCurrency: String?
-        ): Either<ApiResponse, Location> = Either.Right(testLocation(name, id = adventureId)).also { updated += adventureId }
+        ): Either<ApiResponse, Location> {
+            updatedCurrency = priceCurrency
+            updated += adventureId
+            return Either.Right(testLocation(name, id = adventureId))
+        }
         override suspend fun createLocation(
             name: String, description: String, category: Category, rating: Double, link: String,
             location: String, latitude: String?, longitude: String?, isPublic: Boolean,
@@ -83,6 +89,7 @@ class EditPlaceSaveTest {
         ): Either<ApiResponse, Location> {
             createGate?.await()
             createdInto = collectionIds
+            createdCurrency = priceCurrency
             return Either.Right(testLocation(name, id = "new${++created}"))
         }
     }
@@ -250,6 +257,39 @@ class EditPlaceSaveTest {
         testScheduler.advanceUntilIdle()
 
         assertEquals(listOf("saved-a.jpg"), photos.madePrimary)
+    }
+
+    @Test
+    fun `editing an old currency initializes and saves CNY`() = runTest(dispatcher) {
+        val place = testLocation("QA_Place", id = "p1").copy(price = 80.0, priceCurrency = "EUR")
+        val server = Server(Either.Right(place), place)
+        val vm = viewModel(server)
+        testScheduler.advanceUntilIdle()
+        val form = locationFormOf(place, defaultCurrency = "EUR")
+
+        assertEquals("CNY", form.priceCurrency)
+        vm.saveLocation(form.copy(priceCurrency = "EUR"))
+        testScheduler.advanceUntilIdle()
+
+        assertEquals("CNY", server.updatedCurrency)
+    }
+
+    @Test
+    fun `creating a place always sends CNY even for a stale form`() = runTest(dispatcher) {
+        val server = Server(Either.Left(ApiResponse.HttpError), testLocation("unused"))
+        val vm = viewModel(server, adventureId = null)
+        testScheduler.advanceUntilIdle()
+        val staleForm = LocationFormData(
+            name = "QA_Place_CNY",
+            category = testCategory("Nature"),
+            price = "80",
+            priceCurrency = "USD",
+        )
+
+        vm.saveLocation(staleForm)
+        testScheduler.advanceUntilIdle()
+
+        assertEquals("CNY", server.createdCurrency)
     }
 
     @Test

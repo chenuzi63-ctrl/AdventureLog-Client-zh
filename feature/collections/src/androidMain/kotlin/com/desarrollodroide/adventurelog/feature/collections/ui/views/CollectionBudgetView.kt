@@ -262,6 +262,9 @@ fun CollectionBudgetOverlays(
         title = "设置行程总预算",
         onDismissRequest = actions.onDismissBudgetEditor,
     ) {
+        val budgetSheetKey = state.showBudgetEditor
+        var budgetYuan by remember(budgetSheetKey) { mutableStateOf(state.budgetInputYuan) }
+        var budgetNote by remember(budgetSheetKey) { mutableStateOf(state.budgetNoteInput) }
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -274,16 +277,16 @@ fun CollectionBudgetOverlays(
                 color = colorScheme.onSurfaceContainerVariant,
             )
             TextField(
-                value = state.budgetInputYuan,
-                onValueChange = actions.onBudgetYuanChange,
+                value = budgetYuan,
+                onValueChange = { budgetYuan = it },
                 label = "总预算金额（元，如 5000 或 3680.50）",
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
             TextField(
-                value = state.budgetNoteInput,
-                onValueChange = actions.onBudgetNoteChange,
+                value = budgetNote,
+                onValueChange = { budgetNote = it },
                 label = "预算备注（如 含往返高铁与四晚民宿，可选）",
                 maxLines = 3,
                 modifier = Modifier.fillMaxWidth(),
@@ -302,7 +305,11 @@ fun CollectionBudgetOverlays(
                 )
                 TextButton(
                     text = if (state.isSaving) "保存中…" else "保存预算",
-                    onClick = actions.onSaveBudget,
+                    onClick = {
+                        actions.onBudgetYuanChange(budgetYuan)
+                        actions.onBudgetNoteChange(budgetNote)
+                        actions.onSaveBudget()
+                    },
                     enabled = !state.isSaving,
                     modifier = Modifier.weight(1f),
                     minHeight = 46.dp,
@@ -318,6 +325,10 @@ fun CollectionBudgetOverlays(
         title = if (state.editingExpense == null) "记一笔费用" else "编辑费用明细",
         onDismissRequest = actions.onDismissExpenseEditor,
     ) {
+        val expenseSheetKey = state.showExpenseEditor to state.editingExpense?.id
+        var expenseTitle by remember(expenseSheetKey) { mutableStateOf(state.expenseTitleInput) }
+        var expenseAmount by remember(expenseSheetKey) { mutableStateOf(state.expenseAmountYuanInput) }
+        var expenseNote by remember(expenseSheetKey) { mutableStateOf(state.expenseNoteInput) }
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -326,15 +337,15 @@ fun CollectionBudgetOverlays(
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             TextField(
-                value = state.expenseTitleInput,
-                onValueChange = actions.onExpenseTitleChange,
+                value = expenseTitle,
+                onValueChange = { expenseTitle = it },
                 label = "费用名称（如 高铁二等座 / 故宫门票 / 晚餐火锅）",
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
             TextField(
-                value = state.expenseAmountYuanInput,
-                onValueChange = actions.onExpenseAmountChange,
+                value = expenseAmount,
+                onValueChange = { expenseAmount = it },
                 label = "金额（元，人民币 CNY，如 128.50）",
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 singleLine = true,
@@ -443,8 +454,8 @@ fun CollectionBudgetOverlays(
             }
 
             TextField(
-                value = state.expenseNoteInput,
-                onValueChange = actions.onExpenseNoteChange,
+                value = expenseNote,
+                onValueChange = { expenseNote = it },
                 label = "备注（可选）",
                 maxLines = 2,
                 modifier = Modifier.fillMaxWidth(),
@@ -475,7 +486,12 @@ fun CollectionBudgetOverlays(
                 )
                 TextButton(
                     text = if (state.isSaving) "保存中…" else "保存费用",
-                    onClick = actions.onSaveExpense,
+                    onClick = {
+                        actions.onExpenseTitleChange(expenseTitle)
+                        actions.onExpenseAmountChange(expenseAmount)
+                        actions.onExpenseNoteChange(expenseNote)
+                        actions.onSaveExpense()
+                    },
                     enabled = !state.isSaving,
                     modifier = Modifier.weight(1f),
                     minHeight = 46.dp,

@@ -81,12 +81,9 @@ class AddEditAdventureViewModel(
     private val _uiState = MutableStateFlow(AddEditAdventureUiState())
     val uiState: StateFlow<AddEditAdventureUiState> = _uiState.asStateFlow()
 
-    /**
-     * The account's preferred currency, which the web uses to pre-fill the money field on a new
-     * item. Falls back to the shared default before the session has loaded.
-     */
+    /** 国内版不再继承账号的旧币种配置。 */
     val defaultCurrency: String
-        get() = userRepository.activeSession?.defaultCurrency ?: Currencies.DEFAULT
+        get() = Currencies.DEFAULT
     
     init {
         loadCategories()
@@ -196,7 +193,7 @@ class AddEditAdventureViewModel(
                     isPublic = formData.isPublic,
                     tags = formData.tags,
                     price = formData.price.toDoubleOrNull(),
-                    priceCurrency = formData.priceCurrency
+                    priceCurrency = Currencies.DEFAULT
                 )
             } else {
                 val category = formData.category
@@ -221,7 +218,7 @@ class AddEditAdventureViewModel(
                     tags = formData.tags,
                     visits = formData.visits,
                     price = formData.price.toDoubleOrNull(),
-                    priceCurrency = formData.priceCurrency,
+                    priceCurrency = Currencies.DEFAULT,
                     collectionIds = listOfNotNull(intoCollectionId?.takeIf { it.isNotBlank() })
                 )
             }

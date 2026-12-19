@@ -41,7 +41,7 @@ fun locationFormOf(
             category = existingLocation.category,
             rating = existingLocation.rating?.toInt() ?: 0,
             price = existingLocation.price?.let(Currencies::formatAmount) ?: "",
-            priceCurrency = existingLocation.priceCurrency ?: Currencies.DEFAULT,
+            priceCurrency = Currencies.DEFAULT,
             link = existingLocation.link ?: "",
             location = existingLocation.location ?: "",
             latitude = existingLocation.latitude,
@@ -63,9 +63,7 @@ fun locationFormOf(
             // No category is chosen for a new place, as on the web: the one this used to pick was
             // read before the categories had loaded, so it was always none anyway.
             category = null,
-            // The web pre-fills money fields with the account's preferred currency; a new
-            // location that always said USD would make every European price wrong by
-            // default.
-            priceCurrency = defaultCurrency
+            // 国内版价格统一使用人民币，不能继承旧账号配置中的 USD/EUR。
+            priceCurrency = Currencies.DEFAULT
         )
     }
