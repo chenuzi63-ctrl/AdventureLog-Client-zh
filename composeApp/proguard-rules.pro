@@ -1,44 +1,137 @@
-# R8 rules for the release build.
+# R8 / ProGuard rules for the Release APK build.
 #
-# Most libraries here ship their own consumer rules; what follows covers the cases those cannot
-# know about - chiefly anything reached by reflection or by generated code whose entry point R8
-# cannot see from the call graph.
+# Preserves reflection, JNI bridges, ServiceLoader targets, Koin KClass identities,
+# kotlinx.serialization metadata, MapLibre FFI/Android callbacks, and Miuix 0.9.4 components.
+
+# --- General attributes & crash stacktrace readability -------------------------------------
+-keepattributes *Annotation*, InnerClasses, EnclosingMethod, Signature, RuntimeVisibleAnnotations, RuntimeInvisibleAnnotations, AnnotationDefault, SourceFile, LineNumberTable
+-renamesourcefileattribute SourceFile
+
+-keep @androidx.annotation.Keep class * { *; }
+-keepclassmembers class * {
+    @androidx.annotation.Keep *;
+}
 
 # --- kotlinx.serialization -----------------------------------------------------------------
-# Serializers are generated as nested $$serializer classes and looked up by name. R8 sees no
-# reference to them from application code, so without this it strips every one of them and the
-# app fails at the first API response.
--keepattributes *Annotation*, InnerClasses, Signature, RuntimeVisibleAnnotations, AnnotationDefault
--keepclassmembers class **$$serializer { *; }
+# Generated $$serializer nested classes, Companion.serializer() entry points, and Serializable
+# enums/hierarchies looked up reflectively or through descriptor metadata.
+-keepclassmembers class **$$serializer {
+    *;
+}
 -keepclasseswithmembers class * {
     kotlinx.serialization.KSerializer serializer(...);
 }
--if @kotlinx.serialization.Serializable class *
+-if @kotlinx.serialization.Serializable class **
 -keepclassmembers class <1> {
     static <1>$Companion Companion;
+    public static kotlinx.serialization.KSerializer serializer(...);
 }
+-if @kotlinx.serialization.Serializable class ** {
+    static **$* *;
+}
+-keepclassmembers class <2>$<3> {
+    kotlinx.serialization.KSerializer serializer(...);
+}
+-if @kotlinx.serialization.Serializable class ** {
+    public static **[] values();
+    public static ** valueOf(java.lang.String);
+}
+-keepclassmembers class <1> {
+    public static <1>[] values();
+    public static <1> valueOf(java.lang.String);
+}
+-keep,includedescriptorclasses class com.desarrollodroide.adventurelog.**$$serializer { *; }
+-keep,includedescriptorclasses class com.adventurelog.china.**$$serializer { *; }
 -dontnote kotlinx.serialization.**
+-dontwarn kotlinx.serialization.**
 
-# --- Ktor ----------------------------------------------------------------------------------
-# The client resolves engines through a ServiceLoader; the ones we do not bundle would otherwise
-# be reported as missing.
+# Application serializable contracts, DTOs, domain models, offline cache envelopes, and Nav3 keys
+-keep @kotlinx.serialization.Serializable class com.adventurelog.china.** { *; }
+-keep @kotlinx.serialization.Serializable class com.desarrollodroide.adventurelog.** { *; }
+-keep class com.adventurelog.china.contract.** { *; }
+-keep class com.desarrollodroide.adventurelog.core.model.** { *; }
+-keep class com.desarrollodroide.adventurelog.core.network.** { *; }
+-keep class com.desarrollodroide.adventurelog.core.data.cache.OfflineSnapshot { *; }
+-keep class com.desarrollodroide.adventurelog.core.data.cache.OfflineSnapshot$** { *; }
+-keep class com.desarrollodroide.adventurelog.feature.locations.ui.screens.addEdit.data.** { *; }
+
+# --- Ktor Client, OkHttp & Coroutines ------------------------------------------------------
+# Ktor resolves HTTP engines via ServiceLoader; OkHttp references optional JVM TLS providers.
+-keep class io.ktor.client.engine.** { *; }
+-keep class * implements io.ktor.client.HttpClientEngineContainer { *; }
+-keep class * implements io.ktor.client.engine.HttpClientEngineFactory { *; }
+-keepclassmembers class io.ktor.** {
+    volatile <fields>;
+}
 -dontwarn io.ktor.**
 -dontwarn org.slf4j.**
--keepnames class io.ktor.client.engine.** { *; }
+-dontwarn kotlinx.io.**
 
-# --- Koin ----------------------------------------------------------------------------------
-# Resolution happens through reified generics at the call site, so nothing needs keeping by name.
+-keepnames class okhttp3.internal.publicsuffix.PublicSuffixDatabase
+-dontwarn okhttp3.**
+-dontwarn okio.**
+-dontwarn org.conscrypt.**
+-dontwarn org.bouncycastle.**
+-dontwarn org.openjsse.**
+
+-keepnames class kotlinx.coroutines.internal.MainDispatcherFactory {}
+-keepnames class kotlinx.coroutines.CoroutineExceptionHandler {}
+-keepclassmembers class kotlinx.coroutines.** {
+    volatile <fields>;
+}
+-dontwarn kotlinx.coroutines.**
+
+# Coil 3 Ktor network fetcher & decoder ServiceLoader targets
+-keep class * implements coil3.util.FetcherServiceLoaderTarget { *; }
+-keep class * implements coil3.util.DecoderServiceLoaderTarget { *; }
+-dontwarn coil3.**
+
+# --- Koin Dependency Injection -------------------------------------------------------------
+# Keep Koin runtime intact and prevent R8 horizontal class merging from collapsing distinct
+# ViewModels, UseCases, or Repositories onto the same KClass key in Koin's registry.
+-keep class org.koin.** { *; }
+-keep class * extends androidx.lifecycle.ViewModel {
+    <init>(...);
+}
+-keepnames class * extends androidx.lifecycle.ViewModel
+-keepnames class * implements org.koin.core.component.KoinComponent
+-keepnames class com.desarrollodroide.adventurelog.core.domain.usecase.**
+-keepnames class com.desarrollodroide.adventurelog.core.domain.repository.**
+-keepnames class com.desarrollodroide.adventurelog.core.data.**
 -dontwarn org.koin.**
 
-# --- Coroutines ----------------------------------------------------------------------------
--dontwarn kotlinx.coroutines.**
--keepclassmembers class kotlinx.coroutines.** { volatile <fields>; }
+# --- MapLibre Android SDK & MapLibre Compose / Native FFI ----------------------------------
+# Keep all JNI native method bindings, FFI bridges, rustls platform verifier callbacks,
+# GeoJSON spatialk serializers, and MapLibre SDK classes.
+-keepclasseswithmembernames,includedescriptorclasses class * {
+    native <methods>;
+}
+-keep,includedescriptorclasses class org.maplibre.nativeffi.** { *; }
+-keep,includedescriptorclasses class org.maplibre.compose.mlnffi.** { *; }
+-keep class org.maplibre.compose.** { *; }
+-keep class org.maplibre.spatialk.** { *; }
+-keep class org.maplibre.android.** { *; }
+-keep class org.maplibre.geojson.** { *; }
+-dontwarn org.maplibre.**
 
-# --- Compose -------------------------------------------------------------------------------
+# --- Miuix 0.9.4 (UI, Preference, Blur, Squircle, Shader) & Compose ------------------------
+# Protect miuix-blur, miuix-squircle, AGSL RuntimeShader / RenderEffect interop, and core UI
+# components while still allowing R8 to tree-shake unused extended vector icons in miuix-icons.
+-keep class top.yukonga.miuix.kmp.blur.** { *; }
+-keep class top.yukonga.miuix.kmp.squircle.** { *; }
+-keep class top.yukonga.miuix.kmp.shader.** { *; }
+-keep class top.yukonga.miuix.kmp.basic.** { *; }
+-keep class top.yukonga.miuix.kmp.preference.** { *; }
+-keep class top.yukonga.miuix.kmp.theme.** { *; }
+-keep class top.yukonga.miuix.kmp.overlay.** { *; }
+-keep class top.yukonga.miuix.kmp.popup.** { *; }
+-keep class top.yukonga.miuix.kmp.window.** { *; }
+-keep class top.yukonga.miuix.kmp.layout.** { *; }
+-keep class top.yukonga.miuix.kmp.menu.** { *; }
+-keep class top.yukonga.miuix.kmp.anim.** { *; }
+-keep class top.yukonga.miuix.kmp.color.** { *; }
+-keep class top.yukonga.miuix.kmp.interfaces.** { *; }
+-keep class top.yukonga.miuix.kmp.utils.** { *; }
+-keepnames class top.yukonga.miuix.kmp.icon.**
+-dontwarn top.yukonga.miuix.kmp.**
 -dontwarn androidx.compose.**
-
-# --- Our own models ------------------------------------------------------------------------
-# Everything crossing the network boundary, kept whole rather than trusting the annotation rules
-# above to catch every shape (sealed hierarchies and generic wrappers are the awkward ones).
--keep class com.desarrollodroide.adventurelog.core.model.** { *; }
--keep class com.desarrollodroide.adventurelog.core.network.model.** { *; }
