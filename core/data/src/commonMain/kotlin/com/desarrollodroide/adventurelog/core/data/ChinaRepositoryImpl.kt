@@ -27,7 +27,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.io.IOException
 
 /**
- * Repository bridging [ChinaApi] (`/api/china/*`) with [OfflineSnapshotCache] for weak-network
+ * Repository bridging [ChinaApi] (`/api/china/` endpoints) with [OfflineSnapshotCache] for weak-network
  * resilience and [AccountDataCache] so sign-out wipes persisted snapshots cleanly.
  */
 class ChinaRepositoryImpl(
