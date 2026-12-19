@@ -74,7 +74,13 @@ class AccountCachesTest {
         val caches = koin.getAll<AccountDataCache>().map { it::class.simpleName.orEmpty() }.sorted()
 
         assertEquals(
-            listOf("AdventuresRepositoryImpl", "CollectionsRepositoryImpl", "CountriesRepositoryImpl", "UserRepositoryImpl"),
+            listOf(
+                "AdventuresRepositoryImpl",
+                "ChinaRepositoryImpl",
+                "CollectionsRepositoryImpl",
+                "CountriesRepositoryImpl",
+                "UserRepositoryImpl"
+            ),
             caches
         )
     }

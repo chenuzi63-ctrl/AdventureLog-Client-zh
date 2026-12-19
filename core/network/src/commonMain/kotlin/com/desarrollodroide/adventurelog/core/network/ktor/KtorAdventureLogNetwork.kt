@@ -61,9 +61,11 @@ import com.desarrollodroide.adventurelog.core.network.model.response.CountryDTO
 import com.desarrollodroide.adventurelog.core.network.model.response.RegionDTO
 import com.desarrollodroide.adventurelog.core.network.model.response.VisitedCityDTO
 import com.desarrollodroide.adventurelog.core.network.model.response.VisitedRegionDTO
+import com.desarrollodroide.adventurelog.core.network.api.ChinaApi
 import com.desarrollodroide.adventurelog.core.network.api.ContentApi
 import com.desarrollodroide.adventurelog.core.network.api.CountriesApi
 import com.desarrollodroide.adventurelog.core.network.api.GeocodingApi
+import com.desarrollodroide.adventurelog.core.network.ktor.api.KtorChinaApi
 import com.desarrollodroide.adventurelog.core.network.ktor.api.KtorContentApi
 import com.desarrollodroide.adventurelog.core.network.ktor.api.KtorCountriesApi
 import com.desarrollodroide.adventurelog.core.network.ktor.api.KtorGeocodingApi
@@ -267,6 +269,14 @@ class KtorAdventureLogNetwork(
         )
     }
     
+    override val chinaApi: ChinaApi by lazy {
+        KtorChinaApi(
+            httpClient = adventurelogClient,
+            sessionProvider = { SessionInfo(baseUrl ?: "", sessionToken) },
+            json = json,
+        )
+    }
+
     private val contentDataSource: ContentApi by lazy {
         KtorContentApi(
             httpClient = adventurelogClient,

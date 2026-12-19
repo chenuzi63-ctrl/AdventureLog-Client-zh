@@ -26,11 +26,19 @@ import com.desarrollodroide.adventurelog.core.network.model.response.UserStatsDT
 import com.desarrollodroide.adventurelog.core.network.model.response.VisitedCityDTO
 import com.desarrollodroide.adventurelog.core.network.model.response.VisitedRegionDTO
 import com.desarrollodroide.adventurelog.core.network.model.response.CalendarEventsDTO
+import com.desarrollodroide.adventurelog.core.network.api.ChinaApi
 import com.desarrollodroide.adventurelog.core.network.model.response.SearchResultsDTO
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 
 interface AdventureLogNetwork {
+
+    /**
+     * China-edition extension API mounted at `/api/china/`, reusing this client's session and
+     * CSRF interceptor.
+     */
+    val chinaApi: ChinaApi
+        get() = throw NotImplementedError("ChinaApi is not implemented by this network client")
 
     /**
      * Whether the signed-in server's place list says which country each place is in: 0.13 does,
