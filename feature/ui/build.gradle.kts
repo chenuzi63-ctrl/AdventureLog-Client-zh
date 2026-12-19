@@ -28,8 +28,8 @@ kotlin {
             // The app's map (AppMap) and its MapLibre backend.
             implementation(libs.maplibre.compose)
             implementation(libs.maplibre.compose.runtime.opengl)
-            // Raster basemaps are written as MapLibre style documents.
-            implementation(libs.kotlinx.serialization.json)
+            // Raster basemaps and China contract models exposed to downstream modules.
+            api(libs.kotlinx.serialization.json)
             // Miuix 0.9.4 UI base exposed to downstream Android feature modules.
             api(libs.miuix.ui)
             api(libs.miuix.preference)

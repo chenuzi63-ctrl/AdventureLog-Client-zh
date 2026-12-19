@@ -9,6 +9,7 @@ kotlin {
             api(projects.core.domain)
             implementation(projects.core.model)
             api(projects.core.network)
+            api(libs.kotlinx.serialization.json)
             implementation("com.russhwolf:multiplatform-settings:1.3.0")
             implementation("com.russhwolf:multiplatform-settings-no-arg:1.3.0")
             implementation(libs.multiplatform.paging.common)
