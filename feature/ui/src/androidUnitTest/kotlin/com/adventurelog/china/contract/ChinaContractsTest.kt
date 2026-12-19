@@ -139,4 +139,89 @@ class ChinaContractsTest {
         assertNull(spot.checkInDateText)
         assertEquals(spot, json.decodeFromString<ScenicSpotItemUiModel>(json.encodeToString(spot)))
     }
+
+    @Test
+    fun batch4ModelsRoundTripAndDefaults() {
+        val lodgingExtMinimal = LodgingScenicExtUiModel(
+            title = "丽江古城漫心酒店",
+            isLodging = true,
+        )
+        assertFalse(lodgingExtMinimal.reservationRequired)
+        assertNull(lodgingExtMinimal.roomTypeOrHours)
+        assertNull(lodgingExtMinimal.phoneOrPlatform)
+        assertNull(lodgingExtMinimal.nearbyOrTicketNote)
+        assertNull(lodgingExtMinimal.reservationTimeText)
+        assertNull(lodgingExtMinimal.extraNote)
+        assertEquals(
+            lodgingExtMinimal,
+            json.decodeFromString<LodgingScenicExtUiModel>(json.encodeToString(lodgingExtMinimal)),
+        )
+
+        val lodgingExtFull = LodgingScenicExtUiModel(
+            title = "故宫博物院",
+            isLodging = false,
+            roomTypeOrHours = "08:30–17:00（周一闭馆）",
+            phoneOrPlatform = "官方小程序「故宫博物院」",
+            nearbyOrTicketNote = "旺季门票 60 元，淡季 40 元",
+            reservationRequired = true,
+            reservationTimeText = "提前 7 天 20:00 放票",
+            extraNote = "午门入院，神武门出院",
+        )
+        assertEquals(
+            lodgingExtFull,
+            json.decodeFromString<LodgingScenicExtUiModel>(json.encodeToString(lodgingExtFull)),
+        )
+
+        val transportLineMinimal = TransportLineItemUiModel(
+            code = "G318",
+            name = "318 国道",
+            isHighSpeedRail = false,
+            subtitle = "川藏南线",
+        )
+        assertFalse(transportLineMinimal.checkedIn)
+        assertNull(transportLineMinimal.checkInDateText)
+        assertEquals(
+            transportLineMinimal,
+            json.decodeFromString<TransportLineItemUiModel>(json.encodeToString(transportLineMinimal)),
+        )
+
+        val transportLineFull = TransportLineItemUiModel(
+            code = "HSR_JINGHU",
+            name = "京沪高铁",
+            isHighSpeedRail = true,
+            subtitle = "北京南 ↔ 上海虹桥",
+            checkedIn = true,
+            checkInDateText = "2026-10-02",
+        )
+        assertEquals(
+            transportLineFull,
+            json.decodeFromString<TransportLineItemUiModel>(json.encodeToString(transportLineFull)),
+        )
+
+        val posterMinimal = AnnualFootprintPosterUiModel(year = 2026)
+        assertEquals(0, posterMinimal.newProvincesCount)
+        assertEquals(0, posterMinimal.newCitiesCount)
+        assertEquals(0, posterMinimal.newScenicCount)
+        assertEquals(0, posterMinimal.newLinesCount)
+        assertEquals(0, posterMinimal.travelDays)
+        assertEquals(emptyList<String>(), posterMinimal.topProvinces)
+        assertEquals(
+            posterMinimal,
+            json.decodeFromString<AnnualFootprintPosterUiModel>(json.encodeToString(posterMinimal)),
+        )
+
+        val posterFull = AnnualFootprintPosterUiModel(
+            year = 2026,
+            newProvincesCount = 5,
+            newCitiesCount = 12,
+            newScenicCount = 18,
+            newLinesCount = 4,
+            travelDays = 26,
+            topProvinces = listOf("云南省", "四川省", "北京市"),
+        )
+        assertEquals(
+            posterFull,
+            json.decodeFromString<AnnualFootprintPosterUiModel>(json.encodeToString(posterFull)),
+        )
+    }
 }
