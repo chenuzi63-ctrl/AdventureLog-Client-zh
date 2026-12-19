@@ -79,14 +79,16 @@ android {
         versionCode = (findProperty("versionCode") as String).toInt()
         versionName = findProperty("versionName") as String
     }
+    androidResources {
+        // Strip unused transitive AndroidX / Material translations, keeping only Simplified Chinese
+        // (and AAPT2's unqualified default fallback table).
+        localeFilters += listOf("zh", "zh-rCN")
+    }
     // Single GMS-free Android distribution flavor powered exclusively by MapLibre.
     flavorDimensions += "distribution"
     productFlavors {
         create("fdroid") {
             dimension = "distribution"
-            ndk {
-                abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64")
-            }
         }
     }
     packaging {
@@ -95,9 +97,9 @@ android {
         }
     }
     // The keystore never lives in this repository. CI writes it from a secret and passes the
-    // credentials as environment variables; a machine without them simply builds unsigned, so a
-    // clone still compiles for anyone who is not publishing.
-    val keystorePath: String? = System.getenv("KEYSTORE_PATH")
+    // credentials as environment variables; when absent, release falls back to the debug signing
+    // config so CI/local release APKs can be installed directly on devices for 120Hz verification.
+    val keystorePath: String? = System.getenv("KEYSTORE_PATH")?.takeIf { it.isNotBlank() }
 
     signingConfigs {
         if (keystorePath != null) {
@@ -115,18 +117,27 @@ android {
             applicationIdSuffix = ".debug"
             versionNameSuffix = "-DEBUG"
             resValue("string", "app_name", "AdventureLog (Dev)")
+            ndk {
+                abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64")
+            }
         }
         getByName("release") {
             // Play flagged both consequences of leaving this off: no mapping file for crash
             // reports, and a download larger than it needs to be.
             isMinifyEnabled = true
             isShrinkResources = true
+            ndk {
+                // Keep 64-bit ARM only for release, cutting armeabi-v7a and x86_64 native .so bloat.
+                abiFilters += listOf("arm64-v8a")
+            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            if (keystorePath != null) {
-                signingConfig = signingConfigs.getByName("release")
+            signingConfig = if (keystorePath != null) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
             }
         }
     }
