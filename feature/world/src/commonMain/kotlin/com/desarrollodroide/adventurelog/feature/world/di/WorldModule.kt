@@ -8,14 +8,10 @@ import org.koin.dsl.module
 
 val worldModule = module {
     includes(domainModule)
-    
+
     viewModel {
         WorldViewModel(
-            getCountriesUseCase = get(),
-            refreshCountriesUseCase = get(),
-            getVisitedRegionsUseCase = get(),
-            getVisitedCitiesUseCase = get(),
-            observeCountriesUseCase = get()
+            chinaRepository = get(),
         )
     }
 

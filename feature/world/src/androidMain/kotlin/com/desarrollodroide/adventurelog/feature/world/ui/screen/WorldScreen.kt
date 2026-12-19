@@ -1,15 +1,9 @@
 package com.desarrollodroide.adventurelog.feature.world.ui.screen
 
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
-import com.desarrollodroide.adventurelog.feature.world.ui.components.CountryRow
-import com.desarrollodroide.adventurelog.feature.world.ui.components.WorldFilterGroup
-import com.desarrollodroide.adventurelog.feature.world.ui.components.PassportCard
-import com.desarrollodroide.adventurelog.feature.world.ui.components.StampsStrip
-import com.desarrollodroide.adventurelog.feature.ui.components.SegmentedListDefaults
+import android.app.Activity
+import android.content.Context
+import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
-import com.desarrollodroide.adventurelog.feature.ui.components.shellAppBarExpanded
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -17,324 +11,357 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.FilterList
-import androidx.compose.material.icons.filled.Map
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExposedDropdownMenu
-import androidx.compose.material3.ExposedDropdownMenuAnchorType
-import androidx.compose.material3.ExposedDropdownMenuBox
-import androidx.compose.material3.ExposedDropdownMenuDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
-import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.desarrollodroide.adventurelog.feature.ui.components.ErrorState
-import com.desarrollodroide.adventurelog.feature.ui.components.LoadingCard
-import com.desarrollodroide.adventurelog.feature.ui.components.SearchBarAction
-import com.desarrollodroide.adventurelog.feature.ui.components.SimpleSearchBar
-import com.desarrollodroide.adventurelog.feature.world.ui.state.FilterMode
-import com.desarrollodroide.adventurelog.feature.world.ui.state.WorldRegion
+import com.adventurelog.china.contract.AnnualFootprintPosterUiModel
+import com.adventurelog.china.contract.FootprintSummaryUiModel
+import com.adventurelog.china.contract.ScenicSpotItemUiModel
+import com.adventurelog.china.contract.TransportLineItemUiModel
+import com.adventurelog.china.ui.components.AnnualFootprintPosterCard
+import com.adventurelog.china.ui.components.FootprintSummaryCard
+import com.adventurelog.china.ui.components.ScenicSpotCheckInCard
+import com.adventurelog.china.ui.components.TransportLineCheckInItem
+import com.desarrollodroide.adventurelog.core.common.utils.formatDateForDisplay
+import com.desarrollodroide.adventurelog.core.model.AnnualFootprintReport
+import com.desarrollodroide.adventurelog.core.model.FootprintSummary
+import com.desarrollodroide.adventurelog.core.model.ScenicSpotRecord
+import com.desarrollodroide.adventurelog.core.model.TransportLineRecord
+import com.desarrollodroide.adventurelog.feature.ui.components.ContentColumn
+import com.desarrollodroide.adventurelog.feature.ui.theme.ChinaMiuixTheme
+import com.desarrollodroide.adventurelog.feature.world.ui.state.FootprintSection
+import com.desarrollodroide.adventurelog.feature.world.ui.state.ScenicFilter
+import com.desarrollodroide.adventurelog.feature.world.ui.state.WorldUiState
+import com.desarrollodroide.adventurelog.feature.world.ui.state.toShareText
 import com.desarrollodroide.adventurelog.feature.world.viewmodel.WorldViewModel
 import org.koin.compose.viewmodel.koinViewModel
-import com.desarrollodroide.adventurelog.feature.ui.components.ContentColumn
+import top.yukonga.miuix.kmp.basic.Button
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.basic.PullToRefresh
+import top.yukonga.miuix.kmp.basic.TabRow
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.extended.Location
+import top.yukonga.miuix.kmp.icon.extended.Refresh
+import top.yukonga.miuix.kmp.icon.extended.Share
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
+/**
+ * F3 中国式足迹打卡中心。
+ *
+ * 入口签名与此前的国家列表保持一致，供 `WorldPane` 与 `worldGraph` 直接调用；
+ * 页面内部整体切换为 `ChinaRepository` 的 F3 足迹接口与 Miuix 0.9.4 组件。
+ */
+@Suppress("UNUSED_PARAMETER")
 @Composable
 fun WorldScreen(
     onCountryClick: (String) -> Unit,
     onMapClick: () -> Unit,
     modifier: Modifier = Modifier,
-    /** The country open beside the list on a wide window, marked in the list. */
+    /** 兼容旧入口：足迹中心不再展示国家列表，保留参数避免破坏调用方。 */
     selectedCountryCode: String? = null,
-    /** Once the countries are in: the one to open first when there is a pane for it. */
+    /** 兼容旧入口：足迹中心没有国家列表可自动打开。 */
     onFirstLoaded: ((String) -> Unit)? = null,
-    viewModel: WorldViewModel = koinViewModel()
+    viewModel: WorldViewModel = koinViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val isRefreshing by viewModel.isRefreshing.collectAsStateWithLifecycle()
+    ChinaMiuixTheme {
+        WorldFootprintContent(
+            uiState = uiState,
+            viewModel = viewModel,
+            onMapClick = onMapClick,
+            modifier = modifier,
+        )
+    }
+}
 
-    // A visited country first, as the stamps put it: an empty pane, or Afghanistan because it
-    // sorts first, is a poor opening for the half of a tablet that shows one country.
-    val loaded = uiState.countries.isNotEmpty()
-    LaunchedEffect(loaded) {
-        if (loaded) {
-            val first = uiState.countries.firstOrNull { it.numVisits > 0 } ?: uiState.countries.first()
-            onFirstLoaded?.invoke(first.countryCode)
+@Composable
+private fun WorldFootprintContent(
+    uiState: WorldUiState,
+    viewModel: WorldViewModel,
+    onMapClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    ContentColumn(modifier = modifier.fillMaxSize()) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            FootprintHeaderRow(
+                onMapClick = onMapClick,
+                onRefresh = viewModel::onRefresh,
+            )
+            SummaryHeader(
+                uiState = uiState,
+                onOpenAllFootprints = viewModel::onOpenAllFootprints,
+                onRetry = viewModel::onRefresh,
+            )
+            SectionTabs(
+                selectedSection = uiState.selectedSection,
+                onSelect = viewModel::onSectionSelected,
+            )
+            NoticeBanner(
+                notice = uiState.notice,
+                onDismiss = viewModel::onDismissNotice,
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+            ) {
+                PullToRefresh(
+                    isRefreshing = uiState.isRefreshing,
+                    onRefresh = viewModel::onRefresh,
+                    modifier = Modifier.fillMaxSize(),
+                    color = MiuixTheme.colorScheme.primary,
+                    refreshTexts = listOf("下拉刷新", "松开刷新", "正在刷新…", "刷新成功"),
+                ) {
+                    when (uiState.selectedSection) {
+                        FootprintSection.SCENIC -> ScenicSection(
+                            uiState = uiState,
+                            onFilterSelected = viewModel::onScenicFilterSelected,
+                            onToggleCheckIn = viewModel::onToggleScenicCheckIn,
+                            onRetry = viewModel::onRetryCurrentSection,
+                        )
+                        FootprintSection.RAIL -> TransportSection(
+                            title = "高铁线路",
+                            subtitle = transportSubtitle(
+                                records = uiState.railLines,
+                                emptyHint = "记录你乘坐过的高铁线路",
+                            ),
+                            records = uiState.railLines,
+                            isHighSpeedRail = true,
+                            isLoading = uiState.railLoading,
+                            error = uiState.railError,
+                            loadingMessage = "正在加载高铁线路…",
+                            emptyMessage = "暂无高铁线路数据",
+                            onToggleCheckIn = viewModel::onToggleRailLine,
+                            onRetry = viewModel::onRetryCurrentSection,
+                        )
+                        FootprintSection.ROAD -> TransportSection(
+                            title = "旅行国道",
+                            subtitle = transportSubtitle(
+                                records = uiState.nationalRoads,
+                                emptyHint = "记录你自驾走过的旅行国道",
+                            ),
+                            records = uiState.nationalRoads,
+                            isHighSpeedRail = false,
+                            isLoading = uiState.nationalRoadsLoading,
+                            error = uiState.nationalRoadsError,
+                            loadingMessage = "正在加载旅行国道…",
+                            emptyMessage = "暂无旅行国道数据",
+                            onToggleCheckIn = viewModel::onToggleNationalRoad,
+                            onRetry = viewModel::onRetryCurrentSection,
+                        )
+                        FootprintSection.ANNUAL -> AnnualSection(
+                            uiState = uiState,
+                            onPreviousYear = viewModel::onPreviousYear,
+                            onNextYear = viewModel::onNextYear,
+                            onRetry = viewModel::onRetryCurrentSection,
+                        )
+                    }
+                }
+            }
         }
     }
+}
 
-    WorldScreenContent(
-        uiState = uiState,
-        isRefreshing = isRefreshing,
-        viewModel = viewModel,
-        onSearchQueryChange = viewModel::onSearchQueryChanged,
-        onRegionSelected = viewModel::onRegionSelected,
-        onCountryClick = onCountryClick,
-        onMapClick = onMapClick,
-        onRefresh = viewModel::onRefresh,
-        selectedCountryCode = selectedCountryCode,
-        modifier = modifier
+@Composable
+private fun FootprintHeaderRow(
+    onMapClick: () -> Unit,
+    onRefresh: () -> Unit,
+) {
+    val colorScheme = MiuixTheme.colorScheme
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 20.dp, end = 8.dp, top = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = "足迹打卡中心",
+                style = MiuixTheme.textStyles.title4,
+                fontWeight = FontWeight.Bold,
+                color = colorScheme.onSurface,
+                maxLines = 1,
+            )
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = "点亮省市区县、5A/4A 景区与高铁国道",
+                style = MiuixTheme.textStyles.footnote2,
+                color = colorScheme.onSurfaceContainerVariant,
+                maxLines = 1,
+            )
+        }
+        IconButton(onClick = onMapClick) {
+            Icon(
+                imageVector = MiuixIcons.Location,
+                contentDescription = "打开地图",
+                tint = colorScheme.onSurfaceVariantActions,
+                modifier = Modifier.size(22.dp),
+            )
+        }
+        IconButton(onClick = onRefresh) {
+            Icon(
+                imageVector = MiuixIcons.Refresh,
+                contentDescription = "刷新足迹",
+                tint = colorScheme.onSurfaceVariantActions,
+                modifier = Modifier.size(22.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun SummaryHeader(
+    uiState: WorldUiState,
+    onOpenAllFootprints: () -> Unit,
+    onRetry: () -> Unit,
+) {
+    val summary = uiState.summary
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 6.dp),
+    ) {
+        if (summary == null && uiState.summaryLoading) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(184.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                CircularProgressIndicator()
+            }
+        } else {
+            FootprintSummaryCard(
+                model = summary.orEmptySummary().toUiModel(),
+                onOpenFootprints = onOpenAllFootprints,
+            )
+        }
+        if (uiState.summaryError != null) {
+            InlineMessage(
+                text = uiState.summaryError,
+                actionLabel = "重试",
+                onAction = onRetry,
+            )
+        }
+    }
+}
+
+@Composable
+private fun SectionTabs(
+    selectedSection: FootprintSection,
+    onSelect: (FootprintSection) -> Unit,
+) {
+    TabRow(
+        tabs = FootprintSection.entries.map { it.label },
+        selectedTabIndex = selectedSection.ordinal,
+        onTabSelected = { index -> onSelect(FootprintSection.entries[index]) },
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 6.dp),
+        minWidth = 64.dp,
+        height = 40.dp,
+        cornerRadius = 14.dp,
+        itemSpacing = 8.dp,
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun WorldScreenContent(
-    uiState: com.desarrollodroide.adventurelog.feature.world.ui.state.WorldUiState,
-    isRefreshing: Boolean,
-    viewModel: WorldViewModel,
-    onSearchQueryChange: (String) -> Unit,
-    onRegionSelected: (WorldRegion) -> Unit,
-    onCountryClick: (String) -> Unit,
-    onMapClick: () -> Unit,
-    onRefresh: () -> Unit,
-    modifier: Modifier = Modifier,
-    selectedCountryCode: String? = null,
+private fun NoticeBanner(
+    notice: String?,
+    onDismiss: () -> Unit,
 ) {
-    val pullToRefreshState = rememberPullToRefreshState()
-    val hasActiveFilters = uiState.filterMode != FilterMode.ALL
-
-    PullToRefreshBox(
-        isRefreshing = isRefreshing,
-        onRefresh = onRefresh,
-        state = pullToRefreshState,
-        enabled = shellAppBarExpanded(),
-        modifier = modifier.fillMaxSize()
-    ) {
-        when {
-            uiState.isLoading && uiState.countries.isEmpty() -> {
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    LoadingCard(
-                        message = "正在加载国家列表...",
-                        showOverlay = false
-                    )
-                }
-            }
-            
-            uiState.error != null -> {
-                ErrorState(
-                    message = uiState.error,
-                    onRetry = onRefresh
-                )
-            }
-            
-            else -> {
-                // 250 flag cards is the longest list in the app, and the one that gains most
-                // from a second column. Search, progress, filters and cards all live inside the
-                // one content column, so they share a left and right edge at every window size.
-                ContentColumn {
-                LazyVerticalGrid(
-                    columns = GridCells.Adaptive(minSize = 300.dp),
-                    contentPadding = PaddingValues(
-                        start = 16.dp,
-                        end = 16.dp,
-                        bottom = 120.dp
-                    ),
-                    // The countries are one segmented group, split by the thin gap; the blocks above
-                    // carry their own spacing.
-                    verticalArrangement = Arrangement.spacedBy(SegmentedListDefaults.Gap),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    modifier = Modifier.fillMaxSize()
-                ) {
-                    // Search bar and filter button as first item
-                    item(span = { GridItemSpan(maxLineSpan) }) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            SimpleSearchBar(
-                                searchQuery = uiState.searchQuery,
-                                onSearchQueryChange = onSearchQueryChange,
-                                placeholder = "搜索国家 / 地区",
-                                modifier = Modifier.weight(1f)
-                            )
-                            Spacer(Modifier.width(10.dp))
-                            SearchBarAction(
-                                icon = Icons.Default.Map,
-                                contentDescription = "地图视图",
-                                onClick = onMapClick
-                            )
-                        }
-                    }
-
-                    // Progress section
-                    item(span = { GridItemSpan(maxLineSpan) }) {
-                        // The passport page, as the canvas draws it. Regions are the countries' visited
-                        // regions summed; "planned" countries and a places count have no data here.
-                        PassportCard(
-                            visitedCountries = uiState.visitedCountriesCount,
-                            totalCountries = uiState.totalCountriesCount,
-                            regionsVisited = uiState.countries.sumOf { it.numVisits },
-                            complete = uiState.completeCountriesCount,
-                            partial = uiState.partiallyVisitedCount,
-                            modifier = Modifier.padding(vertical = 8.dp)
-                        )
-                    }
-
-                    // What has been visited comes first, as stamps - the full list below opens
-                    // on 244 empty ones. Not while searching or filtering: the list is the answer.
-                    val stamped = uiState.countries.filter { it.numVisits > 0 }
-                    if (stamped.isNotEmpty() && uiState.searchQuery.isBlank() && !hasActiveFilters &&
-                        uiState.selectedRegion == WorldRegion.ALL
-                    ) {
-                        item(span = { GridItemSpan(maxLineSpan) }) {
-                            StampsStrip(stamped, onClick = onCountryClick, modifier = Modifier.padding(top = 8.dp, bottom = 16.dp))
-                        }
-                    }
-
-                    // Filter chips
-                    item(span = { GridItemSpan(maxLineSpan) }) {
-                        Column(
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            // Region filter dropdown
-                            FilterChipsRow(
-                                selectedRegion = uiState.selectedRegion,
-                                onRegionSelected = onRegionSelected
-                            )
-                            
-                            WorldFilterGroup(
-                                selected = uiState.filterMode,
-                                onSelect = viewModel::onFilterModeChanged,
-                                modifier = Modifier.padding(bottom = 12.dp)
-                            )
-                        }
-                    }
-
-                    // Countries or empty state
-                    if (uiState.filteredCountries.isEmpty()) {
-                        item(span = { GridItemSpan(maxLineSpan) }) {
-                            EmptyState(
-                                searchQuery = uiState.searchQuery,
-                                hasFilters = hasActiveFilters || uiState.selectedRegion != WorldRegion.ALL
-                            )
-                        }
-                    } else {
-                        val countries = uiState.filteredCountries
-                        items(countries.size) { index ->
-                            CountryRow(
-                                country = countries[index],
-                                shape = SegmentedListDefaults.shapeFor(index, countries.size),
-                                onClick = onCountryClick,
-                                selected = countries[index].countryCode == selectedCountryCode
-                            )
-                        }
-                    }
-                }
-                }
-            }
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun FilterChipsRow(
-    selectedRegion: WorldRegion,
-    onRegionSelected: (WorldRegion) -> Unit
-) {
-    var expanded by remember { mutableStateOf(false) }
-    
-    Card(
+    if (notice.isNullOrBlank()) return
+    Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 8.dp),
-        shape = RoundedCornerShape(26.dp),
-        // The same white as the search field directly above it. A grey pill under a white one
-        // reads as two unrelated controls that happen to be the same shape.
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+            .padding(start = 20.dp, end = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        ExposedDropdownMenuBox(
-            expanded = expanded,
-            onExpandedChange = { expanded = it },
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(
-                    imageVector = Icons.Default.FilterList,
-                    contentDescription = "筛选",
-                    modifier = Modifier
-                        .padding(start = 16.dp)
-                        .size(24.dp),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                
-                Text(
-                    text = selectedRegion.displayName,
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(horizontal = 16.dp, vertical = 16.dp),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                
-                ExposedDropdownMenuDefaults.TrailingIcon(
-                    expanded = expanded,
-                    modifier = Modifier.padding(end = 12.dp)
+        Text(
+            text = notice,
+            modifier = Modifier.weight(1f),
+            style = MiuixTheme.textStyles.footnote1,
+            color = MiuixTheme.colorScheme.error,
+        )
+        TextButton(
+            text = "知道了",
+            onClick = onDismiss,
+            minHeight = 36.dp,
+            minWidth = 56.dp,
+        )
+    }
+}
+
+@Composable
+private fun ScenicSection(
+    uiState: WorldUiState,
+    onFilterSelected: (ScenicFilter) -> Unit,
+    onToggleCheckIn: (ScenicSpotRecord) -> Unit,
+    onRetry: () -> Unit,
+) {
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 120.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        item(key = "scenic-filters") {
+            TabRow(
+                tabs = ScenicFilter.entries.map { it.label },
+                selectedTabIndex = uiState.scenicFilter.ordinal,
+                onTabSelected = { index -> onFilterSelected(ScenicFilter.entries[index]) },
+                modifier = Modifier.fillMaxWidth(),
+                minWidth = 64.dp,
+                height = 38.dp,
+                cornerRadius = 13.dp,
+                itemSpacing = 8.dp,
+            )
+        }
+
+        if (uiState.scenicError != null && uiState.scenicSpots.isNotEmpty()) {
+            item(key = "scenic-error-banner") {
+                InlineMessage(
+                    text = uiState.scenicError,
+                    actionLabel = "重试",
+                    onAction = onRetry,
                 )
             }
-            
-            ExposedDropdownMenu(
-                expanded = expanded,
-                onDismissRequest = { expanded = false },
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                WorldRegion.entries.forEach { region ->
-                    DropdownMenuItem(
-                        text = { 
-                            Text(
-                                text = region.displayName,
-                                style = MaterialTheme.typography.bodyLarge
-                            ) 
-                        },
-                        onClick = {
-                            onRegionSelected(region)
-                            expanded = false
-                        },
-                        leadingIcon = if (selectedRegion == region) {
-                            {
-                                Icon(
-                                    imageVector = Icons.Default.Check,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary
-                                )
-                            }
-                        } else null
+        }
+
+        when {
+            uiState.scenicLoading && uiState.scenicSpots.isEmpty() -> {
+                item(key = "scenic-loading") { LoadingRow("正在加载景区足迹…") }
+            }
+            uiState.scenicError != null && uiState.scenicSpots.isEmpty() -> {
+                item(key = "scenic-error") { ErrorRow(uiState.scenicError, onRetry) }
+            }
+            uiState.scenicSpots.isEmpty() -> {
+                item(key = "scenic-empty") { EmptyRow(scenicEmptyMessage(uiState.scenicFilter)) }
+            }
+            else -> {
+                items(
+                    items = uiState.scenicSpots,
+                    key = { spot -> spot.id },
+                ) { spot ->
+                    ScenicSpotCheckInCard(
+                        model = spot.toUiModel(),
+                        onToggleCheckIn = { onToggleCheckIn(spot) },
                     )
                 }
             }
@@ -342,48 +369,327 @@ private fun FilterChipsRow(
     }
 }
 
-
 @Composable
-private fun EmptyState(
-    searchQuery: String,
-    hasFilters: Boolean
+private fun TransportSection(
+    title: String,
+    subtitle: String,
+    records: List<TransportLineRecord>,
+    isHighSpeedRail: Boolean,
+    isLoading: Boolean,
+    error: String?,
+    loadingMessage: String,
+    emptyMessage: String,
+    onToggleCheckIn: (TransportLineRecord) -> Unit,
+    onRetry: () -> Unit,
 ) {
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(32.dp),
-        contentAlignment = Alignment.Center
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 120.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            Icon(
-                imageVector = Icons.Default.Map,
-                contentDescription = null,
-                modifier = Modifier.size(64.dp),
-                tint = MaterialTheme.colorScheme.primary
-            )
-            Text(
-                text = when {
-                    searchQuery.isNotEmpty() && hasFilters -> "当前筛选下未找到匹配“$searchQuery”的国家"
-                    searchQuery.isNotEmpty() -> "未找到匹配“$searchQuery”的国家"
-                    hasFilters -> "当前筛选下未找到国家"
-                    else -> "暂无国家数据"
-                },
-                style = MaterialTheme.typography.headlineSmall,
-                color = MaterialTheme.colorScheme.onSurface,
-                textAlign = TextAlign.Center
-            )
-            Text(
-                text = when {
-                    hasFilters -> "试试调整筛选条件或搜索词"
-                    else -> "试试换个关键词搜索"
-                },
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center
-            )
+        item(key = "transport-header") {
+            Column {
+                Text(
+                    text = title,
+                    style = MiuixTheme.textStyles.title4,
+                    fontWeight = FontWeight.Bold,
+                    color = MiuixTheme.colorScheme.onSurface,
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = subtitle,
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = MiuixTheme.colorScheme.onSurfaceContainerVariant,
+                )
+            }
+        }
+
+        if (error != null && records.isNotEmpty()) {
+            item(key = "transport-error-banner") {
+                InlineMessage(text = error, actionLabel = "重试", onAction = onRetry)
+            }
+        }
+
+        when {
+            isLoading && records.isEmpty() -> {
+                item(key = "transport-loading") { LoadingRow(loadingMessage) }
+            }
+            error != null && records.isEmpty() -> {
+                item(key = "transport-error") { ErrorRow(error, onRetry) }
+            }
+            records.isEmpty() -> {
+                item(key = "transport-empty") { EmptyRow(emptyMessage) }
+            }
+            else -> {
+                items(
+                    items = records,
+                    key = { line -> line.code },
+                ) { line ->
+                    TransportLineCheckInItem(
+                        model = line.toUiModel(isHighSpeedRail),
+                        onToggleCheckIn = { onToggleCheckIn(line) },
+                    )
+                }
+            }
         }
     }
+}
+
+@Composable
+private fun AnnualSection(
+    uiState: WorldUiState,
+    onPreviousYear: () -> Unit,
+    onNextYear: () -> Unit,
+    onRetry: () -> Unit,
+) {
+    val context = LocalContext.current
+    val report = uiState.annualReport
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 120.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        item(key = "year-selector") {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                TextButton(
+                    text = "上一年",
+                    onClick = onPreviousYear,
+                    enabled = uiState.reportYear > WorldUiState.MIN_REPORT_YEAR,
+                )
+                Text(
+                    text = "${uiState.reportYear} 年",
+                    style = MiuixTheme.textStyles.title3,
+                    fontWeight = FontWeight.Bold,
+                    color = MiuixTheme.colorScheme.onSurface,
+                )
+                TextButton(
+                    text = "下一年",
+                    onClick = onNextYear,
+                    enabled = uiState.reportYear < uiState.currentYear,
+                )
+            }
+        }
+
+        when {
+            report != null -> {
+                item(key = "annual-poster") {
+                    AnnualFootprintPosterCard(model = report.toUiModel())
+                }
+                item(key = "annual-share") {
+                    Button(
+                        onClick = { shareAnnualFootprint(context, report) },
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColorsPrimary(),
+                    ) {
+                        Icon(
+                            imageVector = MiuixIcons.Share,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "分享年度足迹",
+                            style = MiuixTheme.textStyles.button,
+                        )
+                    }
+                }
+                item(key = "annual-privacy") {
+                    Text(
+                        text = "分享内容仅包含年度聚合统计与省份名称，默认不含家庭住址等隐私信息。",
+                        modifier = Modifier.fillMaxWidth(),
+                        style = MiuixTheme.textStyles.footnote2,
+                        color = MiuixTheme.colorScheme.onSurfaceContainerVariant,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+            }
+            uiState.annualLoading -> {
+                item(key = "annual-loading") { LoadingRow("正在加载 ${uiState.reportYear} 年足迹…") }
+            }
+            uiState.annualError != null -> {
+                item(key = "annual-error") { ErrorRow(uiState.annualError, onRetry) }
+            }
+            else -> {
+                item(key = "annual-empty") { EmptyRow("${uiState.reportYear} 年暂无足迹数据") }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LoadingRow(message: String) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 48.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        CircularProgressIndicator()
+        Text(
+            text = message,
+            style = MiuixTheme.textStyles.footnote1,
+            color = MiuixTheme.colorScheme.onSurfaceContainerVariant,
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
+@Composable
+private fun ErrorRow(
+    message: String,
+    onRetry: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 40.dp, horizontal = 16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text(
+            text = message,
+            style = MiuixTheme.textStyles.body2,
+            color = MiuixTheme.colorScheme.error,
+            textAlign = TextAlign.Center,
+        )
+        Button(
+            onClick = onRetry,
+            colors = ButtonDefaults.buttonColorsPrimary(),
+        ) {
+            Text(text = "重试", style = MiuixTheme.textStyles.button)
+        }
+    }
+}
+
+@Composable
+private fun EmptyRow(message: String) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 56.dp, horizontal = 24.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = message,
+            style = MiuixTheme.textStyles.body2,
+            color = MiuixTheme.colorScheme.onSurfaceContainerVariant,
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
+@Composable
+private fun InlineMessage(
+    text: String,
+    actionLabel: String,
+    onAction: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(
+            text = text,
+            modifier = Modifier.weight(1f),
+            style = MiuixTheme.textStyles.footnote1,
+            color = MiuixTheme.colorScheme.error,
+        )
+        TextButton(
+            text = actionLabel,
+            onClick = onAction,
+            minHeight = 36.dp,
+            minWidth = 56.dp,
+        )
+    }
+}
+
+// ── UI 模型映射 ──
+
+private fun FootprintSummary?.orEmptySummary(): FootprintSummary = this ?: FootprintSummary()
+
+private fun FootprintSummary.toUiModel(): FootprintSummaryUiModel = FootprintSummaryUiModel(
+    provincesCount = provincesCount,
+    provincesTotal = provincesTotal,
+    citiesCount = citiesCount,
+    districtsCount = districtsCount,
+    scenic5ACount = scenic5aCount,
+)
+
+private fun ScenicSpotRecord.toUiModel(): ScenicSpotItemUiModel = ScenicSpotItemUiModel(
+    id = id,
+    name = name,
+    levelLabel = level.trim().uppercase().ifBlank { "景区" },
+    regionText = regionText.trim().ifBlank { "中国" },
+    checkedIn = checkedIn,
+    checkInDateText = checkInDate.toDisplayDate(),
+)
+
+private fun TransportLineRecord.toUiModel(isHighSpeedRail: Boolean): TransportLineItemUiModel {
+    val route = listOfNotNull(
+        startCity?.trim()?.takeIf { it.isNotEmpty() },
+        endCity?.trim()?.takeIf { it.isNotEmpty() },
+    ).joinToString(" → ")
+    val hint = regionHint?.trim()?.takeIf { it.isNotEmpty() }
+    val subtitle = if (isHighSpeedRail) {
+        route.ifBlank { hint ?: "高铁线路" }
+    } else {
+        hint ?: route.ifBlank { "旅行国道" }
+    }
+    return TransportLineItemUiModel(
+        code = code,
+        name = name,
+        isHighSpeedRail = isHighSpeedRail,
+        subtitle = subtitle,
+        checkedIn = checkedIn,
+        checkInDateText = checkInDate.toDisplayDate(),
+    )
+}
+
+private fun AnnualFootprintReport.toUiModel(): AnnualFootprintPosterUiModel = AnnualFootprintPosterUiModel(
+    year = year,
+    newProvincesCount = newProvincesCount,
+    newCitiesCount = newCitiesCount,
+    newScenicCount = newScenicCount,
+    newLinesCount = newLinesCount,
+    travelDays = travelDays,
+    topProvinces = topProvinces.map { it.name },
+)
+
+private fun String?.toDisplayDate(): String? =
+    this?.trim()?.takeIf { it.isNotEmpty() }?.let(::formatDateForDisplay)
+
+private fun transportSubtitle(
+    records: List<TransportLineRecord>,
+    emptyHint: String,
+): String = if (records.isEmpty()) {
+    emptyHint
+} else {
+    "已打卡 ${records.count { it.checkedIn }} / ${records.size} 条，点击右侧按钮记录或取消"
+}
+
+private fun scenicEmptyMessage(filter: ScenicFilter): String = when (filter) {
+    ScenicFilter.ALL -> "暂无景区数据"
+    ScenicFilter.LEVEL_5A -> "暂无 5A 景区数据"
+    ScenicFilter.LEVEL_4A -> "暂无 4A 景区数据"
+    ScenicFilter.CHECKED_IN -> "还没有已打卡的景区，点击景区卡片右侧的“打卡”按钮点亮你去过的 5A / 4A 景区"
+}
+
+private fun shareAnnualFootprint(context: Context, report: AnnualFootprintReport) {
+    val sendIntent = Intent(Intent.ACTION_SEND).apply {
+        type = "text/plain"
+        putExtra(Intent.EXTRA_SUBJECT, "我的 ${report.year} 中国旅行年度足迹")
+        putExtra(Intent.EXTRA_TEXT, report.toShareText())
+    }
+    val chooser = Intent.createChooser(sendIntent, "分享年度足迹").apply {
+        if (context !is Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+    runCatching { context.startActivity(chooser) }
 }
