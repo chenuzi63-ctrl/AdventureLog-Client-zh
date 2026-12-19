@@ -708,7 +708,7 @@ class ChinaRepositoryImplTest {
         val spots = assertIs<Either.Right<List<ScenicSpotRecord>>>(
             repo.getScenicFootprints(level = "5A", province = "510000", checkedIn = true),
         ).value
-        assertEquals(Triple("5A", "510000", true), api.lastScenicArgs)
+        assertEquals(Triple<String?, String?, Boolean?>("5A", "510000", true), api.lastScenicArgs)
         val spot = spots.single()
         assertEquals("SC5A", spot.id)
         assertEquals("SC5A", spot.code)
