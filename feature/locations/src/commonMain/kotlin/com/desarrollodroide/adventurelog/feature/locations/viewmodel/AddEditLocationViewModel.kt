@@ -17,7 +17,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.CancellationException
 import com.desarrollodroide.adventurelog.core.model.ContentImage
 import com.desarrollodroide.adventurelog.core.model.Category
+import com.desarrollodroide.adventurelog.core.domain.repository.ChinaRepository
 import com.desarrollodroide.adventurelog.core.domain.repository.UserRepository
+import com.desarrollodroide.adventurelog.core.model.ChinaPoiCategoryLabels
 import com.desarrollodroide.adventurelog.core.model.Currencies
 import com.desarrollodroide.adventurelog.core.model.Location
 import com.desarrollodroide.adventurelog.core.domain.usecase.GetCategoriesUseCase
@@ -40,6 +42,9 @@ data class AddEditAdventureUiState(
     val categories: List<Category> = emptyList(),
     val existingLocation: Location? = null,
     val locationSearchResults: List<GeocodeSearchResult> = emptyList(),
+    val locationSearchCity: String = "",
+    val locationSearchDegraded: Boolean = false,
+    val locationSearchDegradedMessage: String? = null,
     val isSearchingLocation: Boolean = false,
     val reverseGeocodeResult: ReverseGeocodeResult? = null,
     val uploadingImagesCount: Int = 0,
@@ -64,7 +69,8 @@ class AddEditAdventureViewModel(
     private val imageBytesProvider: ImageBytesProvider,
     private val userRepository: UserRepository,
     private val adventureId: String? = null,
-    private val existingLocation: Location? = null
+    private val existingLocation: Location? = null,
+    private val chinaRepository: ChinaRepository? = null
 ) : ViewModel() {
     
     private val _uiState = MutableStateFlow(AddEditAdventureUiState())
@@ -370,11 +376,22 @@ class AddEditAdventureViewModel(
      */
     private var searchJob: Job? = null
 
-    fun searchLocations(query: String) {
+    fun updateSearchCity(city: String) {
+        _uiState.value = _uiState.value.copy(locationSearchCity = city)
+    }
+
+    fun searchLocations(query: String, city: String? = null) {
         searchJob?.cancel()
-        if (query.isBlank() || query.length <= 2) {
+        val trimmedQuery = query.trim()
+        val effectiveCity = (city ?: _uiState.value.locationSearchCity).trim().takeIf { it.isNotEmpty() }
+        if (city != null) {
+            _uiState.value = _uiState.value.copy(locationSearchCity = city)
+        }
+        if (trimmedQuery.length < MIN_LOCATION_SEARCH_QUERY_LENGTH) {
             _uiState.value = _uiState.value.copy(
                 locationSearchResults = emptyList(),
+                locationSearchDegraded = false,
+                locationSearchDegradedMessage = null,
                 isSearchingLocation = false
             )
             return
@@ -390,19 +407,61 @@ class AddEditAdventureViewModel(
             delay(LOCATION_SEARCH_DEBOUNCE_MS)
             
             try {
-                when (val result = searchLocationsUseCase(query)) {
-                    is Either.Left -> {
-                        _uiState.value = _uiState.value.copy(
-                            isSearchingLocation = false,
-                            locationSearchResults = emptyList(),
-                            errorMessage = result.value
-                        )
+                if (chinaRepository != null) {
+                    when (val result = chinaRepository.searchPoi(query = trimmedQuery, city = effectiveCity)) {
+                        is Either.Left -> {
+                            _uiState.value = _uiState.value.copy(
+                                isSearchingLocation = false,
+                                locationSearchResults = emptyList(),
+                                locationSearchDegraded = false,
+                                locationSearchDegradedMessage = null,
+                                errorMessage = "地点搜索暂不可用，请稍后重试"
+                            )
+                        }
+                        is Either.Right -> {
+                            val response = result.value
+                            val mapped = response.results.map { item ->
+                                GeocodeSearchResult(
+                                    latitude = item.lat.toString(),
+                                    longitude = item.lon.toString(),
+                                    name = item.name,
+                                    displayName = item.displayName,
+                                    type = item.types,
+                                    category = item.category,
+                                    addressType = item.id,
+                                    poweredBy = item.provider
+                                )
+                            }
+                            _uiState.value = _uiState.value.copy(
+                                isSearchingLocation = false,
+                                locationSearchResults = mapped,
+                                locationSearchDegraded = response.degraded,
+                                locationSearchDegradedMessage = if (response.degraded) {
+                                    response.message?.takeIf { it.isNotBlank() }
+                                        ?: ChinaPoiCategoryLabels.DEFAULT_DEGRADED_MESSAGE
+                                } else {
+                                    null
+                                }
+                            )
+                        }
                     }
-                    is Either.Right -> {
-                        _uiState.value = _uiState.value.copy(
-                            isSearchingLocation = false,
-                            locationSearchResults = result.value
-                        )
+                } else {
+                    when (val result = searchLocationsUseCase(trimmedQuery)) {
+                        is Either.Left -> {
+                            _uiState.value = _uiState.value.copy(
+                                isSearchingLocation = false,
+                                locationSearchResults = emptyList(),
+                                errorMessage = result.value
+                            )
+                        }
+                        is Either.Right -> {
+                            _uiState.value = _uiState.value.copy(
+                                isSearchingLocation = false,
+                                locationSearchResults = result.value,
+                                locationSearchDegraded = false,
+                                locationSearchDegradedMessage = null
+                            )
+                        }
                     }
                 }
             } catch (e: CancellationException) {
@@ -413,7 +472,9 @@ class AddEditAdventureViewModel(
                 _uiState.value = _uiState.value.copy(
                     isSearchingLocation = false,
                     locationSearchResults = emptyList(),
-                    errorMessage = e.message ?: "Search failed"
+                    locationSearchDegraded = false,
+                    locationSearchDegradedMessage = null,
+                    errorMessage = e.message ?: "搜索失败"
                 )
             }
         }
@@ -423,24 +484,45 @@ class AddEditAdventureViewModel(
         searchJob?.cancel()
         _uiState.value = _uiState.value.copy(
             locationSearchResults = emptyList(),
+            locationSearchDegraded = false,
+            locationSearchDegradedMessage = null,
             isSearchingLocation = false
         )
     }
     
     fun reverseGeocode(latitude: Double, longitude: Double) {
         viewModelScope.launch {
-            when (val result = reverseGeocodeUseCase(latitude, longitude)) {
-                is Either.Left -> {
-                    _uiState.value = _uiState.value.copy(
-                        errorMessage = result.value
-                    )
+            if (chinaRepository != null) {
+                when (val result = chinaRepository.reverseGeocode(lat = latitude, lon = longitude)) {
+                    is Either.Left -> {
+                        _uiState.value = _uiState.value.copy(
+                            errorMessage = "地址解析失败，请稍后重试"
+                        )
+                    }
+                    is Either.Right -> {
+                        val value = result.value
+                        _uiState.value = _uiState.value.copy(
+                            reverseGeocodeResult = ReverseGeocodeResult(
+                                region = value.province,
+                                displayName = value.displayName,
+                                city = value.city,
+                                locationName = value.district ?: value.street,
+                            )
+                        )
+                    }
                 }
-                is Either.Right -> {
-                    _uiState.value = _uiState.value.copy(
-                        reverseGeocodeResult = result.value
-                    )
-                    // If we got a display name from reverse geocoding, we can update the location
-                    // This would need to be handled in the UI layer
+            } else {
+                when (val result = reverseGeocodeUseCase(latitude, longitude)) {
+                    is Either.Left -> {
+                        _uiState.value = _uiState.value.copy(
+                            errorMessage = result.value
+                        )
+                    }
+                    is Either.Right -> {
+                        _uiState.value = _uiState.value.copy(
+                            reverseGeocodeResult = result.value
+                        )
+                    }
                 }
             }
         }
@@ -467,6 +549,7 @@ class AddEditAdventureViewModel(
 }
 
 internal const val LOCATION_SEARCH_DEBOUNCE_MS = 300L
+internal const val MIN_LOCATION_SEARCH_QUERY_LENGTH = 2
 
 /**
  * The name a photo from a link is uploaded under: the link's last segment without its query or

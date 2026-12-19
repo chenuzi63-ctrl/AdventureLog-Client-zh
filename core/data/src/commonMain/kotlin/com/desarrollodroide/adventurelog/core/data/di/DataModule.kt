@@ -6,6 +6,7 @@ import com.desarrollodroide.adventurelog.core.common.di.commonModule
 import com.desarrollodroide.adventurelog.core.data.AccountRepositoryImpl
 import com.desarrollodroide.adventurelog.core.data.AdventuresRepositoryImpl
 import com.desarrollodroide.adventurelog.core.data.CategoriesRepositoryImpl
+import com.desarrollodroide.adventurelog.core.data.ChinaRepositoryImpl
 import com.desarrollodroide.adventurelog.core.data.CollectionsRepositoryImpl
 import com.desarrollodroide.adventurelog.core.data.CountriesRepositoryImpl
 import com.desarrollodroide.adventurelog.core.data.GeocodeRepositoryImpl
@@ -21,6 +22,7 @@ import com.desarrollodroide.adventurelog.core.data.ImagesRepositoryImpl
 import com.desarrollodroide.adventurelog.core.domain.repository.AccountRepository
 import com.desarrollodroide.adventurelog.core.domain.repository.LocationsRepository
 import com.desarrollodroide.adventurelog.core.domain.repository.CategoriesRepository
+import com.desarrollodroide.adventurelog.core.domain.repository.ChinaRepository
 import com.desarrollodroide.adventurelog.core.domain.repository.CollectionsRepository
 import com.desarrollodroide.adventurelog.core.domain.repository.CountriesRepository
 import com.desarrollodroide.adventurelog.core.domain.repository.GeocodeRepository
@@ -121,6 +123,13 @@ val dataModule = module {
             ioDispatcher = get(named(AdventureLogDispatchers.IO))
         )
     }
+    single {
+        ChinaRepositoryImpl(
+            chinaApi = get(),
+            snapshotCache = getOrNull(),
+            ioDispatcher = get(named(AdventureLogDispatchers.IO))
+        )
+    } binds arrayOf(ChinaRepository::class, AccountDataCache::class)
     single<TransportationRepository> {
         TransportationRepositoryImpl(
             networkDataSource = get()

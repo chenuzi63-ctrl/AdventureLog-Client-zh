@@ -1,6 +1,7 @@
 package com.desarrollodroide.adventurelog.core.network.di
 
 import com.desarrollodroide.adventurelog.core.network.BuildConfig
+import com.desarrollodroide.adventurelog.core.network.api.ChinaApi
 import com.desarrollodroide.adventurelog.core.network.datasource.AdventureLogNetwork
 import com.desarrollodroide.adventurelog.core.network.ktor.KtorAdventureLogNetwork
 import com.desarrollodroide.adventurelog.core.network.ktor.RedactingHttpLogger
@@ -31,6 +32,10 @@ val networkModule = module {
         KtorAdventureLogNetwork(
             adventurelogClient = get(named(BuildConfig.APP_NAME)),
         )
+    }
+
+    single<ChinaApi> {
+        get<AdventureLogNetwork>().chinaApi
     }
 
     single { apiJson }

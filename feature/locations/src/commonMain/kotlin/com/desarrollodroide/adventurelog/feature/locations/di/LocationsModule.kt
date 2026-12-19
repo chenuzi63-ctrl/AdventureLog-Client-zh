@@ -47,7 +47,8 @@ val locationsModule = module {
             imageBytesProvider = get(),
             userRepository = get(),
             adventureId = params.getOrNull(),
-            existingLocation = params.getOrNull()
+            existingLocation = params.getOrNull(),
+            chinaRepository = getOrNull()
         )
     }
 }

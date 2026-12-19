@@ -36,7 +36,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onPlaced
@@ -94,6 +96,7 @@ fun AddEditLocationScreen(
     }
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
+    val coroutineScope = rememberCoroutineScope()
 
     // Handle navigation when save is successful
     LaunchedEffect(uiState.isSaved) {
@@ -127,12 +130,23 @@ fun AddEditLocationScreen(
                 viewModel.saveLocation(formData, intoCollectionId)
             },
             locationSearchResults = uiState.locationSearchResults,
+            locationSearchCity = uiState.locationSearchCity,
+            locationSearchDegraded = uiState.locationSearchDegraded,
+            locationSearchDegradedMessage = uiState.locationSearchDegradedMessage,
             isSearchingLocation = uiState.isSearchingLocation,
+            onSearchCityChange = { city ->
+                viewModel.updateSearchCity(city)
+            },
             onSearchLocation = { query ->
-                viewModel.searchLocations(query)
+                viewModel.searchLocations(query, uiState.locationSearchCity)
             },
             onClearLocationSearch = {
                 viewModel.clearLocationSearch()
+            },
+            onAddressCopied = {
+                coroutineScope.launch {
+                    snackbarHostState.showSnackbar("已复制地址")
+                }
             },
             onReverseGeocode = { lat, lon ->
                 viewModel.reverseGeocode(lat, lon)
@@ -165,9 +179,14 @@ fun AddEditLocationContent(
     onNavigateBack: () -> Unit,
     onSave: (adventureData: LocationFormData) -> Unit,
     locationSearchResults: List<GeocodeSearchResult> = emptyList(),
+    locationSearchCity: String = "",
+    locationSearchDegraded: Boolean = false,
+    locationSearchDegradedMessage: String? = null,
     isSearchingLocation: Boolean = false,
+    onSearchCityChange: (String) -> Unit = {},
     onSearchLocation: (String) -> Unit = {},
     onClearLocationSearch: () -> Unit = {},
+    onAddressCopied: (String) -> Unit = {},
     onReverseGeocode: (Double, Double) -> Unit = { _, _ -> },
     reverseGeocodeResult: ReverseGeocodeResult? = null,
     onAddCategory: (name: String, icon: String) -> Unit = { _, _ -> },
@@ -297,9 +316,14 @@ fun AddEditLocationContent(
                 formData = formData,
                 onFormDataChange = { formData = it },
                 locationSearchResults = locationSearchResults,
+                locationSearchCity = locationSearchCity,
+                locationSearchDegraded = locationSearchDegraded,
+                locationSearchDegradedMessage = locationSearchDegradedMessage,
                 isSearchingLocation = isSearchingLocation,
+                onSearchCityChange = onSearchCityChange,
                 onSearchLocation = onSearchLocation,
                 onClearLocationSearch = onClearLocationSearch,
+                onAddressCopied = onAddressCopied,
                 onReverseGeocode = onReverseGeocode
             )
 
