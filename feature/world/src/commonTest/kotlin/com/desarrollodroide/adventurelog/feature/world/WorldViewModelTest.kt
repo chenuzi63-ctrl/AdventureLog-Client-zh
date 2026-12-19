@@ -213,7 +213,7 @@ class WorldViewModelTest {
 
         assertEquals(Triple<String?, String?, Boolean?>(null, null, null), repo.scenicCalls.single())
         assertEquals(listOf("rail_line", "national_road"), repo.transportKinds)
-        assertEquals(listOf(2026), repo.annualYears)
+        assertEquals<List<Int?>>(listOf(2026), repo.annualYears)
         assertEquals(2026, state.reportYear)
         assertEquals(2026, state.currentYear)
 
@@ -380,20 +380,20 @@ class WorldViewModelTest {
         advanceUntilIdle()
         assertEquals(2026, vm.uiState.value.reportYear)
         assertEquals(2026, vm.uiState.value.annualReport?.year)
-        assertEquals(listOf(2026), repo.annualYears)
+        assertEquals<List<Int?>>(listOf(2026), repo.annualYears)
 
         vm.onPreviousYear()
         advanceUntilIdle()
         assertEquals(2025, vm.uiState.value.reportYear)
         assertEquals(2025, vm.uiState.value.annualReport?.year)
         assertEquals(6, vm.uiState.value.annualReport?.travelDays)
-        assertEquals(listOf(2026, 2025), repo.annualYears)
+        assertEquals<List<Int?>>(listOf(2026, 2025), repo.annualYears)
 
         vm.onYearSelected(2024)
         advanceUntilIdle()
         assertEquals(2024, vm.uiState.value.reportYear)
         assertEquals(2, vm.uiState.value.annualReport?.travelDays)
-        assertEquals(listOf(2026, 2025, 2024), repo.annualYears)
+        assertEquals<List<Int?>>(listOf(2026, 2025, 2024), repo.annualYears)
 
         vm.onNextYear()
         advanceUntilIdle()
