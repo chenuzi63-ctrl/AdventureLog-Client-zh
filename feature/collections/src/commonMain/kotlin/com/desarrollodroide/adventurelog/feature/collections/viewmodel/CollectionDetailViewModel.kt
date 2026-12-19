@@ -38,6 +38,7 @@ import com.desarrollodroide.adventurelog.core.model.ChinaBudgetMoney
 import com.desarrollodroide.adventurelog.core.model.ChinaExpenseCategory
 import com.desarrollodroide.adventurelog.core.model.ChinaTripExtData
 import com.desarrollodroide.adventurelog.core.model.ChinaTripExtKind
+import com.desarrollodroide.adventurelog.core.model.ChinaWeather
 import com.desarrollodroide.adventurelog.core.model.ItineraryItemKind
 import com.desarrollodroide.adventurelog.core.model.TripBudgetSummary
 import com.desarrollodroide.adventurelog.core.model.TripBudgetUpdateRequest
@@ -498,51 +499,58 @@ class CollectionDetailViewModel(
         }
         _weatherState.update { it.copy(isLoading = true, isDegraded = false, degradedMessage = null) }
         weatherJob = viewModelScope.launch {
-            var resolvedAdcode = query.adcode
-            var resolvedCity = query.city
-            if (resolvedAdcode == null && query.fallbackCoords != null) {
-                val (lat, lon) = query.fallbackCoords
-                val rev = (repo.reverseGeocode(lat, lon) as? Either.Right)?.value
-                if (rev != null) {
-                    resolvedAdcode = rev.adcode?.takeIf { it.isNotBlank() }
-                    resolvedCity = rev.city?.takeIf { it.isNotBlank() } ?: resolvedCity
+            var attemptedRequest = false
+            var weather: ChinaWeather? = null
+            val validAdcode = query.adcode?.trim()
+                ?.takeIf { it.length == 6 && it.all(Char::isDigit) }
+
+            if (validAdcode != null) {
+                attemptedRequest = true
+                weather = (repo.getWeather(adcode = validAdcode, city = query.city) as? Either.Right)?.value
+            } else if (!query.city.isNullOrBlank()) {
+                attemptedRequest = true
+                weather = (repo.getWeather(adcode = null, city = query.city) as? Either.Right)?.value
+            }
+
+            // 文本查询失败或根本没有有效 adcode 时，用当前行程首个合法坐标重试。
+            val coords = query.fallbackCoords
+            if (weather == null && validAdcode == null && coords != null) {
+                val reverse = repo.reverseGeocode(coords.first, coords.second)
+                val adcode = (reverse as? Either.Right)?.value?.adcode?.trim()
+                    ?.takeIf { it.length == 6 && it.all(Char::isDigit) }
+                if (adcode != null) {
+                    attemptedRequest = true
+                    weather = (repo.getWeather(adcode = adcode, city = null) as? Either.Right)?.value
                 }
             }
-            if (resolvedAdcode.isNullOrBlank() && resolvedCity.isNullOrBlank()) {
-                if (activeTripId == collection.id) {
-                    _weatherState.value = CollectionWeatherUiState()
-                }
+
+            if (activeTripId != collection.id) return@launch
+            if (!attemptedRequest) {
+                _weatherState.value = CollectionWeatherUiState()
                 return@launch
             }
-            when (val result = repo.getWeather(adcode = resolvedAdcode, city = resolvedCity)) {
-                is Either.Left -> {
-                    if (activeTripId == collection.id) {
-                        _weatherState.update {
-                            it.copy(
-                                isLoading = false,
-                                isDegraded = true,
-                                degradedMessage = "目的地天气暂不可用，不影响行程浏览与编辑。",
-                            )
-                        }
-                    }
+            if (weather == null) {
+                _weatherState.update {
+                    it.copy(
+                        isLoading = false,
+                        isDegraded = true,
+                        degradedMessage = "目的地天气暂不可用，不影响行程浏览与编辑。",
+                    )
                 }
-                is Either.Right -> {
-                    if (activeTripId == collection.id) {
-                        val tip = computeWeatherOutOfRangeTip(
-                            weather = result.value,
-                            startDate = collection.startDate,
-                            endDate = collection.endDate,
-                            today = todayProvider(),
-                        )
-                        _weatherState.value = CollectionWeatherUiState(
-                            isLoading = false,
-                            weather = result.value,
-                            outOfRangeTip = tip,
-                            isDegraded = false,
-                            degradedMessage = null,
-                        )
-                    }
-                }
+            } else {
+                val tip = computeWeatherOutOfRangeTip(
+                    weather = weather,
+                    startDate = collection.startDate,
+                    endDate = collection.endDate,
+                    today = todayProvider(),
+                )
+                _weatherState.value = CollectionWeatherUiState(
+                    isLoading = false,
+                    weather = weather,
+                    outOfRangeTip = tip,
+                    isDegraded = false,
+                    degradedMessage = null,
+                )
             }
         }
     }

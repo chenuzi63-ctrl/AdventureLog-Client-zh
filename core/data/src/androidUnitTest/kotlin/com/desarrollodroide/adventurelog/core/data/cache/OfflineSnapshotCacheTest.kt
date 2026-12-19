@@ -1,9 +1,18 @@
 package com.desarrollodroide.adventurelog.core.data.cache
 
+import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.descriptors.PrimitiveKind
+import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
+import kotlinx.serialization.descriptors.SerialDescriptor
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 import java.io.File
 import java.io.IOException
 import java.nio.file.Files
+import java.util.concurrent.Executors
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -28,7 +37,7 @@ class OfflineSnapshotCacheTest {
     )
 
     @Test
-    fun atomicWriteAndReadAcrossStandardKeysAndOverwrite() {
+    fun atomicWriteAndReadAcrossStandardKeysAndOverwrite() = runTest {
         val dir = createTempCacheDir()
         try {
             var now = 1_700_000_000_000L
@@ -78,7 +87,7 @@ class OfflineSnapshotCacheTest {
     }
 
     @Test
-    fun corruptedJsonAndIoExceptionsDegradeGracefullyToNull() {
+    fun corruptedJsonAndIoExceptionsDegradeGracefullyToNull() = runTest {
         val dir = createTempCacheDir()
         try {
             val cache = OfflineSnapshotCache(directory = dir, clock = { 1_700_000_000_000L })
@@ -128,7 +137,7 @@ class OfflineSnapshotCacheTest {
     }
 
     @Test
-    fun ttlExpirationDeterminesFreshVsExpiredSnapshots() {
+    fun ttlExpirationDeterminesFreshVsExpiredSnapshots() = runTest {
         val dir = createTempCacheDir()
         try {
             var now = 1_700_000_000_000L
@@ -169,7 +178,7 @@ class OfflineSnapshotCacheTest {
     }
 
     @Test
-    fun removeSingleKeyAndClearAllSnapshots() {
+    fun removeSingleKeyAndClearAllSnapshots() = runTest {
         val dir = createTempCacheDir()
         try {
             val cache = OfflineSnapshotCache(directory = dir, clock = { 1_700_000_000_000L })
@@ -188,6 +197,80 @@ class OfflineSnapshotCacheTest {
             assertNull(cache.get<List<String>>("packing_templates"))
         } finally {
             dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun storageAndJsonCallbacksRunOnInjectedIoDispatcher() = runTest {
+        val ioThreadName = "snapshot-io-test"
+        val storeThreads = mutableListOf<String>()
+        val jsonThreads = mutableListOf<String>()
+        val values = mutableMapOf<String, String>()
+        val store = object : OfflineSnapshotStore {
+            private fun record() {
+                storeThreads += Thread.currentThread().name
+            }
+
+            override fun readText(sanitizedKey: String): String? {
+                record()
+                return values[sanitizedKey]
+            }
+
+            override fun writeTextAtomically(sanitizedKey: String, content: String) {
+                record()
+                values[sanitizedKey] = content
+            }
+
+            override fun delete(sanitizedKey: String): Boolean {
+                record()
+                return values.remove(sanitizedKey) != null
+            }
+
+            override fun deleteAll() {
+                record()
+                values.clear()
+            }
+        }
+        val threadAwareSerializer = object : KSerializer<String> {
+            override val descriptor: SerialDescriptor =
+                PrimitiveSerialDescriptor("ThreadAwareString", PrimitiveKind.STRING)
+
+            override fun serialize(encoder: Encoder, value: String) {
+                jsonThreads += Thread.currentThread().name
+                encoder.encodeString(value)
+            }
+
+            override fun deserialize(decoder: Decoder): String {
+                jsonThreads += Thread.currentThread().name
+                return decoder.decodeString()
+            }
+        }
+        val executor = Executors.newSingleThreadExecutor { runnable -> Thread(runnable, ioThreadName) }
+        val ioDispatcher = executor.asCoroutineDispatcher()
+        try {
+            val cache = OfflineSnapshotCache(
+                store = store,
+                clock = { 1_000L },
+                ioDispatcher = ioDispatcher,
+            )
+
+            assertTrue(cache.put("thread_check", "payload", threadAwareSerializer))
+            assertEquals(
+                "payload",
+                cache.getSnapshot("thread_check", threadAwareSerializer)?.data,
+            )
+            assertFalse(cache.isExpired("thread_check", ttlMs = 60_000L))
+            assertTrue(cache.remove("thread_check"))
+            assertTrue(cache.put("thread_check", "payload", threadAwareSerializer))
+            cache.clearAll()
+
+            assertTrue(values.isEmpty())
+            assertTrue(storeThreads.size >= 6)
+            assertEquals(setOf(ioThreadName), storeThreads.toSet())
+            assertEquals(3, jsonThreads.size)
+            assertEquals(setOf(ioThreadName), jsonThreads.toSet())
+        } finally {
+            ioDispatcher.close()
         }
     }
 

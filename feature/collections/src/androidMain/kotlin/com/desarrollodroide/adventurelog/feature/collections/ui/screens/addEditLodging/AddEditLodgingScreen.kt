@@ -83,16 +83,20 @@ fun AddEditLodgingScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
+    val formKey = collectionId to existingLodging?.id
+    // Keep edits synchronous inside the screen. StateFlow is only the load/save boundary: routing
+    // every keystroke through it can conflate values and reset the IME selection on fast input.
+    var draft by remember(formKey, state.isLoading) { mutableStateOf(state) }
     var stayOpen by remember { mutableStateOf(true) }
-    var chinaExtExpanded by remember(state.hasChinaExtFields()) {
-        mutableStateOf(existingLodging == null || state.hasChinaExtFields())
+    var chinaExtExpanded by remember(formKey, state.isLoading) {
+        mutableStateOf(existingLodging == null || draft.hasChinaExtFields())
     }
 
-    LaunchedEffect(existingLodging?.id) { viewModel.load(collectionId, existingLodging?.id) }
+    LaunchedEffect(collectionId, existingLodging?.id) { viewModel.load(collectionId, existingLodging?.id) }
     // Full screen on a phone, as the canvas draws its forms: Close at the top, no app bars.
     HideShellChrome()
     val leave = rememberDiscardGuard(
-        hasChanges = !state.isLoading && viewModel.hasChanges(state),
+        hasChanges = !state.isLoading && viewModel.hasChanges(draft),
         thing = "住宿",
         isEditing = existingLodging != null,
         onLeave = onCancel
@@ -150,8 +154,8 @@ fun AddEditLodgingScreen(
                     ) {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     StyledTextField(
-                        value = state.name,
-                        onValueChange = viewModel::onNameChange,
+                        value = draft.name,
+                        onValueChange = { draft = draft.copy(name = it) },
                         label = "酒店 / 住宿名称",
                         icon = Icons.Default.Title,
                         modifier = Modifier.fillMaxWidth()
@@ -167,8 +171,8 @@ fun AddEditLodgingScreen(
                     ) {
                         LodgingTypes.forEach { type ->
                             FilterChip(
-                                selected = state.type == type,
-                                onClick = { viewModel.onTypeChange(type) },
+                                selected = draft.type == type,
+                                onClick = { draft = draft.copy(type = type) },
                                 label = { Text(ChinaLodgingTypeLabels.labelFor(type)) }
                             )
                         }
@@ -177,23 +181,23 @@ fun AddEditLodgingScreen(
                     // Stacked: side by side on a phone there is no room for a date and its clear button.
                     DatePickerField(
                         label = "入住（24 小时制）",
-                        value = state.checkIn,
-                        onValueChange = viewModel::onCheckInChange,
+                        value = draft.checkIn,
+                        onValueChange = { draft = draft.copy(checkIn = it) },
                         withTime = true,
                         modifier = Modifier.fillMaxWidth()
                     )
                     DatePickerField(
                         label = "退房（24 小时制）",
-                        value = state.checkOut,
-                        onValueChange = viewModel::onCheckOutChange,
-                        earliest = state.checkIn,
+                        value = draft.checkOut,
+                        onValueChange = { draft = draft.copy(checkOut = it) },
+                        earliest = draft.checkIn,
                         withTime = true,
                         modifier = Modifier.fillMaxWidth()
                     )
 
                     StyledTextField(
-                        value = state.location,
-                        onValueChange = viewModel::onLocationChange,
+                        value = draft.location,
+                        onValueChange = { draft = draft.copy(location = it) },
                         label = "地址 / 位置",
                         icon = Icons.Default.Place,
                         modifier = Modifier.fillMaxWidth()
@@ -201,23 +205,23 @@ fun AddEditLodgingScreen(
 
                     // One per row: side by side, "Reservation" broke over two lines on a phone.
                     StyledTextField(
-                        value = state.reservationNumber,
-                        onValueChange = viewModel::onReservationChange,
+                        value = draft.reservationNumber,
+                        onValueChange = { draft = draft.copy(reservationNumber = it) },
                         label = "订单 / 预订号",
                         icon = Icons.Default.ConfirmationNumber,
                         modifier = Modifier.fillMaxWidth()
                     )
                     StyledTextField(
-                        value = state.price,
-                        onValueChange = viewModel::onPriceChange,
-                        label = state.priceCurrency.takeIf { it.isNotBlank() }?.let { "价格 ($it)" } ?: "价格 (CNY)",
+                        value = draft.price,
+                        onValueChange = { draft = draft.copy(price = it) },
+                        label = "价格 (CNY)",
                         icon = Icons.Outlined.Payments,
                         modifier = Modifier.fillMaxWidth()
                     )
 
                     StyledTextField(
-                        value = state.link,
-                        onValueChange = viewModel::onLinkChange,
+                        value = draft.link,
+                        onValueChange = { draft = draft.copy(link = it) },
                         label = "预订链接（可选）",
                         icon = Icons.Default.Link,
                         modifier = Modifier.fillMaxWidth()
@@ -270,30 +274,30 @@ fun AddEditLodgingScreen(
                                     verticalArrangement = Arrangement.spacedBy(12.dp),
                                 ) {
                                     MiuixTextField(
-                                        value = state.roomType,
-                                        onValueChange = viewModel::onRoomTypeChange,
+                                        value = draft.roomType,
+                                        onValueChange = { draft = draft.copy(roomType = it) },
                                         label = "房型（如 大床房含双早）",
                                         singleLine = true,
                                         modifier = Modifier.fillMaxWidth(),
                                     )
                                     MiuixTextField(
-                                        value = state.phone,
-                                        onValueChange = viewModel::onPhoneChange,
+                                        value = draft.phone,
+                                        onValueChange = { draft = draft.copy(phone = it) },
                                         label = "联系电话（如 0877-0000000）",
                                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                                         singleLine = true,
                                         modifier = Modifier.fillMaxWidth(),
                                     )
                                     MiuixTextField(
-                                        value = state.nearbyTransit,
-                                        onValueChange = viewModel::onNearbyTransitChange,
+                                        value = draft.nearbyTransit,
+                                        onValueChange = { draft = draft.copy(nearbyTransit = it) },
                                         label = "附近地铁 / 车站（如 距地铁1号线步行5分钟）",
                                         singleLine = true,
                                         modifier = Modifier.fillMaxWidth(),
                                     )
                                     MiuixTextField(
-                                        value = state.bookingChannelNote,
-                                        onValueChange = viewModel::onBookingChannelNoteChange,
+                                        value = draft.bookingChannelNote,
+                                        onValueChange = { draft = draft.copy(bookingChannelNote = it) },
                                         label = "预订渠道备注（如 携程预订，14:00后入住；勿填证件号）",
                                         maxLines = 3,
                                         modifier = Modifier.fillMaxWidth(),
@@ -304,8 +308,8 @@ fun AddEditLodgingScreen(
                     }
 
                     StyledTextField(
-                        value = state.description,
-                        onValueChange = viewModel::onDescriptionChange,
+                        value = draft.description,
+                        onValueChange = { draft = draft.copy(description = it) },
                         label = "补充笔记",
                         icon = Icons.Default.Notes,
                         singleLine = false,
@@ -323,17 +327,17 @@ fun AddEditLodgingScreen(
                     ) {
                         PublicSwitchRow(
                             title = "公开",
-                            checked = state.isPublic,
-                            onCheckedChange = viewModel::onPublicChange
+                            checked = draft.isPublic,
+                            onCheckedChange = { draft = draft.copy(isPublic = it) }
                         )
                     }
 
                 }
                 // Save and Cancel pinned under the form, as the canvas draws it.
                 FormActionBar(
-                    onClick = { viewModel.save(collectionId) },
+                    onClick = { viewModel.save(collectionId, draft) },
                     text = if (state.isSaving) "保存中…" else "保存",
-                    enabled = state.canSave,
+                    enabled = draft.name.isNotBlank() && !state.isSaving,
                     onCancel = leave
                 )
             }

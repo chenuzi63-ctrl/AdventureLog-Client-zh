@@ -163,6 +163,11 @@ data class ChinaFootprintSummaryDTO(
     @SerialName("visited_provinces") val visitedProvinces: Int = 0,
     @SerialName("visited_cities") val visitedCities: Int = 0,
     @SerialName("visited_locations") val visitedLocations: Int = 0,
+    @SerialName("districts_count") val districtsCount: Int = 0,
+    // 兼容首页聚合接口不同版本的地点总数命名；visited_locations 仅是已访问数。
+    @SerialName("total_locations") val totalLocations: Int? = null,
+    @SerialName("location_count") val locationCount: Int? = null,
+    @SerialName("locations_count") val locationsCount: Int? = null,
 )
 
 @Serializable
@@ -251,6 +256,14 @@ fun ChinaPackingTemplateDTO.toDomain(): ChinaPackingTemplate = ChinaPackingTempl
     items = items,
 )
 
+fun ChinaFootprintSummaryDTO.toDomain(): ChinaFootprintSummary = ChinaFootprintSummary(
+    visitedProvinces = visitedProvinces,
+    visitedCities = visitedCities,
+    visitedLocations = visitedLocations,
+    totalLocations = totalLocations ?: locationCount ?: locationsCount,
+    districtsCount = districtsCount,
+)
+
 fun ChinaHomeDashboardDTO.toDomain(): ChinaHomeDashboard = ChinaHomeDashboard(
     nextTrip = nextTrip?.let {
         ChinaNextTripSummary(
@@ -287,13 +300,7 @@ fun ChinaHomeDashboardDTO.toDomain(): ChinaHomeDashboard = ChinaHomeDashboard(
             isOverBudget = it.isOverBudget,
         )
     },
-    footprintSummary = footprintSummary?.let {
-        ChinaFootprintSummary(
-            visitedProvinces = it.visitedProvinces,
-            visitedCities = it.visitedCities,
-            visitedLocations = it.visitedLocations,
-        )
-    },
+    footprintSummary = footprintSummary?.toDomain(),
     generatedAt = generatedAt,
 )
 

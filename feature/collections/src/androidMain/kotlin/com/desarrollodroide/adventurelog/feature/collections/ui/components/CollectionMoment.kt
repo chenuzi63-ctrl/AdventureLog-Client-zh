@@ -74,11 +74,16 @@ fun ticketStub(start: String?, end: String?, today: LocalDate, places: Int): Tic
 
 private fun stamp(date: LocalDate) = "${date.monthNumber}月${date.dayOfMonth}日"
 
-/** "5 SEP → 9 SEP", as the canvas prints a trip's span; one date when it is one day. */
+/** A compact single-line span; repeating the month on a same-month range only forces wrapping. */
 fun arrowDates(start: String?, end: String?): String? {
     val from = day(start) ?: return null
     val to = day(end)
-    return if (to == null || to == from) stamp(from) else "${stamp(from)} → ${stamp(to)}"
+    return when {
+        to == null || to == from -> stamp(from)
+        to.monthNumber == from.monthNumber && to.year == from.year ->
+            "${from.monthNumber}月${from.dayOfMonth}–${to.dayOfMonth}日"
+        else -> "${stamp(from)}→${stamp(to)}"
+    }
 }
 
 /**

@@ -11,9 +11,12 @@ import com.desarrollodroide.adventurelog.core.domain.usecase.EndRejectedSessions
 import com.desarrollodroide.adventurelog.core.domain.usecase.GetLocationsUseCase
 import com.desarrollodroide.adventurelog.core.domain.usecase.InitializeSessionUseCase
 import com.desarrollodroide.adventurelog.core.domain.usecase.LogoutUseCase
+import com.desarrollodroide.adventurelog.core.model.ChinaHomeDashboard
 import com.desarrollodroide.adventurelog.core.model.ChinaNextTripSummary
+import com.desarrollodroide.adventurelog.core.model.ChinaWeather
 import com.desarrollodroide.adventurelog.core.model.Location
 import com.desarrollodroide.adventurelog.core.model.UserDetails
+import com.desarrollodroide.adventurelog.core.model.weatherCoordinatesOrNull
 import com.desarrollodroide.adventurelog.feature.home.model.HomeUiState
 import com.desarrollodroide.adventurelog.feature.home.model.fullName
 import kotlinx.coroutines.Job
@@ -104,16 +107,28 @@ class HomeViewModel(
                 }
 
                 is Either.Right -> {
-                    val dashboard = result.value
+                    val loadedDashboard = result.value
                     val fromOfflineSnapshot = snapshotBefore != null &&
                         homeSnapshotVersion() == snapshotBefore
+                    // 先展示主内容，地点全量请求只负责校准统计并为天气提供坐标，不再阻塞首屏。
                     _uiState.value = HomeUiState.Success(
                         userName = _userDetails.value?.fullName?.takeIf { it.isNotBlank() } ?: "旅行者",
-                        dashboard = dashboard,
+                        dashboard = loadedDashboard,
                         isOfflineSnapshot = fromOfflineSnapshot,
-                        isWeatherLoading = dashboard.nextTrip.weatherQueryOrNull() != null,
+                        isLocationCountLoading = loadedDashboard.footprintSummary
+                            ?.let { it.totalLocations == null } == true,
+                        isWeatherLoading = loadedDashboard.nextTrip != null,
                     )
-                    startWeatherLoad(dashboard.nextTrip)
+                    val locations = (getLocationsUseCase.getAllLocations() as? Either.Right)?.value
+                    _uiState.update { current ->
+                        if (current is HomeUiState.Success && current.dashboard.nextTrip?.tripId == loadedDashboard.nextTrip?.tripId) {
+                            current.copy(
+                                dashboard = current.dashboard.withActualLocationCount(locations),
+                                isLocationCountLoading = false,
+                            )
+                        } else current
+                    }
+                    startWeatherLoad(loadedDashboard.nextTrip, locations.orEmpty())
                 }
             }
         }
@@ -125,15 +140,17 @@ class HomeViewModel(
         startWeatherLoad(current.dashboard.nextTrip)
     }
 
-    private fun startWeatherLoad(trip: ChinaNextTripSummary?) {
+    private fun startWeatherLoad(
+        trip: ChinaNextTripSummary?,
+        knownLocations: List<Location>? = null,
+    ) {
         weatherRequest += 1
         val request = weatherRequest
         weatherJob?.cancel()
-        val query = trip.weatherQueryOrNull()
-        if (trip == null || query == null) {
+        if (trip == null) {
             _uiState.update { current ->
                 if (current is HomeUiState.Success) {
-                    current.copy(isWeatherLoading = false, weatherLoadFailed = false)
+                    current.copy(weather = null, isWeatherLoading = false, weatherLoadFailed = false)
                 } else current
             }
             return
@@ -145,21 +162,46 @@ class HomeViewModel(
             } else current
         }
         weatherJob = viewModelScope.launch {
-            when (val result = chinaRepository.getWeather(adcode = query.adcode, city = query.city)) {
-                is Either.Left -> {
-                    logger.w { "目的地天气不可用：${result.value}" }
-                    updateWeather(request, trip.tripId) {
-                        it.copy(isWeatherLoading = false, weatherLoadFailed = true)
+            val query = trip.weatherQueryOrNull()
+            var attemptedRequest = false
+            var weather: ChinaWeather? = null
+
+            if (query != null) {
+                attemptedRequest = true
+                when (val result = chinaRepository.getWeather(adcode = query.adcode, city = query.city)) {
+                    is Either.Right -> weather = result.value
+                    is Either.Left -> logger.w { "目的地天气不可用：${result.value}" }
+                }
+            }
+
+            // 城市名失败或没有有效文本查询时，取当前行程第一个合法坐标逆地理为标准 adcode。
+            if (weather == null && query?.adcode == null) {
+                val locations = knownLocations
+                    ?: (getLocationsUseCase.getAllLocations() as? Either.Right)?.value.orEmpty()
+                val coords = locations.asSequence()
+                    .filter { trip.tripId in it.collections }
+                    .mapNotNull { it.weatherCoordinatesOrNull() }
+                    .firstOrNull()
+                if (coords != null) {
+                    val reverse = chinaRepository.reverseGeocode(coords.first, coords.second)
+                    val adcode = (reverse as? Either.Right)?.value?.adcode?.trim()
+                        ?.takeIf { it.length == 6 && it.all(Char::isDigit) }
+                    if (adcode != null) {
+                        attemptedRequest = true
+                        when (val result = chinaRepository.getWeather(adcode = adcode, city = null)) {
+                            is Either.Right -> weather = result.value
+                            is Either.Left -> logger.w { "坐标逆地理天气不可用：${result.value}" }
+                        }
                     }
                 }
+            }
 
-                is Either.Right -> updateWeather(request, trip.tripId) {
-                    it.copy(
-                        weather = result.value,
-                        isWeatherLoading = false,
-                        weatherLoadFailed = false,
-                    )
-                }
+            updateWeather(request, trip.tripId) {
+                it.copy(
+                    weather = weather,
+                    isWeatherLoading = false,
+                    weatherLoadFailed = weather == null && attemptedRequest,
+                )
             }
         }
     }
@@ -177,7 +219,7 @@ class HomeViewModel(
         }
     }
 
-    private fun homeSnapshotVersion(): Long? = snapshotCache
+    private suspend fun homeSnapshotVersion(): Long? = snapshotCache
         ?.getSnapshot<JsonElement>(HOME_DASHBOARD_SNAPSHOT_KEY)
         ?.savedAtEpochMs
 
@@ -210,6 +252,12 @@ internal fun ChinaNextTripSummary?.weatherQueryOrNull(): WeatherQuery? {
     } else {
         WeatherQuery(city = destination)
     }
+}
+
+internal fun ChinaHomeDashboard.withActualLocationCount(locations: List<Location>?): ChinaHomeDashboard {
+    if (locations == null) return this
+    val footprint = footprintSummary ?: return this
+    return copy(footprintSummary = footprint.copy(totalLocations = locations.size))
 }
 
 internal fun dashboardErrorMessage(error: ApiResponse): String = when (error) {

@@ -34,9 +34,8 @@ data class LodgingFormState(
     val checkOut: String = "",
     val reservationNumber: String = "",
     val price: String = "",
-    /** Kept as loaded: the form has no currency field, and sending a price without one makes the
-     * server rewrite the currency to the account's default (measured). */
-    val priceCurrency: String = "",
+    /** 国内版固定人民币，旧记录中的 USD/EUR 不回填、不再次提交。 */
+    val priceCurrency: String = Currencies.DEFAULT,
     val link: String = "",
     val location: String = "",
     val isPublic: Boolean = false,
@@ -139,7 +138,7 @@ class AddEditLodgingViewModel(
             checkOut = lodging.checkOut.toForm(zone),
             reservationNumber = lodging.reservationNumber.orEmpty(),
             price = lodging.price.orEmpty(),
-            priceCurrency = lodging.priceCurrency.orEmpty(),
+            priceCurrency = Currencies.DEFAULT,
             link = lodging.link.orEmpty(),
             location = lodging.location.orEmpty(),
             isPublic = lodging.isPublic,
@@ -166,10 +165,13 @@ class AddEditLodgingViewModel(
     fun onBookingChannelNoteChange(v: String) = _state.update { it.copy(bookingChannelNote = v) }
     fun clearError() = _state.update { it.copy(error = null) }
 
-    fun save(collectionId: String) {
-        val form = _state.value
-        if (!form.canSave) return
-        _state.update { it.copy(isSaving = true, error = null) }
+    /**
+     * Saves the screen's synchronous draft as one snapshot. Existing callers can omit [form] and
+     * keep using the ViewModel state directly.
+     */
+    fun save(collectionId: String, form: LodgingFormState = _state.value) {
+        if (_state.value.isSaving || !form.canSave) return
+        _state.value = form.copy(isSaving = true, error = null)
 
         val timezone = zone()
 
@@ -185,8 +187,7 @@ class AddEditLodgingViewModel(
                 timezone = timezone.takeIf { form.checkIn.isNotBlank() || form.checkOut.isNotBlank() },
                 reservationNumber = form.reservationNumber.trim(),
                 price = form.price.takeIf { it.isNotBlank() },
-                priceCurrency = form.priceCurrency.takeIf { it.isNotBlank() }
-                    ?: Currencies.DEFAULT.takeIf { form.price.isNotBlank() },
+                priceCurrency = Currencies.DEFAULT.takeIf { form.price.isNotBlank() },
                 link = form.link.trim(),
                 location = form.location.trim(),
                 isPublic = form.isPublic

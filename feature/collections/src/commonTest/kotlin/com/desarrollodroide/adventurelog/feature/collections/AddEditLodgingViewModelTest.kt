@@ -9,6 +9,7 @@ import com.desarrollodroide.adventurelog.core.common.Either
 import com.desarrollodroide.adventurelog.core.domain.usecase.SaveLodgingUseCase
 import com.desarrollodroide.adventurelog.core.model.Lodging
 import com.desarrollodroide.adventurelog.feature.collections.viewmodel.AddEditLodgingViewModel
+import com.desarrollodroide.adventurelog.feature.collections.viewmodel.LodgingFormState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -29,12 +30,14 @@ class AddEditLodgingViewModelTest {
 
     private class FakeRepo : CollectionsRepositoryStub() {
         var timezone: String? = "unset"
+        var name: String? = null
         var price: String? = "unset"
         var priceCurrency: String? = "unset"
         var collection: Either<ApiResponse, Collection> = Either.Right(emptyCollection())
         var checkIn: String? = "unset"
         var checkOut: String? = "unset"
         var updates = 0
+        var creates = 0
         var result: Either<ApiResponse, Lodging> = Either.Right(
             Lodging(id = "l1", user = "u", name = "Hotel", createdAt = "", updatedAt = "")
         )
@@ -56,6 +59,7 @@ class AddEditLodgingViewModelTest {
             location: String,
             isPublic: Boolean
         ): Either<ApiResponse, Lodging> {
+            this.name = name
             this.timezone = timezone
             this.price = price
             this.priceCurrency = priceCurrency
@@ -81,11 +85,13 @@ class AddEditLodgingViewModelTest {
             location: String,
             isPublic: Boolean
         ): Either<ApiResponse, Lodging> {
+            this.name = name
             this.timezone = timezone
             this.price = price
             this.priceCurrency = priceCurrency
             this.checkIn = checkIn
             this.checkOut = checkOut
+            creates++
             return created ?: result
         }
 
@@ -105,6 +111,23 @@ class AddEditLodgingViewModelTest {
     fun theDefaultTypeIsAHotel() {
         val vm = viewModel(FakeRepo())
         assertEquals("hotel", vm.state.value.type)
+    }
+
+    @Test
+    fun screenDraftIsSavedAsOneCnySnapshotAndOnlyOnce() = runTest(dispatcher) {
+        val repo = FakeRepo()
+        val vm = viewModel(repo)
+        val draft = LodgingFormState(name = "草稿酒店", price = "88", priceCurrency = "USD")
+
+        vm.save("c1", draft)
+        vm.save("c1", draft)
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(1, repo.creates)
+        assertEquals("草稿酒店", repo.name)
+        assertEquals("88", repo.price)
+        assertEquals("CNY", repo.priceCurrency)
+        assertEquals("草稿酒店", vm.state.value.name)
     }
 
     @Test
@@ -169,7 +192,8 @@ class AddEditLodgingViewModelTest {
         vm.save("c1")
         testScheduler.advanceUntilIdle()
 
-        assertEquals("EUR", repo.priceCurrency)
+        assertEquals("CNY", vm.state.value.priceCurrency)
+        assertEquals("CNY", repo.priceCurrency)
     }
 
     // QA RL-09: Cancel left without asking. These decide whether it asks.

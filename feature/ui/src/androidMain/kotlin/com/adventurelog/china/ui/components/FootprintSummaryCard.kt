@@ -55,12 +55,14 @@ private const val TabularFigures = "tnum"
  * @param model 卡片数据（来自 [FootprintSummaryUiModel]）。
  * @param onOpenFootprints 整卡点击回调（进入足迹总览页）。
  * @param modifier 外部传入的修饰符。
+ * @param showAllAction 是否显示右上角“全部足迹”入口；足迹页自身可关闭。
  */
 @Composable
 fun FootprintSummaryCard(
     model: FootprintSummaryUiModel,
     onOpenFootprints: () -> Unit = {},
     modifier: Modifier = Modifier,
+    showAllAction: Boolean = true,
 ) {
     val colorScheme = MiuixTheme.colorScheme
     val total = model.provincesTotal
@@ -96,19 +98,21 @@ fun FootprintSummaryCard(
                     maxLines = 1,
                 )
                 Spacer(modifier = Modifier.weight(1f))
-                Text(
-                    text = "全部足迹",
-                    style = MiuixTheme.textStyles.footnote1,
-                    color = colorScheme.onSurfaceContainerVariant,
-                    maxLines = 1,
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-                Icon(
-                    imageVector = MiuixIcons.Basic.ArrowRight,
-                    contentDescription = null,
-                    tint = colorScheme.onSurfaceVariantActions,
-                    modifier = Modifier.size(12.dp),
-                )
+                if (showAllAction) {
+                    Text(
+                        text = "全部足迹",
+                        style = MiuixTheme.textStyles.footnote1,
+                        color = colorScheme.onSurfaceContainerVariant,
+                        maxLines = 1,
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Icon(
+                        imageVector = MiuixIcons.Basic.ArrowRight,
+                        contentDescription = null,
+                        tint = colorScheme.onSurfaceVariantActions,
+                        modifier = Modifier.size(12.dp),
+                    )
+                }
             }
 
             // ── 中部：4 列等宽数字统计 ──

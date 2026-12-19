@@ -72,7 +72,7 @@ fun ticketDateRange(start: String?, end: String?): String? {
     return when {
         to == null || (to.first == fromDay && to.second == fromMonth) -> "${fromMonth}月${fromDay}日"
         to.second == fromMonth -> "${fromMonth}月${fromDay}–${to.first}日"
-        else -> "${fromMonth}月${fromDay}日 – ${to.second}月${to.first}日"
+        else -> "${fromMonth}月${fromDay}日–${to.second}月${to.first}日"
     }
 }
 
@@ -183,7 +183,7 @@ fun SlimCollectionItem(
                     ) {
                         Text(
                             text = collection.name,
-                            style = AdventureType.display(26.sp),
+                            style = AdventureType.display(26.sp).copy(lineHeight = 34.sp),
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.padding(end = 8.dp)
@@ -271,6 +271,11 @@ private fun Stub(label: String, value: String, modifier: Modifier = Modifier) {
             letterSpacing = 1.2.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        Text(value, style = AdventureType.display(20.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(
+            value,
+            style = AdventureType.display(18.sp).copy(lineHeight = 23.sp),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }

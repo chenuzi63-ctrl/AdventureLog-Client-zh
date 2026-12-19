@@ -42,7 +42,6 @@ import com.desarrollodroide.adventurelog.core.model.TripStatus
 import com.desarrollodroide.adventurelog.core.model.UltraSlimCollection
 import com.desarrollodroide.adventurelog.feature.calendar.viewmodel.EventTarget
 import com.desarrollodroide.adventurelog.feature.home.model.HomeUiState
-import com.desarrollodroide.adventurelog.feature.home.viewmodel.weatherQueryOrNull
 import com.desarrollodroide.adventurelog.feature.ui.theme.ChinaMiuixTheme
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.Card
@@ -171,7 +170,7 @@ private fun DashboardContent(
             start = 16.dp,
             end = 16.dp,
             top = padding.calculateTopPadding() + 8.dp,
-            bottom = padding.calculateBottomPadding() + 104.dp,
+            bottom = padding.calculateBottomPadding() + 152.dp,
         ),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -202,7 +201,7 @@ private fun DashboardContent(
             }
         }
 
-        if (nextTrip.weatherQueryOrNull() != null) {
+        if (nextTrip != null) {
             item(key = "weather") {
                 val weatherModel = state.weather?.toWeatherCardUiModelOrNull()
                 when {
@@ -223,13 +222,23 @@ private fun DashboardContent(
         dashboard.footprintSummary?.let { footprint ->
             item(key = "footprint") {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FootprintSummaryCard(model = footprint.toUiModel(), onOpenFootprints = onSeeWorld)
+                    FootprintSummaryCard(
+                        model = footprint.toUiModel(),
+                        onOpenFootprints = onSeeWorld,
+                        showAllAction = true,
+                    )
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            text = "已记录 ${footprint.visitedLocations.coerceAtLeast(0)} 个旅行地点",
+                            text = footprint.totalLocations?.let { total ->
+                                "已记录 ${total.coerceAtLeast(0)} 个旅行地点"
+                            } ?: if (state.isLocationCountLoading) {
+                                "正在统计旅行地点…"
+                            } else {
+                                "旅行地点总数暂不可用"
+                            },
                             style = MiuixTheme.textStyles.footnote2,
                             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                             modifier = Modifier.weight(1f),
@@ -421,8 +430,8 @@ private fun ChinaFootprintSummary.toUiModel(): FootprintSummaryUiModel = Footpri
     provincesCount = visitedProvinces,
     provincesTotal = 34,
     citiesCount = visitedCities,
-    // 首页聚合没有区县和 5A 数据，不把旅行地点数误填为其他统计口径。
-    districtsCount = 0,
+    // 区县沿用聚合接口 districts_count；首页没有 5A 数据，不错用旅行地点数填充。
+    districtsCount = districtsCount,
     scenic5ACount = 0,
 )
 

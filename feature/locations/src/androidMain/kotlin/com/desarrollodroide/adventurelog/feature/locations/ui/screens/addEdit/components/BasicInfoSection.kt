@@ -58,7 +58,6 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.desarrollodroide.adventurelog.core.model.Category
-import com.desarrollodroide.adventurelog.core.model.Currencies
 import com.desarrollodroide.adventurelog.feature.locations.ui.screens.addEdit.data.LocationFormData
 import com.desarrollodroide.adventurelog.feature.ui.components.DescriptionSection
 import com.desarrollodroide.adventurelog.feature.ui.components.PrimaryButton
@@ -202,12 +201,11 @@ fun BasicInfoSection(
 @Composable
 private fun PriceField(
     price: String,
-    currency: String,
+    @Suppress("UNUSED_PARAMETER") currency: String,
     onPriceChange: (String) -> Unit,
     @Suppress("UNUSED_PARAMETER") onCurrencyChange: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val activeCurrency = currency.ifBlank { Currencies.DEFAULT }
     StyledTextField(
         value = price,
         onValueChange = { typed ->
@@ -215,7 +213,7 @@ private fun PriceField(
                 .replace(',', '.')
             if (cleaned.count { it == '.' } <= 1) onPriceChange(cleaned)
         },
-        label = "价格 ($activeCurrency)",
+        label = "价格 (CNY)",
         icon = Icons.Outlined.Payments,
         keyboardOptions = KeyboardOptions(
             keyboardType = KeyboardType.Decimal,

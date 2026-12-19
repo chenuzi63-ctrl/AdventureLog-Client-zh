@@ -16,5 +16,6 @@ sealed interface HomeUiState {
         val weatherLoadFailed: Boolean = false,
         /** 仅当仓储未更新快照、可以判定为断网回退时为 true。 */
         val isOfflineSnapshot: Boolean = false,
+        val isLocationCountLoading: Boolean = false,
     ) : HomeUiState
 }

@@ -251,6 +251,7 @@ private fun SummaryHeader(
             FootprintSummaryCard(
                 model = summary.orEmptySummary().toUiModel(),
                 onOpenFootprints = onOpenAllFootprints,
+                showAllAction = false,
             )
         }
         if (uiState.summaryError != null) {

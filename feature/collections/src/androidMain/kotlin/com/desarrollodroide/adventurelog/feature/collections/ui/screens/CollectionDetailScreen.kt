@@ -1073,7 +1073,12 @@ fun CollectionHeader(
                 color = colors.primary
             )
         }
-        Text(text = collection.name, style = AdventureType.display(58.sp), maxLines = 3, overflow = TextOverflow.Ellipsis)
+        Text(
+            text = collection.name,
+            style = AdventureType.display(58.sp).copy(lineHeight = 68.sp),
+            maxLines = 3,
+            overflow = TextOverflow.Ellipsis,
+        )
 
         // The ticket, as the canvas draws it: a stub with one big figure, a torn edge, then the
         // dates and the packing list filling up.
@@ -1121,7 +1126,12 @@ fun CollectionHeader(
                     Modifier.weight(1f).padding(horizontal = 20.dp, vertical = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Text(dates ?: "未设日期", style = AdventureType.display(24.sp))
+                    Text(
+                        text = dates ?: "未设日期",
+                        style = AdventureType.display(20.sp),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                     if (checklist != null) {
                         val done = checklist.items.count { it.isChecked }
                         Text(

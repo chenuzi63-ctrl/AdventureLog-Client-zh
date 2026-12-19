@@ -100,7 +100,7 @@ class LogoutUseCaseTest {
         val emptied = mutableListOf<String>()
         val caches = listOf("countries", "collections").map { name ->
             object : AccountDataCache {
-                override fun clearAccountData() { emptied += name }
+                override suspend fun clearAccountData() { emptied += name }
             }
         }
 
@@ -113,8 +113,8 @@ class LogoutUseCaseTest {
     fun `a cache that fails to empty does not stop the others or the sign-out`() = runTest {
         var secondEmptied = false
         val caches = listOf(
-            object : AccountDataCache { override fun clearAccountData() = throw IllegalStateException("boom") },
-            object : AccountDataCache { override fun clearAccountData() { secondEmptied = true } }
+            object : AccountDataCache { override suspend fun clearAccountData() = throw IllegalStateException("boom") },
+            object : AccountDataCache { override suspend fun clearAccountData() { secondEmptied = true } }
         )
 
         runCatching { LogoutUseCase(fakeUserRepository, server, LocalAccountCopies.None, caches)() }

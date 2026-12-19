@@ -11,13 +11,17 @@ import com.desarrollodroide.adventurelog.core.domain.usecase.LogoutUseCase
 import com.desarrollodroide.adventurelog.core.model.ChinaFootprintSummary
 import com.desarrollodroide.adventurelog.core.model.ChinaHomeDashboard
 import com.desarrollodroide.adventurelog.core.model.ChinaNextTripSummary
+import com.desarrollodroide.adventurelog.core.model.ChinaReverseGeocodeResult
 import com.desarrollodroide.adventurelog.core.model.ChinaWeather
+import com.desarrollodroide.adventurelog.core.model.Location
 import com.desarrollodroide.adventurelog.core.testing.ChinaRepositoryStub
 import com.desarrollodroide.adventurelog.core.testing.FakeServerSession
 import com.desarrollodroide.adventurelog.core.testing.FakeUserRepository
 import com.desarrollodroide.adventurelog.core.testing.LocationsRepositoryStub
+import com.desarrollodroide.adventurelog.core.testing.testLocation
 import com.desarrollodroide.adventurelog.feature.home.model.HomeUiState
 import com.desarrollodroide.adventurelog.feature.home.viewmodel.HomeViewModel
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -41,16 +45,48 @@ class HomeDashboardRefreshTest {
     private class Server(
         var dashboardAnswer: Either<ApiResponse, ChinaHomeDashboard>,
         var weatherAnswer: Either<ApiResponse, ChinaWeather> = Either.Right(testWeather),
+        var adcodeWeatherAnswer: Either<ApiResponse, ChinaWeather> = Either.Right(testWeather),
+        var reverseAnswer: Either<ApiResponse, ChinaReverseGeocodeResult> = Either.Right(
+            ChinaReverseGeocodeResult(
+                provider = "amap",
+                degraded = false,
+                adcode = "532801",
+                city = "景洪市",
+                lat = 22.0,
+                lon = 100.8,
+            )
+        ),
     ) : ChinaRepositoryStub() {
         var dashboardCalls = 0
         val weatherCalls = mutableListOf<Pair<String?, String?>>()
+
+        val reverseCalls = mutableListOf<Pair<Double, Double>>()
 
         override suspend fun getHomeDashboard(): Either<ApiResponse, ChinaHomeDashboard> =
             dashboardAnswer.also { dashboardCalls++ }
 
         override suspend fun getWeather(adcode: String?, city: String?): Either<ApiResponse, ChinaWeather> {
             weatherCalls += adcode to city
-            return weatherAnswer
+            return if (adcode == null) weatherAnswer else adcodeWeatherAnswer
+        }
+
+        override suspend fun reverseGeocode(
+            lat: Double,
+            lon: Double,
+        ): Either<ApiResponse, ChinaReverseGeocodeResult> {
+            reverseCalls += lat to lon
+            return reverseAnswer
+        }
+    }
+
+    private class FakeLocationsRepository(
+        private val locations: List<Location>,
+        private val gate: CompletableDeferred<Unit>? = null,
+        private val error: ApiResponse? = null,
+    ) : LocationsRepositoryStub() {
+        override suspend fun getAllLocations(): Either<ApiResponse, List<Location>> {
+            gate?.await()
+            return error?.let { Either.Left(it) } ?: Either.Right(locations)
         }
     }
 
@@ -78,8 +114,16 @@ class HomeDashboardRefreshTest {
         footprintSummary = ChinaFootprintSummary(visitedProvinces = 3, visitedCities = 8, visitedLocations = 25),
     )
 
-    private fun viewModel(server: Server, cache: OfflineSnapshotCache? = null) = HomeViewModel(
-        getLocationsUseCase = GetLocationsUseCase(object : LocationsRepositoryStub() {}),
+    private fun viewModel(
+        server: Server,
+        cache: OfflineSnapshotCache? = null,
+        locations: List<Location> = emptyList(),
+        locationsGate: CompletableDeferred<Unit>? = null,
+        locationsError: ApiResponse? = null,
+    ) = HomeViewModel(
+        getLocationsUseCase = GetLocationsUseCase(
+            FakeLocationsRepository(locations, locationsGate, locationsError),
+        ),
         chinaRepository = server,
         logoutUseCase = LogoutUseCase(FakeUserRepository(), FakeServerSession()),
         userRepository = FakeUserRepository(),
@@ -192,7 +236,7 @@ class HomeDashboardRefreshTest {
 
     @Test
     fun `unchanged snapshot version marks an offline fallback`() = runTest(dispatcher) {
-        val cache = OfflineSnapshotCache(store = MemorySnapshotStore(), clock = { 100L })
+        val cache = OfflineSnapshotCache(store = MemorySnapshotStore(), clock = { 100L }, ioDispatcher = dispatcher)
         cache.put("home_dashboard", JsonPrimitive("cached"))
         val server = Server(Either.Right(dashboard()))
         val vm = viewModel(server, cache)
@@ -218,6 +262,108 @@ class HomeDashboardRefreshTest {
         assertEquals(2, server.weatherCalls.size)
         assertEquals(testWeather, vm.success().weather)
         assertFalse(vm.success().weatherLoadFailed)
+    }
+
+    @Test
+    fun `city weather failure retries with reverse geocoded trip adcode`() = runTest(dispatcher) {
+        val tripLocation = testLocation("景洪酒店", id = "loc-1").copy(
+            collections = listOf("trip-1"),
+            latitude = "22.0",
+            longitude = "100.8",
+        )
+        val server = Server(
+            dashboardAnswer = Either.Right(dashboard(destination = "晴天度假酒店(西双版纳景洪告庄店)")),
+            weatherAnswer = Either.Left(ApiResponse.HttpError),
+        )
+        val vm = viewModel(server, locations = listOf(tripLocation))
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(listOf(22.0 to 100.8), server.reverseCalls)
+        assertEquals(
+            listOf(null to "晴天度假酒店(西双版纳景洪告庄店)", "532801" to null),
+            server.weatherCalls,
+        )
+        assertEquals(testWeather, vm.success().weather)
+        assertFalse(vm.success().weatherLoadFailed)
+    }
+
+    @Test
+    fun `missing destination still resolves weather from the first valid trip coordinates`() = runTest(dispatcher) {
+        val invalid = listOf(
+            "91" to "100.8",
+            "NaN" to "100.8",
+            "22.0" to "181",
+            "22.0" to "Infinity",
+        ).mapIndexed { index, coords ->
+            testLocation("无效坐标 $index", id = "loc-invalid-$index").copy(
+                collections = listOf("trip-1"),
+                latitude = coords.first,
+                longitude = coords.second,
+            )
+        }
+        val otherTrip = testLocation("其他行程", id = "loc-2").copy(
+            collections = listOf("trip-2"),
+            latitude = "1",
+            longitude = "2",
+        )
+        val valid = testLocation("景洪酒店", id = "loc-1").copy(
+            collections = listOf("trip-1"),
+            latitude = "22.0",
+            longitude = "100.8",
+        )
+        val server = Server(Either.Right(dashboard(destination = null)))
+        val vm = viewModel(server, locations = invalid + listOf(otherTrip, valid))
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(listOf(22.0 to 100.8), server.reverseCalls)
+        assertEquals(listOf<Pair<String?, String?>>("532801" to null), server.weatherCalls)
+        assertEquals(testWeather, vm.success().weather)
+    }
+
+    @Test
+    fun `slow location loading does not hold back the main dashboard`() = runTest(dispatcher) {
+        val gate = CompletableDeferred<Unit>()
+        val locations = List(6) { index -> testLocation("地点 $index", id = "loc-$index") }
+        val server = Server(Either.Right(dashboard()))
+        val vm = viewModel(server, locations = locations, locationsGate = gate)
+
+        testScheduler.runCurrent()
+        val firstContent = vm.success()
+        assertEquals("云南行", firstContent.dashboard.nextTrip?.title)
+        assertNull(firstContent.dashboard.footprintSummary?.totalLocations)
+        assertTrue(firstContent.isLocationCountLoading)
+        assertTrue(firstContent.isWeatherLoading)
+        assertTrue(server.weatherCalls.isEmpty())
+
+        gate.complete(Unit)
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(6, vm.success().dashboard.footprintSummary?.totalLocations)
+        assertFalse(vm.success().isLocationCountLoading)
+        assertEquals(testWeather, vm.success().weather)
+    }
+
+    @Test
+    fun `home location total uses all locations instead of visited footprint count`() = runTest(dispatcher) {
+        val locations = List(6) { index -> testLocation("地点 $index", id = "loc-$index") }
+        val server = Server(Either.Right(dashboard()))
+        val vm = viewModel(server, locations = locations)
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(25, vm.success().dashboard.footprintSummary?.visitedLocations)
+        assertEquals(6, vm.success().dashboard.footprintSummary?.totalLocations)
+    }
+
+    @Test
+    fun `failed location loading never reuses visited count as the actual total`() = runTest(dispatcher) {
+        val server = Server(Either.Right(dashboard()))
+        val vm = viewModel(server, locationsError = ApiResponse.IOException)
+        testScheduler.advanceUntilIdle()
+
+        val state = vm.success()
+        assertEquals(25, state.dashboard.footprintSummary?.visitedLocations)
+        assertNull(state.dashboard.footprintSummary?.totalLocations)
+        assertFalse(state.isLocationCountLoading)
     }
 
     private companion object {

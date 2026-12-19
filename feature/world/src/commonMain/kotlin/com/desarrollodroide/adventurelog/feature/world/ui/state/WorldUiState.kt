@@ -8,9 +8,9 @@ import com.desarrollodroide.adventurelog.core.model.TransportLineRecord
 /** F3 中国式足迹打卡中心的 4 个分段。 */
 enum class FootprintSection(val label: String) {
     SCENIC("景区"),
-    RAIL("高铁线路"),
-    ROAD("旅行国道"),
-    ANNUAL("年度足迹"),
+    RAIL("高铁"),
+    ROAD("国道"),
+    ANNUAL("年度"),
 }
 
 /**

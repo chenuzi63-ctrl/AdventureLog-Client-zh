@@ -76,10 +76,11 @@ fun CategoryChips(
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             categories.forEach { category ->
                 val chosen = category.id == selectedCategory?.id
+                val displayName = category.displayName.takeUnless { it.equals("General", ignoreCase = true) } ?: "通用"
                 FilterChip(
                     selected = chosen,
                     onClick = { onCategorySelected(category) },
-                    label = { Text("${category.icon} ${category.displayName}".trim()) },
+                    label = { Text("${category.icon} $displayName".trim()) },
                     leadingIcon = if (chosen) {
                         { Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(FilterChipDefaults.IconSize)) }
                     } else null,

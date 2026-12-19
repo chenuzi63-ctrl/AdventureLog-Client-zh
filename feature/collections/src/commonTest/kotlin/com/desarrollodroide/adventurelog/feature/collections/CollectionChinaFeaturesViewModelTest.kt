@@ -24,6 +24,7 @@ import com.desarrollodroide.adventurelog.core.model.ChecklistItem
 import com.desarrollodroide.adventurelog.core.model.ChinaBudgetMoney
 import com.desarrollodroide.adventurelog.core.model.ChinaExpenseCategory
 import com.desarrollodroide.adventurelog.core.model.ChinaPackingTemplate
+import com.desarrollodroide.adventurelog.core.model.ChinaReverseGeocodeResult
 import com.desarrollodroide.adventurelog.core.model.ChinaTripExt
 import com.desarrollodroide.adventurelog.core.model.ChinaTripExtData
 import com.desarrollodroide.adventurelog.core.model.ChinaTripExtKind
@@ -194,6 +195,19 @@ class CollectionChinaFeaturesViewModelTest {
         )
         var lastWeatherCity: String? = null
         var lastWeatherAdcode: String? = null
+        val weatherCalls = mutableListOf<Pair<String?, String?>>()
+        val reverseCalls = mutableListOf<Pair<Double, Double>>()
+        var adcodeWeatherResponse: Either<ApiResponse, ChinaWeather>? = null
+        var reverseResponse: Either<ApiResponse, ChinaReverseGeocodeResult> = Either.Right(
+            ChinaReverseGeocodeResult(
+                provider = "amap",
+                degraded = false,
+                adcode = "532801",
+                city = "景洪市",
+                lat = 22.0,
+                lon = 100.8,
+            )
+        )
 
         var templatesResponse: Either<ApiResponse, List<ChinaPackingTemplate>> = Either.Right(
             listOf(
@@ -232,7 +246,16 @@ class CollectionChinaFeaturesViewModelTest {
         override suspend fun getWeather(adcode: String?, city: String?): Either<ApiResponse, ChinaWeather> {
             lastWeatherAdcode = adcode
             lastWeatherCity = city
-            return weatherResponse
+            weatherCalls += adcode to city
+            return if (adcode == null) weatherResponse else adcodeWeatherResponse ?: weatherResponse
+        }
+
+        override suspend fun reverseGeocode(
+            lat: Double,
+            lon: Double,
+        ): Either<ApiResponse, ChinaReverseGeocodeResult> {
+            reverseCalls += lat to lon
+            return reverseResponse
         }
 
         override suspend fun getPackingTemplates(): Either<ApiResponse, List<ChinaPackingTemplate>> =
@@ -554,5 +577,31 @@ class CollectionChinaFeaturesViewModelTest {
         assertNotNull(vm.uiState.value.collection)
         assertNull(vm.uiState.value.errorMessage)
         assertEquals(100_000L, vm.budgetState.value.effectiveSummary.totalBudgetCents)
+    }
+
+    @Test
+    fun `failed city weather retries with adcode from the first valid trip coordinates`() = runTest(dispatcher) {
+        val hotel = testLocation("晴天度假酒店", id = "hotel-1").copy(
+            city = null,
+            region = null,
+            location = "晴天度假酒店(西双版纳景洪告庄店)",
+            latitude = "22.0",
+            longitude = "100.8",
+        )
+        val collection = sampleCollection().copy(name = "西双版纳跨年行", locations = listOf(hotel))
+        val chinaRepo = FakeChinaCollectionRepo().apply {
+            weatherResponse = Either.Left(ApiResponse.HttpError)
+            adcodeWeatherResponse = Either.Right(ChinaWeather(provider = "amap", resolvedAdcode = "532801", city = "景洪市"))
+        }
+        val vm = buildDetailViewModel(FakeCollectionsRepo(collection), chinaRepo)
+
+        vm.loadCollection("trip-1")
+        advanceUntilIdle()
+
+        assertEquals(listOf(22.0 to 100.8), chinaRepo.reverseCalls)
+        assertEquals(listOf(null to "西双版纳", "532801" to null), chinaRepo.weatherCalls)
+        assertEquals("532801", vm.weatherState.value.weather?.resolvedAdcode)
+        assertFalse(vm.weatherState.value.isDegraded)
+        assertNotNull(vm.uiState.value.collection)
     }
 }
