@@ -1,73 +1,98 @@
 package com.desarrollodroide.adventurelog.feature.home
 
-import com.desarrollodroide.adventurelog.core.model.TripStatus
-import com.desarrollodroide.adventurelog.core.model.UltraSlimCollection
-import com.desarrollodroide.adventurelog.feature.home.ui.screen.HomeHeadline
-import com.desarrollodroide.adventurelog.feature.home.ui.screen.homeHeadline
-import com.desarrollodroide.adventurelog.feature.home.ui.screen.ticketDate
+import com.desarrollodroide.adventurelog.core.model.ChinaNextTripSummary
+import com.desarrollodroide.adventurelog.core.model.ChinaWeather
+import com.desarrollodroide.adventurelog.core.model.ChinaWeatherForecast
+import com.desarrollodroide.adventurelog.core.model.ChinaWeatherLive
+import com.desarrollodroide.adventurelog.feature.home.ui.screen.dateRangeText
+import com.desarrollodroide.adventurelog.feature.home.ui.screen.homeGreeting
+import com.desarrollodroide.adventurelog.feature.home.ui.screen.homeSubtitle
+import com.desarrollodroide.adventurelog.feature.home.ui.screen.statusBadgeText
+import com.desarrollodroide.adventurelog.feature.home.ui.screen.toCardUiModel
+import com.desarrollodroide.adventurelog.feature.home.ui.screen.toWeatherCardUiModelOrNull
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
-/** 首页问候与下一趟行程倒计时中文文案测试。 */
+/** 首页问候、倒计时与组件数据映射测试。 */
 class HomeHeadlineTest {
 
-    private fun trip(status: TripStatus, days: Int?) = UltraSlimCollection(
-        id = "1", name = "Cinque Terre", description = "", isPublic = false, isArchived = false,
-        createdAt = "", updatedAt = "", startDate = "2026-09-05", endDate = "2026-09-09",
-        adventureCount = 2, featuredImage = null, link = null, status = status, daysUntilStart = days,
+    private fun trip(status: String = "upcoming", days: Int = 8) = ChinaNextTripSummary(
+        tripId = "trip-1",
+        title = "云南行",
+        destination = "大理",
+        startDate = "2026-09-05",
+        endDate = "2026-09-09",
+        status = status,
+        daysOffset = days,
+        checklistDone = 2,
+        checklistTotal = 6,
     )
 
     @Test
-    fun `counts down to the next trip`() {
-        assertEquals(
-            HomeHeadline("你好，John，下一趟行程还有 ", "8 天", " 出发"),
-            homeHeadline("John", trip(TripStatus.UPCOMING, 8), visitedPlaces = 10),
+    fun `future trip counts down in Chinese`() {
+        assertEquals("还有 8 天", trip().statusBadgeText())
+        assertEquals("下一趟行程还有 8 天", homeSubtitle(trip()))
+        assertEquals("明天出发", trip(days = 1).statusBadgeText())
+        assertEquals("今天出发", trip(days = 0).statusBadgeText())
+    }
+
+    @Test
+    fun `trip under way reports its current day`() {
+        val current = trip(status = "in_progress", days = 3)
+        assertEquals("进行中 · 第 3 天", current.statusBadgeText())
+        assertEquals("正在云南行 · 旅程第 3 天", homeSubtitle(current))
+        assertEquals("进行中 · 第 1 天", trip(status = "in_progress", days = 0).statusBadgeText())
+    }
+
+    @Test
+    fun `no trip and missing name have restrained empty copy`() {
+        assertEquals("你好，旅行者", homeGreeting(null))
+        assertEquals("你好，旅行者", homeGreeting(" "))
+        assertEquals("你好，小林", homeGreeting("小林"))
+        assertEquals("每一次出发，都值得记录", homeSubtitle(null))
+    }
+
+    @Test
+    fun `trip card maps server fields without recalculating dates`() {
+        val model = trip().toCardUiModel(weather = null)
+        assertEquals("trip-1", model.tripId)
+        assertEquals("大理", model.destination)
+        assertEquals("2026年9月5日 至 2026年9月9日", model.dateRangeText)
+        assertEquals(2, model.checklistDone)
+        assertEquals(6, model.checklistTotal)
+        assertNull(model.weatherSummary)
+        assertEquals("日期待定", dateRangeText(null, null))
+    }
+
+    @Test
+    fun `weather mapping provides live data and at most four forecasts`() {
+        val weather = ChinaWeather(
+            provider = "amap",
+            city = "大理",
+            updatedAt = "2026-12-18T09:30:00+08:00",
+            live = ChinaWeatherLive(weather = "晴", temperatureC = 18, humidityPct = 45),
+            forecasts = (1..5).map { day ->
+                ChinaWeatherForecast(
+                    date = "2026-12-$day",
+                    week = "5",
+                    dayWeather = "晴",
+                    highC = 20,
+                    lowC = 10,
+                )
+            },
         )
+
+        val model = weather.toWeatherCardUiModelOrNull()!!
+        assertEquals(18, model.currentTempC)
+        assertEquals("晴", model.currentWeather)
+        assertEquals(4, model.forecasts.size)
+        assertEquals("周五", model.forecasts.first().week)
+        assertEquals("2026年12月18日 09:30", model.updatedText)
     }
 
     @Test
-    fun `one day is tomorrow, none is today`() {
-        assertEquals("明天出发", homeHeadline("John", trip(TripStatus.UPCOMING, 1), 10).emphasis)
-        assertEquals("今天出发", homeHeadline("John", trip(TripStatus.UPCOMING, 0), 10).emphasis)
-    }
-
-    @Test
-    fun `a trip under way is now`() {
-        assertEquals(
-            HomeHeadline("你好，John，你正在 ", "Cinque Terre"),
-            homeHeadline("John", trip(TripStatus.IN_PROGRESS, 0), 10),
-        )
-    }
-
-    @Test
-    fun `an upcoming trip without a count of days still reads`() {
-        assertEquals(
-            HomeHeadline("你好，John，下一趟行程是 ", "Cinque Terre"),
-            homeHeadline("John", trip(TripStatus.UPCOMING, null), 10),
-        )
-    }
-
-    @Test
-    fun `no trip falls back to what has been done`() {
-        assertEquals(
-            HomeHeadline("你好，John，", "10 个地点", " 已去过"),
-            homeHeadline("John", null, visitedPlaces = 10),
-        )
-        assertEquals("1 个地点", homeHeadline("John", null, visitedPlaces = 1).emphasis)
-    }
-
-    @Test
-    fun `no first name is still a greeting`() {
-        assertEquals("你好，旅行者，下一趟行程还有 ", homeHeadline("", trip(TripStatus.UPCOMING, 8), 10).lead)
-        assertEquals("你好，旅行者，下一趟行程还有 ", homeHeadline(null, trip(TripStatus.UPCOMING, 8), 10).lead)
-    }
-
-    @Test
-    fun `ticket dates read like a ticket`() {
-        assertEquals("9月5日", ticketDate("2026-09-05"))
-        assertEquals("10月22日", ticketDate("2026-10-22T00:00:00Z"))
-        assertNull(ticketDate(null))
-        assertNull(ticketDate(""))
+    fun `incomplete weather is not coerced to zero degrees`() {
+        assertNull(ChinaWeather(provider = "amap", city = "大理").toWeatherCardUiModelOrNull())
     }
 }
