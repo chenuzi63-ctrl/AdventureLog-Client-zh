@@ -19,6 +19,7 @@ kotlin {
             implementation(projects.feature.ui)
             implementation(libs.koin.core.viewmodel)
             implementation(libs.androidx.lifecycle.viewmodel)
+            implementation(libs.kotlinx.datetime)
         }
         androidMain.dependencies {
             implementation(libs.koin.composeVM)
