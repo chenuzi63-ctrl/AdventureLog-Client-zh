@@ -53,9 +53,9 @@ class ChinaPoiSearchViewModelTest {
     @AfterTest fun after() = Dispatchers.resetMain()
 
     private object NoImages : ImageBytesProvider {
-        override suspend fun getImageBytes(uri: String): ByteArray? = null
-        override suspend fun downloadImageFromUrl(url: String): ByteArray? = null
+        override fun getImageBytes(uri: String): ByteArray? = null
         override fun getFileName(uri: String): String = uri
+        override suspend fun downloadImageFromUrl(url: String): ByteArray? = null
     }
 
     private class RecordingChinaRepository : ChinaRepositoryStub() {
@@ -141,7 +141,7 @@ class ChinaPoiSearchViewModelTest {
         advanceTimeBy(LOCATION_SEARCH_DEBOUNCE_MS + 1)
         runCurrent()
 
-        assertEquals(listOf("故宫" to "北京市"), chinaRepo.calls)
+        assertEquals(listOf<Pair<String, String?>>("故宫" to "北京市"), chinaRepo.calls)
         val state = vm.uiState.value
         assertTrue(state.locationSearchDegraded)
         assertEquals("高德搜索暂不可用，已自动切换至备用数据源", state.locationSearchDegradedMessage)
@@ -157,7 +157,7 @@ class ChinaPoiSearchViewModelTest {
         advanceTimeBy(LOCATION_SEARCH_DEBOUNCE_MS + 1)
         runCurrent()
 
-        assertEquals("天坛" to "北京市", chinaRepo.calls.last())
+        assertEquals(Pair<String, String?>("天坛", "北京市"), chinaRepo.calls.last())
         assertFalse(vm.uiState.value.locationSearchDegraded)
         assertNull(vm.uiState.value.locationSearchDegradedMessage)
 
