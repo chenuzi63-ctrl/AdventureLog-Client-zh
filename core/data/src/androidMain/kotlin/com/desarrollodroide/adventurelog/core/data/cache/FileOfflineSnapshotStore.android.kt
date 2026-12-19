@@ -28,39 +28,41 @@ class FileOfflineSnapshotStore(
         target.readText(Charsets.UTF_8)
     }
 
-    override fun writeTextAtomically(sanitizedKey: String, content: String) = synchronized(lock) {
-        if (!directory.exists() && !directory.mkdirs() && !directory.isDirectory) {
-            throw IOException("Unable to create snapshot cache directory: $directory")
-        }
-        if (!directory.isDirectory) {
-            throw IOException("Snapshot cache path is not a directory: $directory")
-        }
+    override fun writeTextAtomically(sanitizedKey: String, content: String): Unit {
+        synchronized(lock) {
+            if (!directory.exists() && !directory.mkdirs() && !directory.isDirectory) {
+                throw IOException("Unable to create snapshot cache directory: $directory")
+            }
+            if (!directory.isDirectory) {
+                throw IOException("Snapshot cache path is not a directory: $directory")
+            }
 
-        val target = targetFile(sanitizedKey)
-        val tempFile = File.createTempFile(".tmp_${sanitizedKey}_", ".part", directory)
-        try {
-            FileOutputStream(tempFile).use { fos ->
-                fos.write(content.toByteArray(Charsets.UTF_8))
-                fos.flush()
-                runCatching { fos.fd.sync() }
-            }
+            val target = targetFile(sanitizedKey)
+            val tempFile = File.createTempFile(".tmp_${sanitizedKey}_", ".part", directory)
             try {
-                Files.move(
-                    tempFile.toPath(),
-                    target.toPath(),
-                    StandardCopyOption.REPLACE_EXISTING,
-                    StandardCopyOption.ATOMIC_MOVE,
-                )
-            } catch (_: AtomicMoveNotSupportedException) {
-                Files.move(
-                    tempFile.toPath(),
-                    target.toPath(),
-                    StandardCopyOption.REPLACE_EXISTING,
-                )
-            }
-        } finally {
-            if (tempFile.exists()) {
-                runCatching { tempFile.delete() }
+                FileOutputStream(tempFile).use { fos ->
+                    fos.write(content.toByteArray(Charsets.UTF_8))
+                    fos.flush()
+                    runCatching { fos.fd.sync() }
+                }
+                try {
+                    Files.move(
+                        tempFile.toPath(),
+                        target.toPath(),
+                        StandardCopyOption.REPLACE_EXISTING,
+                        StandardCopyOption.ATOMIC_MOVE,
+                    )
+                } catch (_: AtomicMoveNotSupportedException) {
+                    Files.move(
+                        tempFile.toPath(),
+                        target.toPath(),
+                        StandardCopyOption.REPLACE_EXISTING,
+                    )
+                }
+            } finally {
+                if (tempFile.exists()) {
+                    runCatching { tempFile.delete() }
+                }
             }
         }
     }
@@ -70,11 +72,14 @@ class FileOfflineSnapshotStore(
         target.exists() && target.delete()
     }
 
-    override fun deleteAll() = synchronized(lock) {
-        if (!directory.isDirectory) return
-        directory.listFiles()?.forEach { child ->
-            if (child.isFile && (child.name.endsWith(".json") || child.name.endsWith(".part"))) {
-                runCatching { child.delete() }
+    override fun deleteAll(): Unit {
+        synchronized(lock) {
+            if (directory.isDirectory) {
+                directory.listFiles()?.forEach { child ->
+                    if (child.isFile && (child.name.endsWith(".json") || child.name.endsWith(".part"))) {
+                        runCatching { child.delete() }
+                    }
+                }
             }
         }
     }

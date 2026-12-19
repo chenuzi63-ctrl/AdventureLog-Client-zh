@@ -111,9 +111,9 @@ class OfflineSnapshotCacheTest {
             // Underlying store throwing IOException on every operation must never escape.
             val failingStore = object : OfflineSnapshotStore {
                 override fun readText(sanitizedKey: String): String? = throw IOException("simulated read error")
-                override fun writeTextAtomically(sanitizedKey: String, content: String) = throw IOException("simulated disk full")
+                override fun writeTextAtomically(sanitizedKey: String, content: String): Unit = throw IOException("simulated disk full")
                 override fun delete(sanitizedKey: String): Boolean = throw IOException("simulated delete error")
-                override fun deleteAll() = throw IOException("simulated clear error")
+                override fun deleteAll(): Unit = throw IOException("simulated clear error")
             }
             val failingCache = OfflineSnapshotCache(store = failingStore)
             assertFalse(failingCache.put("home_dashboard", "value"))
