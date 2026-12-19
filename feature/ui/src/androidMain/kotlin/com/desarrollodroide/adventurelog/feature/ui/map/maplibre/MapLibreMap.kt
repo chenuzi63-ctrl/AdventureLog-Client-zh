@@ -120,6 +120,7 @@ internal fun MapLibreMap(spec: AppMapSpec, modifier: Modifier) {
 
     val colors = MaterialTheme.colorScheme
     val dark = colors.background.luminance() < 0.5f
+    val useGcj02 = remember(spec.basemapCode) { usesGcj02(spec.basemapCode) }
     val baseStyle = remember(spec.basemapCode, dark) {
         when (val basemap = basemapFor(spec.basemapCode, dark)) {
             is Basemap.StyleUrl -> BaseStyle.Uri(basemap.url)
@@ -127,7 +128,7 @@ internal fun MapLibreMap(spec: AppMapSpec, modifier: Modifier) {
         }
     }
     val theme = remember(colors) { "%08x%08x".format(colors.primary.toArgb(), colors.surface.toArgb()) }
-    val images = remember(spec.markers, spec.clusters, theme) { MarkerImages(spec, theme) }
+    val images = remember(spec.markers, spec.clusters, theme, useGcj02) { MarkerImages(spec, theme, useGcj02) }
     var label by remember { mutableStateOf<MapMarker?>(null) }
     // A label whose marker has left the map (a layer switched off, a filter) goes with it.
     LaunchedEffect(images) {
@@ -167,13 +168,13 @@ internal fun MapLibreMap(spec: AppMapSpec, modifier: Modifier) {
     val mapState = rememberMapState(
         baseStyle = baseStyle,
         initialCameraPosition = CameraPosition(
-            center = (spec.camera.leftAt?.first ?: spec.camera.initialCenter).toPosition(),
+            center = (spec.camera.leftAt?.first ?: spec.camera.initialCenter).toMapCoord(useGcj02).toPosition(),
             zoom = (spec.camera.leftAt?.second ?: spec.camera.initialZoom).toMapLibreZoom(),
         ),
     ) {
         spec.polylines.forEachIndexed { index, line ->
             val source = rememberGeoJsonSource(
-                GeoJsonData.Features(LineString(line.points.map { it.toPosition() })),
+                GeoJsonData.Features(LineString(line.points.toMapCoords(useGcj02).map { it.toPosition() })),
             )
             LineLayer(
                 id = "app-line-$index",
@@ -280,17 +281,36 @@ internal fun MapLibreMap(spec: AppMapSpec, modifier: Modifier) {
             .collect { attributionOpen = false }
     }
 
-    DisposableEffect(spec.camera, mapState) {
-        val driver = MapLibreCameraDriver(mapState)
+    // 切换底图时，先按旧底图坐标空间还原 WGS-84 再投影到新底图坐标空间，防止二次纠偏漂移。
+    var appliedGcj02 by remember { mutableStateOf(useGcj02) }
+    LaunchedEffect(mapState, useGcj02) {
+        if (appliedGcj02 != useGcj02) {
+            val current = mapState.cameraPosition.center
+            val currentPoint = GeoPoint(current.latitude, normalizeLongitude(current.longitude))
+            val reprojected = reprojectBetweenBasemaps(
+                point = currentPoint,
+                fromGcj02 = appliedGcj02,
+                toGcj02 = useGcj02,
+            )
+            mapState.setCameraPosition(mapState.cameraPosition.copy(center = reprojected.toPosition()))
+            appliedGcj02 = useGcj02
+        }
+    }
+
+    val currentUseGcj02 by rememberUpdatedState(useGcj02)
+    DisposableEffect(spec.camera, mapState, useGcj02) {
+        val driver = MapLibreCameraDriver(mapState, useGcj02)
         spec.camera.attach(driver)
         onDispose {
             val seen = mapState.cameraPosition
-            spec.camera.leftAt = GeoPoint(seen.center.latitude, normalizeLongitude(seen.center.longitude)) to seen.zoom.toGoogleZoom()
+            val domainCenter = GeoPoint(seen.center.latitude, normalizeLongitude(seen.center.longitude))
+                .toDomainWgs84(appliedGcj02)
+            spec.camera.leftAt = domainCenter to seen.zoom.toGoogleZoom()
             spec.camera.detach(driver)
         }
     }
 
-    spec.onVisibleBoundsChanged?.let { report -> VisibleBoundsReporter(mapState, spec, report) }
+    spec.onVisibleBoundsChanged?.let { report -> VisibleBoundsReporter(mapState, spec, useGcj02, report) }
 
     MaplibreMap(
         modifier = modifier,
@@ -305,7 +325,9 @@ internal fun MapLibreMap(spec: AppMapSpec, modifier: Modifier) {
                         label = null
                         attributionOpen = false
                         event.position?.let { position ->
-                            spec.onMapClick?.invoke(GeoPoint(position.latitude, normalizeLongitude(position.longitude)))
+                            val tapped = GeoPoint(position.latitude, normalizeLongitude(position.longitude))
+                                .toDomainWgs84(currentUseGcj02)
+                            spec.onMapClick?.invoke(tapped)
                         }
                         ClickResult.Consume
                     }
@@ -318,7 +340,7 @@ internal fun MapLibreMap(spec: AppMapSpec, modifier: Modifier) {
                 MarkerLabel(
                     marker = marker,
                     modifier = Modifier
-                        .placedAt(marker.position.toPosition(), alignment = Alignment.BottomCenter)
+                        .placedAt(marker.position.toMapCoord(useGcj02).toPosition(), alignment = Alignment.BottomCenter)
                         .padding(bottom = 52.dp),
                 )
             }
@@ -340,11 +362,17 @@ internal fun MapLibreMap(spec: AppMapSpec, modifier: Modifier) {
  * of its own because it reads the camera, which changes every frame of a pan; only this recomposes.
  */
 @Composable
-private fun VisibleBoundsReporter(mapState: MapState, spec: AppMapSpec, report: (GeoBounds) -> Unit) {
+private fun VisibleBoundsReporter(
+    mapState: MapState,
+    spec: AppMapSpec,
+    useGcj02: Boolean,
+    report: (GeoBounds) -> Unit,
+) {
     val startInset = spec.contentPadding.calculateStartPadding(LocalLayoutDirection.current)
     val settled by remember(mapState) { derivedStateOf { !mapState.isCameraMoving } }
     val size by remember(mapState) { derivedStateOf { mapState.viewport?.size } }
     val currentReport by rememberUpdatedState(report)
+    val currentUseGcj02 by rememberUpdatedState(useGcj02)
     LaunchedEffect(settled, size, startInset) {
         val viewSize = size
         if (!settled || viewSize == null) return@LaunchedEffect
@@ -352,12 +380,16 @@ private fun VisibleBoundsReporter(mapState: MapState, spec: AppMapSpec, report: 
             DpOffset(startInset, 0.dp), DpOffset(viewSize.width, 0.dp),
             DpOffset(startInset, viewSize.height), DpOffset(viewSize.width, viewSize.height),
         ).mapNotNull { mapState.positionFromScreenLocation(it) }
-        if (corners.size == 4) currentReport(viewBounds(corners))
+        if (corners.size == 4) currentReport(viewBounds(corners).toDomainWgs84(currentUseGcj02))
     }
 }
 
 /** The images a map's markers need, and the GeoJSON that points at them. */
-private class MarkerImages(spec: AppMapSpec, private val theme: String) {
+private class MarkerImages(
+    spec: AppMapSpec,
+    private val theme: String,
+    private val useGcj02: Boolean,
+) {
     private val allMarkers = spec.markers + spec.clusters?.items.orEmpty()
     private val clusterContent = spec.clusters?.clusterContent
     val byKey: Map<String, MapMarker> = allMarkers.associateBy { it.key }
@@ -372,7 +404,7 @@ private class MarkerImages(spec: AppMapSpec, private val theme: String) {
     fun features(markers: List<MapMarker>, ready: Set<String>) = FeatureCollection(
         markers.filter { idOf(it) in ready }.map { marker ->
             Feature(
-                geometry = Point(marker.position.toPosition()),
+                geometry = Point(marker.position.toMapCoord(useGcj02).toPosition()),
                 properties = buildJsonObject {
                     put("key", JsonPrimitive(marker.key))
                     put("icon", JsonPrimitive(idOf(marker)))
@@ -389,10 +421,19 @@ private class MarkerImages(spec: AppMapSpec, private val theme: String) {
     }
 }
 
-private class MapLibreCameraDriver(private val state: MapState) : AppMapCamera.Driver {
+private class MapLibreCameraDriver(
+    private val state: MapState,
+    private val useGcj02: Boolean,
+) : AppMapCamera.Driver {
 
     override suspend fun fit(bounds: GeoBounds, padding: androidx.compose.ui.unit.Dp, animate: Boolean) {
-        val box = BoundingBox(west = bounds.west, south = bounds.south, east = bounds.east, north = bounds.north)
+        val mapBounds = bounds.toMapBounds(useGcj02)
+        val box = BoundingBox(
+            west = mapBounds.west,
+            south = mapBounds.south,
+            east = mapBounds.east,
+            north = mapBounds.north,
+        )
         // Pins stand on their point, so the top edge keeps room for one, or the northernmost is cut.
         val fitPadding = DpPadding(left = padding, top = padding + PinHeight, right = padding, bottom = padding)
         val camera = state.cameraForBounds(box, CameraFit(fitPadding = fitPadding))
@@ -404,9 +445,10 @@ private class MapLibreCameraDriver(private val state: MapState) : AppMapCamera.D
     }
 
     override suspend fun moveTo(center: GeoPoint, zoom: Float, animate: Boolean) {
-        val update = CameraUpdate(center = center.toPosition(), zoom = zoom.toMapLibreZoom())
+        val mapCenter = center.toMapCoord(useGcj02).toPosition()
+        val update = CameraUpdate(center = mapCenter, zoom = zoom.toMapLibreZoom())
         if (animate) state.animateCamera(update, CameraAnimation.Ease { duration = 1.seconds })
-        else state.setCameraPosition(state.cameraPosition.copy(center = center.toPosition(), zoom = zoom.toMapLibreZoom()))
+        else state.setCameraPosition(state.cameraPosition.copy(center = mapCenter, zoom = zoom.toMapLibreZoom()))
     }
 
     private companion object {
