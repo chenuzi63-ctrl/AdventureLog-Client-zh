@@ -6,17 +6,32 @@ import com.desarrollodroide.adventurelog.core.network.ktor.HttpException
 import com.desarrollodroide.adventurelog.core.network.ktor.SessionInfo
 import com.desarrollodroide.adventurelog.core.network.ktor.commonHeaders
 import com.desarrollodroide.adventurelog.core.network.ktor.defaultJson
+import com.desarrollodroide.adventurelog.core.network.model.china.AnnualFootprintReportDTO
 import com.desarrollodroide.adventurelog.core.network.model.china.ChinaHomeDashboardDTO
 import com.desarrollodroide.adventurelog.core.network.model.china.ChinaPackingTemplatesResponseDTO
 import com.desarrollodroide.adventurelog.core.network.model.china.ChinaPoiSearchResponseDTO
 import com.desarrollodroide.adventurelog.core.network.model.china.ChinaReverseGeocodeResponseDTO
 import com.desarrollodroide.adventurelog.core.network.model.china.ChinaTripExtResponseDTO
 import com.desarrollodroide.adventurelog.core.network.model.china.ChinaWeatherResponseDTO
+import com.desarrollodroide.adventurelog.core.network.model.china.FootprintCheckInDTO
+import com.desarrollodroide.adventurelog.core.network.model.china.FootprintCheckInRequestDTO
+import com.desarrollodroide.adventurelog.core.network.model.china.FootprintSummaryDTO
+import com.desarrollodroide.adventurelog.core.network.model.china.ScenicSpotListResponseDTO
+import com.desarrollodroide.adventurelog.core.network.model.china.TransportLineListResponseDTO
+import com.desarrollodroide.adventurelog.core.network.model.china.TripBudgetSummaryDTO
+import com.desarrollodroide.adventurelog.core.network.model.china.TripBudgetUpdateRequestDTO
+import com.desarrollodroide.adventurelog.core.network.model.china.TripExpenseCreateRequestDTO
+import com.desarrollodroide.adventurelog.core.network.model.china.TripExpenseDTO
+import com.desarrollodroide.adventurelog.core.network.model.china.TripExpenseListResponseDTO
+import com.desarrollodroide.adventurelog.core.network.model.china.TripExpenseUpdateRequestDTO
+import com.desarrollodroide.adventurelog.core.network.model.china.toJsonObject
 import io.ktor.client.HttpClient
+import io.ktor.client.request.delete
 import io.ktor.client.request.get
 import io.ktor.client.request.headers
 import io.ktor.client.request.parameter
 import io.ktor.client.request.patch
+import io.ktor.client.request.post
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
@@ -128,6 +143,150 @@ class KtorChinaApi(
         return decodeOrThrow(response, "patchTripExt")
     }
 
+    // ── F4 旅行预算 ──
+
+    override suspend fun getTripBudget(tripId: String): TripBudgetSummaryDTO {
+        val session = requireSession()
+        val url = "${session.baseUrl}/api/china/budgets/${tripId.trim()}/"
+        val response = httpClient.get(url) {
+            headers { commonHeaders(session.sessionToken) }
+        }
+        return decodeOrThrow(response, "getTripBudget")
+    }
+
+    override suspend fun patchTripBudget(
+        tripId: String,
+        payload: TripBudgetUpdateRequestDTO,
+    ): TripBudgetSummaryDTO {
+        val session = requireSession()
+        val url = "${session.baseUrl}/api/china/budgets/${tripId.trim()}/"
+        val response = httpClient.patch(url) {
+            headers { commonHeaders(session.sessionToken) }
+            contentType(ContentType.Application.Json)
+            setBody(payload.toJsonObject())
+        }
+        return decodeOrThrow(response, "patchTripBudget")
+    }
+
+    override suspend fun getTripExpenses(tripId: String): TripExpenseListResponseDTO {
+        val session = requireSession()
+        val url = "${session.baseUrl}/api/china/budgets/${tripId.trim()}/expenses/"
+        val response = httpClient.get(url) {
+            headers { commonHeaders(session.sessionToken) }
+        }
+        return decodeOrThrow(response, "getTripExpenses")
+    }
+
+    override suspend fun createTripExpense(
+        tripId: String,
+        payload: TripExpenseCreateRequestDTO,
+    ): TripExpenseDTO {
+        val session = requireSession()
+        val url = "${session.baseUrl}/api/china/budgets/${tripId.trim()}/expenses/"
+        val response = httpClient.post(url) {
+            headers { commonHeaders(session.sessionToken) }
+            contentType(ContentType.Application.Json)
+            setBody(payload.toJsonObject())
+        }
+        return decodeOrThrow(response, "createTripExpense")
+    }
+
+    override suspend fun patchTripExpense(
+        tripId: String,
+        expenseId: String,
+        payload: TripExpenseUpdateRequestDTO,
+    ): TripExpenseDTO {
+        val session = requireSession()
+        val url = "${session.baseUrl}/api/china/budgets/${tripId.trim()}/expenses/${expenseId.trim()}/"
+        val response = httpClient.patch(url) {
+            headers { commonHeaders(session.sessionToken) }
+            contentType(ContentType.Application.Json)
+            setBody(payload.toJsonObject())
+        }
+        return decodeOrThrow(response, "patchTripExpense")
+    }
+
+    override suspend fun deleteTripExpense(
+        tripId: String,
+        expenseId: String,
+    ) {
+        val session = requireSession()
+        val url = "${session.baseUrl}/api/china/budgets/${tripId.trim()}/expenses/${expenseId.trim()}/"
+        val response = httpClient.delete(url) {
+            headers { commonHeaders(session.sessionToken) }
+        }
+        ensureSuccess(response, "deleteTripExpense")
+    }
+
+    // ── F3 中国式足迹 ──
+
+    override suspend fun getFootprintSummary(): FootprintSummaryDTO {
+        val session = requireSession()
+        val url = "${session.baseUrl}/api/china/footprints/summary/"
+        val response = httpClient.get(url) {
+            headers { commonHeaders(session.sessionToken) }
+        }
+        return decodeOrThrow(response, "getFootprintSummary")
+    }
+
+    override suspend fun getScenicFootprints(
+        level: String?,
+        province: String?,
+        checkedIn: Boolean?,
+    ): ScenicSpotListResponseDTO {
+        val session = requireSession()
+        val url = "${session.baseUrl}/api/china/footprints/scenic/"
+        val response = httpClient.get(url) {
+            headers { commonHeaders(session.sessionToken) }
+            level?.trim()?.takeIf { it.isNotEmpty() }?.let { parameter("level", it) }
+            province?.trim()?.takeIf { it.isNotEmpty() }?.let { parameter("province", it) }
+            checkedIn?.let { parameter("checked_in", if (it) "true" else "false") }
+        }
+        return decodeOrThrow(response, "getScenicFootprints")
+    }
+
+    override suspend fun getTransportFootprints(kind: String): TransportLineListResponseDTO {
+        val session = requireSession()
+        val url = "${session.baseUrl}/api/china/footprints/transport/"
+        val response = httpClient.get(url) {
+            headers { commonHeaders(session.sessionToken) }
+            parameter("kind", kind.trim())
+        }
+        return decodeOrThrow(response, "getTransportFootprints")
+    }
+
+    override suspend fun createFootprintCheckIn(
+        payload: FootprintCheckInRequestDTO,
+    ): FootprintCheckInDTO {
+        val session = requireSession()
+        val url = "${session.baseUrl}/api/china/footprints/check-in/"
+        val response = httpClient.post(url) {
+            headers { commonHeaders(session.sessionToken) }
+            contentType(ContentType.Application.Json)
+            setBody(payload.toJsonObject())
+        }
+        return decodeOrThrow(response, "createFootprintCheckIn")
+    }
+
+    override suspend fun deleteFootprintCheckIn(checkInId: String) {
+        val session = requireSession()
+        val url = "${session.baseUrl}/api/china/footprints/check-in/${checkInId.trim()}/"
+        val response = httpClient.delete(url) {
+            headers { commonHeaders(session.sessionToken) }
+        }
+        ensureSuccess(response, "deleteFootprintCheckIn")
+    }
+
+    override suspend fun getAnnualFootprintReport(year: Int?): AnnualFootprintReportDTO {
+        val session = requireSession()
+        val url = "${session.baseUrl}/api/china/footprints/annual-report/"
+        val response = httpClient.get(url) {
+            headers { commonHeaders(session.sessionToken) }
+            year?.let { parameter("year", it.toString().padStart(4, '0')) }
+        }
+        return decodeOrThrow(response, "getAnnualFootprintReport")
+    }
+
     private fun requireSession(): SessionInfo {
         val info = sessionProvider()
         val base = info.baseUrl.trimEnd('/')
@@ -141,6 +300,15 @@ class KtorChinaApi(
         response: HttpResponse,
         operation: String,
     ): T {
+        ensureSuccess(response, operation)
+        val bodyText = response.bodyAsText()
+        return json.decodeFromString(bodyText)
+    }
+
+    private fun ensureSuccess(
+        response: HttpResponse,
+        operation: String,
+    ) {
         if (!response.status.isSuccess()) {
             logger.e { "ChinaApi $operation failed with status ${response.status}" }
             throw HttpException(
@@ -148,7 +316,5 @@ class KtorChinaApi(
                 message = "ChinaApi $operation failed with status: ${response.status}",
             )
         }
-        val bodyText = response.bodyAsText()
-        return json.decodeFromString(bodyText)
     }
 }
