@@ -61,6 +61,9 @@ class ShellChromeHider(val owner: Any?, val inPlace: Boolean)
 fun HoldShellChrome(host: ShellActionHost, inPlace: Boolean) {
     val owner = LocalLifecycleOwner.current
     DisposableEffect(host, owner, inPlace) {
+        // A page with its own bars also owns its floating action. Remove the previous page's
+        // action immediately; animating the old toolbar out while keeping its "+" drew two FABs.
+        host.action = null
         val hider = ShellChromeHider(owner, inPlace)
         host.chromeHiders += hider
         onDispose { host.chromeHiders -= hider }

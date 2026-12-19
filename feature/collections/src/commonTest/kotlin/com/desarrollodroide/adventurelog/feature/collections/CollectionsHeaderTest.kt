@@ -25,16 +25,16 @@ class CollectionsHeaderTest {
     fun `the invites tab counts its invitations`() {
         val content = CollectionsTabContent(invites = listOf(invite("1"), invite("2")))
 
-        assertEquals("2 invitations", collectionsHeader(CollectionsTab.INVITES, collectionCount = 0, content))
-        assertEquals("1 invitation", collectionsHeader(CollectionsTab.INVITES, 0, CollectionsTabContent(invites = listOf(invite("1")))))
+        assertEquals("2 个邀请", collectionsHeader(CollectionsTab.INVITES, collectionCount = 0, content))
+        assertEquals("1 个邀请", collectionsHeader(CollectionsTab.INVITES, 0, CollectionsTabContent(invites = listOf(invite("1")))))
     }
 
     @Test
     fun `the other tabs still count collections`() {
         val archived = CollectionsTabContent(collections = listOf(trip("1"), trip("2"), trip("3")))
 
-        assertEquals("6 collections", collectionsHeader(CollectionsTab.MINE, collectionCount = 6, CollectionsTabContent()))
-        assertEquals("3 collections · Archived", collectionsHeader(CollectionsTab.ARCHIVED, collectionCount = 6, archived))
-        assertEquals("1 collection · Shared", collectionsHeader(CollectionsTab.SHARED, 6, CollectionsTabContent(collections = listOf(trip("1")))))
+        assertEquals("6 个行程", collectionsHeader(CollectionsTab.MINE, collectionCount = 6, CollectionsTabContent()))
+        assertEquals("3 个行程 · Archived", collectionsHeader(CollectionsTab.ARCHIVED, collectionCount = 6, archived))
+        assertEquals("1 个行程 · Shared", collectionsHeader(CollectionsTab.SHARED, 6, CollectionsTabContent(collections = listOf(trip("1")))))
     }
 }

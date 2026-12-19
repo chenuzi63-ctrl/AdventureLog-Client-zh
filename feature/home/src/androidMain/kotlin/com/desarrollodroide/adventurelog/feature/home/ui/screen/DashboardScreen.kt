@@ -170,7 +170,7 @@ private fun DashboardContent(
             start = 16.dp,
             end = 16.dp,
             top = padding.calculateTopPadding() + 8.dp,
-            bottom = padding.calculateBottomPadding() + 104.dp,
+            bottom = padding.calculateBottomPadding() + 152.dp,
         ),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -225,6 +225,7 @@ private fun DashboardContent(
                     FootprintSummaryCard(
                         model = footprint.toUiModel(),
                         onOpenFootprints = onSeeWorld,
+                        showAllAction = true,
                     )
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),

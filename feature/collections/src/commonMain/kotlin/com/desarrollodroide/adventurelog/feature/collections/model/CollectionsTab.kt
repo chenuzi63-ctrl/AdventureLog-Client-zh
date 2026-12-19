@@ -27,7 +27,7 @@ data class CollectionsTabContent(
  */
 internal fun collectionsHeader(tab: CollectionsTab, collectionCount: Int, content: CollectionsTabContent): String =
     when (tab) {
-        CollectionsTab.INVITES -> content.invites.size.let { if (it == 1) "1 invitation" else "$it invitations" }
-        CollectionsTab.MINE -> if (collectionCount == 1) "1 collection" else "$collectionCount collections"
-        else -> content.collections.size.let { "${if (it == 1) "1 collection" else "$it collections"} · ${tab.label}" }
+        CollectionsTab.INVITES -> "${content.invites.size} 个邀请"
+        CollectionsTab.MINE -> "$collectionCount 个行程"
+        else -> "${content.collections.size} 个行程 · ${tab.label}"
     }
