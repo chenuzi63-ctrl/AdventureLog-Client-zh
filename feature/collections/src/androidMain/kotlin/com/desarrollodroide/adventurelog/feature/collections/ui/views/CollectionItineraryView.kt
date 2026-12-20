@@ -1,46 +1,16 @@
 package com.desarrollodroide.adventurelog.feature.collections.ui.views
 
-import com.desarrollodroide.adventurelog.feature.ui.components.CookieBadge
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Notes
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Checklist
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.EventAvailable
-import androidx.compose.material.icons.filled.Flight
-import androidx.compose.material.icons.filled.Hotel
-import androidx.compose.material.icons.filled.Place
-import androidx.compose.material.icons.filled.Timeline
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalIconButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.LoadingIndicator
-import androidx.compose.material3.LocalContentColor
-import androidx.compose.material3.MaterialShapes
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -48,33 +18,42 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.desarrollodroide.adventurelog.core.model.Collection
 import com.desarrollodroide.adventurelog.core.model.ItineraryItemKind
+import com.desarrollodroide.adventurelog.feature.collections.ui.components.CollectionsIconBadge
 import com.desarrollodroide.adventurelog.feature.collections.ui.state.CollectionChinaExtMap
 import com.desarrollodroide.adventurelog.feature.collections.ui.state.CollectionItinerary
 import com.desarrollodroide.adventurelog.feature.collections.ui.state.ItineraryDay
 import com.desarrollodroide.adventurelog.feature.collections.ui.state.ItineraryItem
+import com.desarrollodroide.adventurelog.feature.ui.icons.ChinaIcons
 import com.desarrollodroide.adventurelog.feature.ui.theme.AdventureType
+import top.yukonga.miuix.kmp.basic.Button
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
+import top.yukonga.miuix.kmp.basic.HorizontalDivider
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.basic.ListPopupColumn
+import top.yukonga.miuix.kmp.basic.PopupPositionProvider
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.extended.MindMap
+import top.yukonga.miuix.kmp.overlay.OverlayListPopup
+import top.yukonga.miuix.kmp.squircle.squircleClip
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
- * The trip laid out a day at a time, as Claude Design's 3a draws it: a bar of days with Trip
- * first, then the day picked. Trip holds what belongs to no one day - the trip-wide notes and
- * lists, 0.14's Ideas, and what the trip holds that no day has yet - and the offer to build the
- * plan from the dates the records already have.
- *
- * Every day of the window has its button, the empty ones included: an empty Thursday in the
- * middle of a fortnight is information, and the day says so.
+ * 行程按天编排视图（纯 Miuix 0.9.4 实现）。
  */
 @Composable
 fun CollectionItineraryView(
     collection: Collection,
     itinerary: CollectionItinerary,
-    /** 0 for Trip, otherwise the day's number. */
     selection: Int,
     onSelect: (Int) -> Unit,
     isWorking: Boolean,
@@ -83,18 +62,23 @@ fun CollectionItineraryView(
     onAddToPlan: (kind: ItineraryItemKind, itemId: String, date: String?) -> Unit,
     actions: TripDayActions,
     chinaExts: CollectionChinaExtMap = CollectionChinaExtMap(),
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     Column(
         modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         if (itinerary.days.isEmpty()) {
             NoDatesCard()
             return@Column
         }
 
-        TripDayBar(days = itinerary.days, selection = selection, onSelect = onSelect, modifier = Modifier.padding(bottom = 6.dp))
+        TripDayBar(
+            days = itinerary.days,
+            selection = selection,
+            onSelect = onSelect,
+            modifier = Modifier.padding(bottom = 6.dp),
+        )
 
         val day = itinerary.days.firstOrNull { it.dayNumber == selection }
         if (day != null) {
@@ -109,22 +93,22 @@ fun CollectionItineraryView(
         TripWideCard(
             items = itinerary.tripContext,
             onAdd = { onAddToDay(null, "整趟行程") },
-            onRemove = actions.onRemoveEntry
+            onRemove = actions.onRemoveEntry,
         )
 
         if (itinerary.ideas.isNotEmpty()) {
             IdeasCard(items = itinerary.ideas, onRemove = actions.onRemoveEntry)
         }
 
-        NotInPlanCard(collection = collection, itinerary = itinerary, onAddToPlan = onAddToPlan, actions = actions)
+        NotInPlanCard(
+            collection = collection,
+            itinerary = itinerary,
+            onAddToPlan = onAddToPlan,
+            actions = actions,
+        )
     }
 }
 
-/**
- * Places, journeys and stays the trip holds that no day has yet - added after the plan was laid
- * out, or before there was one. Without this they were nowhere on the itinerary. Each goes on a
- * day from its own button.
- */
 @Composable
 private fun NotInPlanCard(
     collection: Collection,
@@ -133,62 +117,104 @@ private fun NotInPlanCard(
     actions: TripDayActions,
 ) {
     val planned = collection.itinerary.map { it.itemId }.toSet()
-    data class Unplanned(val kind: ItineraryItemKind, val id: String, val title: String, val subtitle: String?, val open: () -> Unit)
+    data class Unplanned(
+        val kind: ItineraryItemKind,
+        val id: String,
+        val title: String,
+        val subtitle: String?,
+        val open: () -> Unit,
+    )
     val unplanned =
         collection.locations.filter { place -> place.id !in planned && place.visits.none { it.id in planned } }
             .map { Unplanned(ItineraryItemKind.LOCATION, it.id, it.name, it.location?.takeIf(String::isNotBlank)) { actions.onOpenPlace(it) } } +
             collection.transportations.filter { it.id !in planned }.map { leg ->
-                val route = listOfNotNull(leg.fromLocation, leg.toLocation).filter { it.isNotBlank() }.takeIf { it.size == 2 }?.joinToString(" → ")
+                val route = listOfNotNull(leg.fromLocation, leg.toLocation)
+                    .filter { it.isNotBlank() }
+                    .takeIf { it.size == 2 }
+                    ?.joinToString(" → ")
                 Unplanned(ItineraryItemKind.TRANSPORTATION, leg.id, leg.name, route) { actions.onEditJourney(leg) }
             } +
             collection.lodging.filter { it.id !in planned }
                 .map { Unplanned(ItineraryItemKind.LODGING, it.id, it.name, it.location?.takeIf(String::isNotBlank)) { actions.onEditStay(it) } }
     if (unplanned.isEmpty()) return
 
+    val colors = MiuixTheme.colorScheme
     ItineraryCard {
         Text(
             text = "未排入日程",
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.SemiBold
+            style = MiuixTheme.textStyles.title4,
+            fontWeight = FontWeight.SemiBold,
+            color = colors.onSurfaceContainer,
         )
         Text(
             text = "已加入行程，暂未分配到具体哪一天",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            style = MiuixTheme.textStyles.body2,
+            color = colors.onSurfaceVariantSummary,
         )
         unplanned.forEach { item ->
             var menu by remember { mutableStateOf(false) }
             Row(
-                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClick = item.open),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .squircleClip(12.dp)
+                    .clickable(onClick = item.open)
+                    .padding(vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 KindIcon(item.kind)
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(text = item.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        text = item.title,
+                        style = MiuixTheme.textStyles.body1,
+                        fontWeight = FontWeight.SemiBold,
+                        color = colors.onSurfaceContainer,
+                    )
                     item.subtitle?.let {
-                        Text(text = it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(
+                            text = it,
+                            style = MiuixTheme.textStyles.footnote1,
+                            color = colors.onSurfaceVariantSummary,
+                        )
                     }
                 }
                 Box {
                     IconButton(onClick = { menu = true }) {
                         Icon(
-                            imageVector = Icons.Default.EventAvailable,
+                            imageVector = ChinaIcons.Calendar,
                             contentDescription = "将 ${item.title} 安排到某一天",
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(20.dp)
+                            tint = colors.primary,
+                            modifier = Modifier.size(20.dp),
                         )
                     }
-                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                        // Server 0.14 takes only notes and lists for the whole trip; these are places, journeys and stays.
-                        if (!itinerary.plannedByDays) {
-                            DropdownMenuItem(text = { Text("整个行程") }, onClick = { menu = false; onAddToPlan(item.kind, item.id, null) })
-                        }
-                        itinerary.days.forEach { day ->
-                            DropdownMenuItem(
-                                text = { Text(dayLabel(day)) },
-                                onClick = { menu = false; onAddToPlan(item.kind, item.id, day.date.toString()) }
-                            )
+                    OverlayListPopup(
+                        show = menu,
+                        alignment = PopupPositionProvider.Align.TopEnd,
+                        onDismissRequest = { menu = false },
+                    ) {
+                        ListPopupColumn {
+                            if (!itinerary.plannedByDays) {
+                                PopupDayOption(
+                                    label = "整个行程",
+                                    onClick = {
+                                        menu = false
+                                        onAddToPlan(item.kind, item.id, null)
+                                    },
+                                )
+                                HorizontalDivider(color = colors.dividerLine.copy(alpha = 0.4f))
+                            }
+                            itinerary.days.forEachIndexed { idx, day ->
+                                if (idx > 0) {
+                                    HorizontalDivider(color = colors.dividerLine.copy(alpha = 0.4f))
+                                }
+                                PopupDayOption(
+                                    label = dayLabel(day),
+                                    onClick = {
+                                        menu = false
+                                        onAddToPlan(item.kind, item.id, day.date.toString())
+                                    },
+                                )
+                            }
                         }
                     }
                 }
@@ -197,52 +223,85 @@ private fun NotInPlanCard(
     }
 }
 
-/** "Fri 15 Jan · Day 2", or the day's own name where it has one. */
+@Composable
+private fun PopupDayOption(label: String, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = label,
+            style = MiuixTheme.textStyles.body2,
+            color = MiuixTheme.colorScheme.onSurfaceContainer,
+        )
+    }
+}
+
 internal fun dayLabel(day: ItineraryDay): String {
-    val date = "${TripDates.weekday(day.date, short = true)} ${day.date.dayOfMonth} ${TripDates.month(day.date, short = true)}"
+    val date = "${TripDates.month(day.date, short = true)}${day.date.dayOfMonth}日 ${TripDates.weekday(day.date, short = true)}"
     return if (day.name.isBlank()) "$date · 第 ${day.dayNumber} 天" else "$date · ${day.name}"
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun AutoGenerateCard(isWorking: Boolean, onAutoGenerate: () -> Unit) {
+    val colors = MiuixTheme.colorScheme
     ItineraryCard {
         Text(
             text = "根据已有日期自动生成",
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.SemiBold
+            style = MiuixTheme.textStyles.title4,
+            fontWeight = FontWeight.SemiBold,
+            color = colors.onSurfaceContainer,
         )
         Text(
-            text = "此行程已有带日期的记录，但尚未编排进日程表。" +
-                "可以一键按日期编排进每天的日程中。",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            text = "此行程已有带日期的记录，但尚未编排进日程表。可以一键按日期编排进每天的日程中。",
+            style = MiuixTheme.textStyles.body2,
+            color = colors.onSurfaceVariantSummary,
         )
-        Button(onClick = onAutoGenerate, enabled = !isWorking, shapes = ButtonDefaults.shapes()) {
+        Button(
+            onClick = onAutoGenerate,
+            enabled = !isWorking,
+            colors = ButtonDefaults.buttonColorsPrimary(),
+        ) {
             if (isWorking) {
-                LoadingIndicator(modifier = Modifier.size(24.dp), color = LocalContentColor.current)
+                CircularProgressIndicator(size = 20.dp)
             } else {
-                Text("生成日程表")
+                Text(
+                    text = "生成日程表",
+                    style = MiuixTheme.textStyles.button,
+                    color = colors.onPrimary,
+                )
             }
         }
     }
 }
 
-/**
- * What belongs to the whole trip rather than one day of it, the web's "Trip-wide". Empty, it is a
- * single line to add something, as the web shows the section only when it has something in it.
- */
 @Composable
 private fun TripWideCard(
     items: List<ItineraryItem>,
     onAdd: () -> Unit,
-    onRemove: (String) -> Unit
+    onRemove: (String) -> Unit,
 ) {
+    val colors = MiuixTheme.colorScheme
     if (items.isEmpty()) {
-        TextButton(onClick = onAdd) {
-            Icon(imageVector = Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(8.dp))
-            Text("为整个行程添加内容")
+        Button(
+            onClick = onAdd,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Icon(
+                imageVector = ChinaIcons.Add,
+                contentDescription = null,
+                tint = colors.onSurfaceContainer,
+                modifier = Modifier.size(18.dp),
+            )
+            Spacer(Modifier.width(6.dp))
+            Text(
+                text = "为整个行程添加内容",
+                style = MiuixTheme.textStyles.button,
+                color = colors.onSurfaceContainer,
+            )
         }
         return
     }
@@ -250,18 +309,19 @@ private fun TripWideCard(
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = "全程通用",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold
+                    style = MiuixTheme.textStyles.title4,
+                    fontWeight = FontWeight.SemiBold,
+                    color = colors.onSurfaceContainer,
                 )
                 Text(
                     text = "适用于整个行程，不限某一天",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    style = MiuixTheme.textStyles.body2,
+                    color = colors.onSurfaceVariantSummary,
                 )
             }
             AddButton(onAdd)
@@ -270,115 +330,121 @@ private fun TripWideCard(
     }
 }
 
-/** 0.14's Ideas: on the trip, on no day yet. Shown only when there are some. */
 @Composable
 private fun IdeasCard(items: List<ItineraryItem>, onRemove: (String) -> Unit) {
+    val colors = MiuixTheme.colorScheme
     ItineraryCard {
         Text(
             text = "灵感备选",
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.SemiBold
+            style = MiuixTheme.textStyles.title4,
+            fontWeight = FontWeight.SemiBold,
+            color = colors.onSurfaceContainer,
         )
         Text(
             text = "已加入行程，暂未分配到具体哪一天",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            style = MiuixTheme.textStyles.body2,
+            color = colors.onSurfaceVariantSummary,
         )
         items.forEach { ItemRow(it, onRemove) }
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun ItemRow(item: ItineraryItem, onRemove: (String) -> Unit) {
+    val colors = MiuixTheme.colorScheme
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         KindIcon(item.kind)
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = item.title,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold
+                style = MiuixTheme.textStyles.body1,
+                fontWeight = FontWeight.SemiBold,
+                color = colors.onSurfaceContainer,
             )
             item.subtitle?.let {
                 Text(
                     text = it,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = colors.onSurfaceVariantSummary,
                 )
             }
         }
-        IconButton(onClick = { onRemove(item.entryId) }, shapes = IconButtonDefaults.shapes()) {
+        IconButton(onClick = { onRemove(item.entryId) }) {
             Icon(
-                imageVector = Icons.Default.Close,
+                imageVector = ChinaIcons.Close,
                 contentDescription = "将 ${item.title} 从当天移除",
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(18.dp)
+                tint = colors.onSurfaceVariantActions,
+                modifier = Modifier.size(18.dp),
             )
         }
     }
 }
 
-/** The kind in a tonal rounded square, as the sheets' rows carry their icons. */
 @Composable
 private fun KindIcon(kind: ItineraryItemKind) {
-    Box(
-        modifier = Modifier
-            .size(40.dp)
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(12.dp)),
-        contentAlignment = Alignment.Center
-    ) {
-        Icon(
-            imageVector = when (kind) {
-                ItineraryItemKind.LOCATION, ItineraryItemKind.VISIT -> Icons.Default.Place
-                ItineraryItemKind.TRANSPORTATION -> Icons.Default.Flight
-                ItineraryItemKind.LODGING -> Icons.Default.Hotel
-                ItineraryItemKind.NOTE -> Icons.AutoMirrored.Filled.Notes
-                ItineraryItemKind.CHECKLIST -> Icons.Default.Checklist
-            },
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(22.dp)
-        )
-    }
+    CollectionsIconBadge(
+        icon = when (kind) {
+            ItineraryItemKind.LOCATION, ItineraryItemKind.VISIT -> ChinaIcons.Location
+            ItineraryItemKind.TRANSPORTATION -> ChinaIcons.World
+            ItineraryItemKind.LODGING -> ChinaIcons.Home
+            ItineraryItemKind.NOTE -> ChinaIcons.Notes
+            ItineraryItemKind.CHECKLIST -> ChinaIcons.Tasks
+        },
+        size = 38.dp,
+        iconSize = 20.dp,
+        cornerRadius = 11.dp,
+    )
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun AddButton(onAdd: () -> Unit) {
-    FilledTonalIconButton(onClick = onAdd, shapes = IconButtonDefaults.shapes()) {
+    val colors = MiuixTheme.colorScheme
+    IconButton(
+        onClick = onAdd,
+        backgroundColor = colors.primaryContainer,
+        cornerRadius = 12.dp,
+    ) {
         Icon(
-            imageVector = Icons.Default.Add,
+            imageVector = ChinaIcons.Add,
             contentDescription = "在这里添加内容",
-            modifier = Modifier.size(20.dp)
+            tint = colors.onPrimaryContainer,
+            modifier = Modifier.size(20.dp),
         )
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun NoDatesCard() {
+    val colors = MiuixTheme.colorScheme
     ItineraryCard {
         Column(
-            modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            CookieBadge(icon = Icons.Default.Timeline, container = MaterialTheme.colorScheme.secondaryContainer, content = MaterialTheme.colorScheme.onSecondaryContainer, size = 72.dp)
-            Text(
-                text = "该行程尚未设置起止日期",
-                style = AdventureType.display(28.sp),
-                textAlign = TextAlign.Center
+            CollectionsIconBadge(
+                icon = MiuixIcons.MindMap,
+                size = 56.dp,
+                iconSize = 28.dp,
+                cornerRadius = 18.dp,
             )
             Text(
-                text = "日程表按天编排，请先为行程设置开始和结束" +
-                    "日期后，日程就会显示在这里。",
-                style = MaterialTheme.typography.bodyMedium,
+                text = "该行程尚未设置起止日期",
+                style = AdventureType.display(26.sp).copy(lineHeight = 32.sp),
+                color = colors.onSurfaceContainer,
                 textAlign = TextAlign.Center,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
+                text = "日程表按天编排，请先为行程设置开始和结束日期后，日程就会显示在这里。",
+                style = MiuixTheme.textStyles.body2,
+                textAlign = TextAlign.Center,
+                color = colors.onSurfaceVariantSummary,
             )
         }
     }
@@ -388,16 +454,12 @@ private fun NoDatesCard() {
 private fun ItineraryCard(content: @Composable () -> Unit) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        // Lowest, as the collection page's own cards are; 24dp, as its ticket nearly is.
-        shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+        cornerRadius = 20.dp,
+        insideMargin = PaddingValues(18.dp),
     ) {
         Column(
-            modifier = Modifier.fillMaxWidth().padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             content()
         }

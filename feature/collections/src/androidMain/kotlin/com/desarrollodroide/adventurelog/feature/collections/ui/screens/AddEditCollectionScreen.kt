@@ -1,37 +1,32 @@
 package com.desarrollodroide.adventurelog.feature.collections.ui.screens
 
-import com.desarrollodroide.adventurelog.feature.ui.components.FormActionBar
-import com.desarrollodroide.adventurelog.feature.ui.components.HideShellChrome
-import com.desarrollodroide.adventurelog.feature.ui.components.FormHeader
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import com.desarrollodroide.adventurelog.feature.ui.components.rememberDiscardGuard
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.desarrollodroide.adventurelog.feature.collections.ui.components.CollectionsFormActionBar
+import com.desarrollodroide.adventurelog.feature.collections.ui.components.CollectionsFormTopBar
+import com.desarrollodroide.adventurelog.feature.collections.ui.components.CollectionsThemeHost
+import com.desarrollodroide.adventurelog.feature.collections.ui.components.rememberCollectionsDiscardGuard
 import com.desarrollodroide.adventurelog.feature.collections.ui.screens.addEdit.components.BasicInfoSection
 import com.desarrollodroide.adventurelog.feature.collections.ui.screens.addEdit.components.DateSection
 import com.desarrollodroide.adventurelog.feature.collections.ui.screens.addEdit.data.CollectionFormData
-import com.desarrollodroide.adventurelog.feature.ui.components.PrimaryButton
 import com.desarrollodroide.adventurelog.feature.ui.components.ContentColumn
+import com.desarrollodroide.adventurelog.feature.ui.components.HideShellChrome
+import top.yukonga.miuix.kmp.basic.Scaffold
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 fun AddEditCollectionScreen(
@@ -39,60 +34,64 @@ fun AddEditCollectionScreen(
     onSave: (CollectionFormData) -> Unit,
     modifier: Modifier = Modifier,
     initialData: CollectionFormData? = null,
-    /** The form stays while saving, so a refusal leaves what was typed where it was. */
-    isSaving: Boolean = false
+    isSaving: Boolean = false,
 ) {
     val initialFormData = remember { initialData ?: CollectionFormData() }
     var formData by remember { mutableStateOf(initialFormData) }
-    // Full screen on a phone, as the canvas draws its forms: Close at the top, no app bars.
     HideShellChrome()
-    val leave = rememberDiscardGuard(
-        hasChanges = formData != initialFormData,
-        thing = "行程",
-        isEditing = initialData != null,
-        onLeave = onNavigateBack
-    )
 
-    // A form is the clearest case for the content column: a text field drawn 1200dp wide is a
-    // box the length of the screen holding a place name, and the eye loses the line it is on.
-    ContentColumn(modifier) {
-    Column(Modifier.fillMaxSize()) {
-        Column(
-            modifier = Modifier
-                .weight(1f).fillMaxWidth()
-                .verticalScroll(rememberScrollState())
+    CollectionsThemeHost {
+        Scaffold(
+            modifier = modifier.fillMaxSize(),
+            containerColor = MiuixTheme.colorScheme.surface,
+            contentWindowInsets = WindowInsets(0),
         ) {
-            Spacer(modifier = Modifier.height(16.dp))
-
-            FormHeader(
-                title = if (initialData != null) "编辑行程" else "新建行程",
-                onClose = leave,
-                modifier = Modifier.padding(horizontal = 16.dp)
+            val leave = rememberCollectionsDiscardGuard(
+                hasChanges = formData != initialFormData,
+                thing = "行程",
+                isEditing = initialData != null,
+                onLeave = onNavigateBack,
             )
 
-            BasicInfoSection(
-                formData = formData,
-                onFormDataChange = { formData = it }
-            )
+            ContentColumn {
+                Column(Modifier.fillMaxSize()) {
+                    CollectionsFormTopBar(
+                        title = if (initialData != null) "编辑行程" else "新建行程",
+                        onClose = leave,
+                    )
 
-            DateSection(
-                formData = formData,
-                onFormDataChange = { formData = it }
-            )
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .verticalScroll(rememberScrollState())
+                            .padding(top = 6.dp),
+                    ) {
+                        BasicInfoSection(
+                            formData = formData,
+                            onFormDataChange = { formData = it },
+                        )
 
-            Spacer(modifier = Modifier.height(32.dp))
+                        DateSection(
+                            formData = formData,
+                            onFormDataChange = { formData = it },
+                        )
+
+                        Spacer(modifier = Modifier.height(24.dp))
+                    }
+
+                    CollectionsFormActionBar(
+                        onClick = { onSave(formData) },
+                        text = when {
+                            isSaving -> "保存中…"
+                            initialData != null -> "更新行程"
+                            else -> "创建行程"
+                        },
+                        enabled = formData.name.isNotBlank() && !isSaving,
+                        onCancel = leave,
+                    )
+                }
+            }
         }
-        // Save and Cancel pinned under the form, as the canvas draws it.
-        FormActionBar(
-            onClick = { onSave(formData) },
-            text = when {
-                isSaving -> "保存中…"
-                initialData != null -> "更新行程"
-                else -> "创建行程"
-            },
-            enabled = formData.name.isNotBlank() && !isSaving,
-            onCancel = leave
-        )
-    }
     }
 }

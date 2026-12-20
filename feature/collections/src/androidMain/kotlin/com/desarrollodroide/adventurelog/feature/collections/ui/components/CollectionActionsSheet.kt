@@ -1,10 +1,10 @@
 package com.desarrollodroide.adventurelog.feature.collections.ui.components
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -12,59 +12,39 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Archive
-import androidx.compose.material.icons.outlined.ContentCopy
-import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.FolderZip
-import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.PersonAdd
-import androidx.compose.material.icons.outlined.PictureAsPdf
-import androidx.compose.material.icons.outlined.Share
-import androidx.compose.material.icons.outlined.Unarchive
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.Icon
-import androidx.compose.material3.LoadingIndicator
-import androidx.compose.material3.MaterialShapes
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
-import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.desarrollodroide.adventurelog.core.model.UltraSlimCollection
-import com.desarrollodroide.adventurelog.feature.ui.components.SegmentedListDefaults
+import com.desarrollodroide.adventurelog.feature.collections.localizeCollectionMessage
+import com.desarrollodroide.adventurelog.feature.ui.icons.ChinaIcons
 import com.desarrollodroide.adventurelog.feature.ui.theme.AdventureType
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.CardDefaults
+import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
+import top.yukonga.miuix.kmp.basic.HorizontalDivider
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.extended.File
+import top.yukonga.miuix.kmp.icon.extended.FileDownloads
+import top.yukonga.miuix.kmp.overlay.OverlayBottomSheet
+import top.yukonga.miuix.kmp.squircle.squircleBackground
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
- * The actions available on a collection, matching what the web offers.
- *
- * A sheet for the same reason the location one is: a dropdown anchored to the overflow button
- * moves depending on where the card sits, and eight entries do not fit comfortably in one.
- * The actions come in segmented blocks - getting to it, copying it out, and Delete on its own.
+ * 行程操作底部面板（纯 Miuix 0.9.4 [OverlayBottomSheet] + 分组 [Card]）。
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CollectionActionsSheet(
     collection: UltraSlimCollection,
     busyLabel: String?,
-    /**
-     * False for a collection someone shared with you. The server answers its owner-only actions -
-     * edit, share, duplicate, export ZIP, archive, delete - with a 404, so they are not offered.
-     * Open, the share card and the PDF are allowed and stay (measured with two accounts, QA 09).
-     */
     isOwner: Boolean = true,
     onDismiss: () -> Unit,
     onOpen: () -> Unit,
@@ -76,62 +56,64 @@ fun CollectionActionsSheet(
     onExportZip: () -> Unit,
     onDuplicate: () -> Unit,
     onDelete: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    show: Boolean = true,
 ) {
     val reach = buildList {
-        add(SheetAction(Icons.Outlined.Info, "打开行程", onOpen))
+        add(SheetAction(ChinaIcons.Info, "打开行程", onOpen))
         if (isOwner) {
-            add(SheetAction(Icons.Outlined.Edit, "编辑行程", onEdit))
-            add(SheetAction(Icons.Outlined.PersonAdd, "分享给旅伴", onShareWithPeople))
+            add(SheetAction(ChinaIcons.Edit, "编辑行程", onEdit))
+            add(SheetAction(ChinaIcons.Community, "分享给旅伴", onShareWithPeople))
         }
-        add(SheetAction(Icons.Outlined.Share, "对外分享", onShare))
+        add(SheetAction(ChinaIcons.Share, "对外分享", onShare))
     }
     val copies = buildList {
-        if (isOwner) add(SheetAction(Icons.Outlined.ContentCopy, "复制", onDuplicate))
-        add(SheetAction(Icons.Outlined.PictureAsPdf, "导出 PDF", onDownloadPdf))
+        if (isOwner) add(SheetAction(ChinaIcons.Copy, "复制", onDuplicate))
+        add(SheetAction(MiuixIcons.File, "导出 PDF", onDownloadPdf))
         if (isOwner) {
-            add(SheetAction(Icons.Outlined.FolderZip, "导出 ZIP", onExportZip))
+            add(SheetAction(MiuixIcons.FileDownloads, "导出 ZIP", onExportZip))
             add(
                 SheetAction(
-                    icon = if (collection.isArchived) Icons.Outlined.Unarchive else Icons.Outlined.Archive,
+                    icon = if (collection.isArchived) ChinaIcons.Folder else ChinaIcons.FolderFill,
                     label = if (collection.isArchived) "取消归档" else "归档",
-                    onClick = onArchive
-                )
+                    onClick = onArchive,
+                ),
             )
         }
     }
 
-    ModalBottomSheet(
+    OverlayBottomSheet(
+        show = show,
         onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        modifier = modifier
+        insideMargin = DpSize(16.dp, 0.dp),
+        modifier = modifier,
     ) {
         Column(
             modifier = Modifier
+                .fillMaxWidth()
                 .navigationBarsPadding()
                 .verticalScroll(rememberScrollState())
-                .padding(start = 24.dp, end = 24.dp, bottom = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+                .padding(top = 6.dp, bottom = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             SheetHeader(collection)
 
             if (busyLabel != null) {
-                BusyRow(busyLabel)
+                BusyRow(localizeCollectionMessage(busyLabel))
             }
 
             if (!isOwner) {
                 Text(
                     text = "已共享给你。只有创建者可以修改、分享或删除。",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    style = MiuixTheme.textStyles.body2,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 )
             }
 
             ActionGroup(reach)
             ActionGroup(copies)
             if (isOwner) {
-                // Alone, at the end: the one action that cannot be taken back.
-                ActionGroup(listOf(SheetAction(Icons.Outlined.Delete, "删除", onDelete, destructive = true)))
+                ActionGroup(listOf(SheetAction(ChinaIcons.Delete, "删除", onDelete, destructive = true)))
             }
         }
     }
@@ -141,105 +123,117 @@ private class SheetAction(
     val icon: ImageVector,
     val label: String,
     val onClick: () -> Unit,
-    val destructive: Boolean = false
+    val destructive: Boolean = false,
 )
 
-/** The collection's initial on a cookie, its name in the display voice and how many places it holds. */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun SheetHeader(collection: UltraSlimCollection) {
+    val colors = MiuixTheme.colorScheme
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp)
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Box(
             modifier = Modifier
                 .size(48.dp)
-                .clip(MaterialShapes.Cookie4Sided.toShape())
-                .background(MaterialTheme.colorScheme.primaryContainer),
-            contentAlignment = Alignment.Center
+                .squircleBackground(color = colors.primaryContainer, cornerRadius = 15.dp),
+            contentAlignment = Alignment.Center,
         ) {
             Text(
                 text = collection.name.trim().firstOrNull()?.uppercase() ?: "?",
                 style = AdventureType.display(24.sp),
-                color = MaterialTheme.colorScheme.onPrimaryContainer
+                color = colors.onPrimaryContainer,
             )
         }
 
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = collection.name,
-                style = AdventureType.display(30.sp),
+                style = AdventureType.display(28.sp).copy(lineHeight = 34.sp),
+                color = colors.onSurface,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                overflow = TextOverflow.Ellipsis,
             )
             Text(
                 text = "${collection.adventureCount} 个地点",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                style = MiuixTheme.textStyles.body2,
+                color = colors.onSurfaceVariantSummary,
             )
         }
     }
 }
 
-/** Exports take a moment to render server-side, so the sheet says what it is waiting for. */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun BusyRow(label: String) {
-    Surface(
-        shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.secondaryContainer,
-        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-        modifier = Modifier.fillMaxWidth()
+    val colors = MiuixTheme.colorScheme
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        cornerRadius = 16.dp,
+        colors = CardDefaults.defaultColors(
+            color = colors.secondaryContainer,
+            contentColor = colors.onSecondaryContainer,
+        ),
+        insideMargin = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            LoadingIndicator(modifier = Modifier.size(32.dp), color = MaterialTheme.colorScheme.onSecondaryContainer)
-            Text(text = label, style = MaterialTheme.typography.bodyMedium)
+            CircularProgressIndicator(size = 22.dp)
+            Text(
+                text = label,
+                style = MiuixTheme.textStyles.body2,
+                color = colors.onSecondaryContainer,
+            )
         }
     }
 }
 
 @Composable
 private fun ActionGroup(actions: List<SheetAction>) {
-    Column(verticalArrangement = Arrangement.spacedBy(SegmentedListDefaults.Gap)) {
-        actions.forEachIndexed { index, action ->
-            ActionRow(action, SegmentedListDefaults.shapeFor(index, actions.size))
+    val colors = MiuixTheme.colorScheme
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        cornerRadius = 16.dp,
+        insideMargin = PaddingValues(0.dp),
+    ) {
+        Column {
+            actions.forEachIndexed { index, action ->
+                if (index > 0) {
+                    HorizontalDivider(color = colors.dividerLine.copy(alpha = 0.4f))
+                }
+                ActionRow(action)
+            }
         }
     }
 }
 
 @Composable
-private fun ActionRow(action: SheetAction, shape: androidx.compose.ui.graphics.Shape) {
-    val colors = MaterialTheme.colorScheme
-    Surface(shape = shape, color = colors.surfaceContainerHigh, modifier = Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier
-                .clickable(onClick = action.onClick)
-                .heightIn(min = 60.dp)
-                .padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = if (action.destructive) colors.errorContainer else colors.surfaceContainerHighest,
-                contentColor = if (action.destructive) colors.onErrorContainer else colors.onSurfaceVariant,
-                modifier = Modifier.size(40.dp)
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(action.icon, contentDescription = null, modifier = Modifier.size(22.dp))
-                }
-            }
-            Text(
-                text = action.label,
-                style = MaterialTheme.typography.titleMedium,
-                color = if (action.destructive) colors.error else colors.onSurface
-            )
-        }
+private fun ActionRow(action: SheetAction) {
+    val colors = MiuixTheme.colorScheme
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = action.onClick)
+            .heightIn(min = 56.dp)
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        CollectionsIconBadge(
+            icon = action.icon,
+            size = 36.dp,
+            iconSize = 19.dp,
+            cornerRadius = 10.dp,
+            tint = if (action.destructive) colors.error else colors.primary,
+            containerColor = if (action.destructive) colors.errorContainer.copy(alpha = 0.55f) else colors.primaryContainer.copy(alpha = 0.55f),
+        )
+        Text(
+            text = action.label,
+            style = MiuixTheme.textStyles.body1,
+            fontWeight = FontWeight.Medium,
+            color = if (action.destructive) colors.error else colors.onSurfaceContainer,
+        )
     }
 }

@@ -1,31 +1,20 @@
 package com.desarrollodroide.adventurelog.feature.collections.ui.screens.addEditTransportation
 
-import com.desarrollodroide.adventurelog.feature.ui.components.FormActionBar
-import com.desarrollodroide.adventurelog.feature.ui.components.HideShellChrome
-import com.desarrollodroide.adventurelog.feature.ui.components.FormHeader
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Text
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import com.desarrollodroide.adventurelog.feature.ui.components.rememberDiscardGuard
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -35,17 +24,26 @@ import com.desarrollodroide.adventurelog.core.model.ChinaTransportModeOption
 import com.desarrollodroide.adventurelog.core.model.ChinaTripExtData
 import com.desarrollodroide.adventurelog.core.model.GeocodeSearchResult
 import com.desarrollodroide.adventurelog.core.model.Transportation
+import com.desarrollodroide.adventurelog.feature.collections.localizeCollectionMessage
+import com.desarrollodroide.adventurelog.feature.collections.ui.components.CollectionsFormActionBar
+import com.desarrollodroide.adventurelog.feature.collections.ui.components.CollectionsFormTopBar
+import com.desarrollodroide.adventurelog.feature.collections.ui.components.CollectionsImagesSection
+import com.desarrollodroide.adventurelog.feature.collections.ui.components.CollectionsLoadingBox
+import com.desarrollodroide.adventurelog.feature.collections.ui.components.CollectionsThemeHost
+import com.desarrollodroide.adventurelog.feature.collections.ui.components.rememberCollectionsDiscardGuard
 import com.desarrollodroide.adventurelog.feature.collections.ui.screens.addEditTransportation.components.BasicInfoTransportationSection
 import com.desarrollodroide.adventurelog.feature.collections.ui.screens.addEditTransportation.components.DateTransportationSection
 import com.desarrollodroide.adventurelog.feature.collections.ui.screens.addEditTransportation.components.LocationTransportationSection
 import com.desarrollodroide.adventurelog.feature.collections.ui.screens.addEditTransportation.data.TransportationFormData
 import com.desarrollodroide.adventurelog.feature.collections.viewmodel.AddEditTransportationViewModel
-import com.desarrollodroide.adventurelog.feature.ui.components.ImagesSection
-import com.desarrollodroide.adventurelog.feature.ui.components.PrimaryButton
-import com.desarrollodroide.adventurelog.feature.ui.theme.ChinaMiuixTheme
+import com.desarrollodroide.adventurelog.feature.ui.components.ContentColumn
+import com.desarrollodroide.adventurelog.feature.ui.components.HideShellChrome
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
-import com.desarrollodroide.adventurelog.feature.ui.components.ContentColumn
+import top.yukonga.miuix.kmp.basic.Scaffold
+import top.yukonga.miuix.kmp.basic.SnackbarHost
+import top.yukonga.miuix.kmp.basic.SnackbarHostState
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 fun AddEditTransportationScreen(
@@ -53,7 +51,7 @@ fun AddEditTransportationScreen(
     transportation: Transportation?,
     collectionId: String? = null,
     onNavigateBack: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     val viewModel = koinViewModel<AddEditTransportationViewModel> {
         parametersOf(transportationId, transportation, collectionId)
@@ -70,13 +68,18 @@ fun AddEditTransportationScreen(
 
     LaunchedEffect(uiState.errorMessage) {
         uiState.errorMessage?.let { message ->
-            snackbarHostState.showSnackbar(message)
+            snackbarHostState.showSnackbar(localizeCollectionMessage(message))
             viewModel.clearError()
         }
     }
 
-    ChinaMiuixTheme {
-        Box(modifier = modifier.fillMaxSize()) {
+    CollectionsThemeHost {
+        Scaffold(
+            modifier = modifier.fillMaxSize(),
+            snackbarHost = { SnackbarHost(state = snackbarHostState) },
+            containerColor = MiuixTheme.colorScheme.surface,
+            contentWindowInsets = WindowInsets(0),
+        ) {
             AddEditTransportationContent(
                 isEditMode = transportationId != null,
                 existingTransportation = uiState.existingTransportation,
@@ -85,24 +88,13 @@ fun AddEditTransportationScreen(
                 transportationTypes = uiState.transportationTypes,
                 isLoading = uiState.isLoading,
                 onNavigateBack = onNavigateBack,
-                onSave = { formData ->
-                    viewModel.saveTransportation(formData)
-                },
+                onSave = { formData -> viewModel.saveTransportation(formData) },
                 locationSearchResults = uiState.locationSearchResults,
                 isSearchingLocation = uiState.isSearchingLocation,
-                onSearchLocation = { query ->
-                    viewModel.searchLocations(query)
-                },
-                onClearLocationSearch = {
-                    viewModel.clearLocationSearch()
-                },
+                onSearchLocation = { query -> viewModel.searchLocations(query) },
+                onClearLocationSearch = { viewModel.clearLocationSearch() },
                 collectionStart = uiState.collectionStart,
-                collectionEnd = uiState.collectionEnd
-            )
-
-            SnackbarHost(
-                hostState = snackbarHostState,
-                modifier = Modifier.align(Alignment.BottomCenter)
+                collectionEnd = uiState.collectionEnd,
             )
         }
     }
@@ -124,7 +116,7 @@ fun AddEditTransportationContent(
     onClearLocationSearch: () -> Unit = {},
     collectionStart: String? = null,
     collectionEnd: String? = null,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     val initialFormData = remember(existingTransportation, existingChinaExt) {
         if (existingTransportation != null) {
@@ -134,82 +126,83 @@ fun AddEditTransportationContent(
         }
     }
     var formData by remember(existingTransportation, existingChinaExt) { mutableStateOf(initialFormData) }
-    // Full screen on a phone, as the canvas draws its forms: Close at the top, no app bars.
     HideShellChrome()
-    val leave = rememberDiscardGuard(
-        hasChanges = formData != initialFormData,
-        thing = "交通",
-        isEditing = isEditMode,
-        onLeave = onNavigateBack
-    )
 
-    if (isEditMode && (existingTransportation == null || !chinaExtLoaded)) {
-        // Editing needs the record from the server; without it there is no form to save.
-        Box(
-            modifier = modifier.fillMaxSize(),
-            contentAlignment = Alignment.Center
-        ) {
-            CircularProgressIndicator()
-        }
-        return
-    }
-
-    // A form is the clearest case for the content column: a text field drawn 1200dp wide is a
-    // box the length of the screen holding a place name, and the eye loses the line it is on.
-    ContentColumn(modifier) {
-    Column(Modifier.fillMaxSize()) {
-        Column(
-            modifier = Modifier
-                .weight(1f).fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-        ) {
-            Spacer(modifier = Modifier.height(16.dp))
-
-            // Every other item form says what it is making; this one opened straight on its first
-            // section.
-            FormHeader(
-                title = if (isEditMode) "编辑交通" else "新建交通",
-                onClose = leave,
-                modifier = Modifier.padding(horizontal = 16.dp)
-            )
-
-            BasicInfoTransportationSection(
-                formData = formData,
-                transportationTypes = transportationTypes,
-                onFormDataChange = { formData = it }
-            )
-
-            DateTransportationSection(
-                formData = formData,
-                onFormDataChange = { formData = it },
-                collectionStart = collectionStart,
-                collectionEnd = collectionEnd
-            )
-
-            LocationTransportationSection(
-                formData = formData,
-                onFormDataChange = { formData = it },
-                locationSearchResults = locationSearchResults,
-                isSearchingLocation = isSearchingLocation,
-                onSearchLocation = onSearchLocation,
-                onClearLocationSearch = onClearLocationSearch
-            )
-
-            ImagesSection(
-                images = formData.images,
-                onImagesChange = { updatedImages ->
-                    formData = formData.copy(images = updatedImages)
-                }
-            )
-
-            Spacer(modifier = Modifier.height(32.dp))
-        }
-        // Save and Cancel pinned under the form, as the canvas draws it.
-        FormActionBar(
-            onClick = { onSave(formData) },
-            text = if (isEditMode) "更新交通" else "创建交通",
-            onCancel = leave
+    CollectionsThemeHost {
+        val leave = rememberCollectionsDiscardGuard(
+            hasChanges = formData != initialFormData,
+            thing = "交通",
+            isEditing = isEditMode,
+            onLeave = onNavigateBack,
         )
-    }
+
+        if (isEditMode && (existingTransportation == null || !chinaExtLoaded)) {
+            Box(
+                modifier = modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center,
+            ) {
+                CollectionsLoadingBox(message = "正在加载交通信息…")
+            }
+            return@CollectionsThemeHost
+        }
+
+        ContentColumn(modifier) {
+            Column(Modifier.fillMaxSize()) {
+                CollectionsFormTopBar(
+                    title = if (isEditMode) "编辑交通" else "新建交通",
+                    onClose = leave,
+                )
+
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                        .padding(top = 6.dp),
+                ) {
+                    BasicInfoTransportationSection(
+                        formData = formData,
+                        transportationTypes = transportationTypes,
+                        onFormDataChange = { formData = it },
+                    )
+
+                    DateTransportationSection(
+                        formData = formData,
+                        onFormDataChange = { formData = it },
+                        collectionStart = collectionStart,
+                        collectionEnd = collectionEnd,
+                    )
+
+                    LocationTransportationSection(
+                        formData = formData,
+                        onFormDataChange = { formData = it },
+                        locationSearchResults = locationSearchResults,
+                        isSearchingLocation = isSearchingLocation,
+                        onSearchLocation = onSearchLocation,
+                        onClearLocationSearch = onClearLocationSearch,
+                    )
+
+                    CollectionsImagesSection(
+                        images = formData.images,
+                        onImagesChange = { updatedImages ->
+                            formData = formData.copy(images = updatedImages)
+                        },
+                    )
+
+                    Spacer(modifier = Modifier.height(24.dp))
+                }
+
+                CollectionsFormActionBar(
+                    onClick = { onSave(formData) },
+                    text = when {
+                        isLoading -> "保存中…"
+                        isEditMode -> "更新交通"
+                        else -> "创建交通"
+                    },
+                    enabled = !isLoading,
+                    onCancel = leave,
+                )
+            }
+        }
     }
 }

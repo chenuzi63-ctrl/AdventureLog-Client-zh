@@ -24,6 +24,7 @@ kotlin {
             implementation(libs.kotlinx.io.core)
         }
         androidMain.dependencies {
+            implementation(libs.koin.compose)
             implementation(libs.koin.composeVM)
             implementation(libs.navigation.compose)
             implementation(libs.androidx.lifecycle.viewmodelCompose)

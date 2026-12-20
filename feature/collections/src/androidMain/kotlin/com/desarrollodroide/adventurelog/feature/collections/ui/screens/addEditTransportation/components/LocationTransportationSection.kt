@@ -2,22 +2,11 @@ package com.desarrollodroide.adventurelog.feature.collections.ui.screens.addEdit
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.FlightLand
-import androidx.compose.material.icons.outlined.FlightTakeoff
-import androidx.compose.material.icons.outlined.LocationOn
-import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.FilledTonalIconButton
-import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -25,15 +14,22 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.desarrollodroide.adventurelog.core.model.GeocodeSearchResult
+import com.desarrollodroide.adventurelog.feature.collections.ui.components.CollectionsLocationSearchSheet
+import com.desarrollodroide.adventurelog.feature.collections.ui.components.CollectionsSectionCard
+import com.desarrollodroide.adventurelog.feature.collections.ui.components.CollectionsTextField
 import com.desarrollodroide.adventurelog.feature.collections.ui.screens.addEditTransportation.data.TransportationFormData
-import com.desarrollodroide.adventurelog.feature.ui.components.LocationSearchModal
 import com.desarrollodroide.adventurelog.feature.ui.components.MapView
-import com.desarrollodroide.adventurelog.feature.ui.components.SectionCard
-import com.desarrollodroide.adventurelog.feature.ui.components.StyledTextField
+import com.desarrollodroide.adventurelog.feature.ui.icons.ChinaIcons
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.squircle.squircleClip
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-@OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun LocationTransportationSection(
     formData: TransportationFormData,
@@ -41,142 +37,148 @@ fun LocationTransportationSection(
     locationSearchResults: List<GeocodeSearchResult>,
     isSearchingLocation: Boolean,
     onSearchLocation: (String) -> Unit,
-    onClearLocationSearch: () -> Unit
+    onClearLocationSearch: () -> Unit,
 ) {
     var expanded by remember { mutableStateOf(false) }
     var showFromLocationSearch by remember { mutableStateOf(false) }
     var showToLocationSearch by remember { mutableStateOf(false) }
+    val colors = MiuixTheme.colorScheme
 
-    SectionCard(
+    CollectionsSectionCard(
         title = "位置信息",
-        icon = Icons.Outlined.LocationOn,
+        icon = ChinaIcons.Location,
         expanded = expanded,
-        onExpandedChange = { expanded = it }
+        onExpandedChange = { expanded = it },
     ) {
-        Column(
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-
+        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                StyledTextField(
+                CollectionsTextField(
                     value = formData.fromLocation,
-                    onValueChange = { 
-                        onFormDataChange(formData.copy(fromLocation = it))
-                    },
+                    onValueChange = { onFormDataChange(formData.copy(fromLocation = it)) },
                     label = "出发地点",
-                    icon = Icons.Outlined.FlightTakeoff,
-                    modifier = Modifier.weight(1f)
+                    leadingIcon = ChinaIcons.World,
+                    modifier = Modifier.weight(1f),
                 )
-                
-                // A tonal button the size of the field, like the date pickers' buttons beside theirs.
-                FilledTonalIconButton(
+
+                IconButton(
                     onClick = { showFromLocationSearch = true },
-                    shapes = IconButtonDefaults.shapes(),
-                    modifier = Modifier.size(56.dp),
+                    backgroundColor = colors.primaryContainer,
+                    cornerRadius = 14.dp,
+                    minWidth = 52.dp,
+                    minHeight = 52.dp,
                 ) {
-                    Icon(Icons.Outlined.Search, contentDescription = "搜索地点")
+                    Icon(
+                        imageVector = ChinaIcons.Search,
+                        contentDescription = "搜索地点",
+                        tint = colors.onPrimaryContainer,
+                        modifier = Modifier.size(20.dp),
+                    )
                 }
             }
 
-
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                StyledTextField(
+                CollectionsTextField(
                     value = formData.toLocation,
-                    onValueChange = { 
-                        onFormDataChange(formData.copy(toLocation = it))
-                    },
+                    onValueChange = { onFormDataChange(formData.copy(toLocation = it)) },
                     label = "目的地点",
-                    icon = Icons.Outlined.FlightLand,
-                    modifier = Modifier.weight(1f)
+                    leadingIcon = ChinaIcons.Location,
+                    modifier = Modifier.weight(1f),
                 )
-                
-                // A tonal button the size of the field, like the date pickers' buttons beside theirs.
-                FilledTonalIconButton(
+
+                IconButton(
                     onClick = { showToLocationSearch = true },
-                    shapes = IconButtonDefaults.shapes(),
-                    modifier = Modifier.size(56.dp),
+                    backgroundColor = colors.primaryContainer,
+                    cornerRadius = 14.dp,
+                    minWidth = 52.dp,
+                    minHeight = 52.dp,
                 ) {
-                    Icon(Icons.Outlined.Search, contentDescription = "搜索地点")
+                    Icon(
+                        imageVector = ChinaIcons.Search,
+                        contentDescription = "搜索地点",
+                        tint = colors.onPrimaryContainer,
+                        modifier = Modifier.size(20.dp),
+                    )
                 }
             }
 
             Text(
                 text = "路线地图",
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface
+                style = MiuixTheme.textStyles.body1,
+                fontWeight = FontWeight.SemiBold,
+                color = colors.onSurfaceContainer,
             )
 
             Card(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(300.dp),
-                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+                    .height(280.dp)
+                    .squircleClip(16.dp),
+                cornerRadius = 16.dp,
+                insideMargin = PaddingValues(0.dp),
             ) {
                 MapView(
                     originLat = formData.originLatitude?.toDoubleOrNull(),
                     originLng = formData.originLongitude?.toDoubleOrNull(),
                     destinationLat = formData.destinationLatitude?.toDoubleOrNull(),
                     destinationLng = formData.destinationLongitude?.toDoubleOrNull(),
-                    // The two ends are set by searching above, not by pointing at the map: a tap
-                    // cannot say which of the two it means.
                     onMapClick = { _, _ -> },
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
                 )
             }
         }
     }
 
-    if (showFromLocationSearch) {
-        LocationSearchModal(
-            searchResults = locationSearchResults,
-            isSearching = isSearchingLocation,
-            onSearch = onSearchLocation,
-            onLocationSelected = { result ->
-                onFormDataChange(
-                    formData.copy(
-                        fromLocation = result.displayName,
-                        originLatitude = result.latitude,
-                        originLongitude = result.longitude
-                    )
-                )
-                showFromLocationSearch = false
-                onClearLocationSearch()
-            },
-            onDismiss = {
-                showFromLocationSearch = false
-                onClearLocationSearch()
-            }
-        )
-    }
+    CollectionsLocationSearchSheet(
+        show = showFromLocationSearch,
+        title = "搜索出发地点",
+        searchResults = locationSearchResults,
+        isSearching = isSearchingLocation,
+        onSearch = onSearchLocation,
+        onLocationSelected = { result ->
+            onFormDataChange(
+                formData.copy(
+                    fromLocation = result.displayName,
+                    originLatitude = result.latitude,
+                    originLongitude = result.longitude,
+                ),
+            )
+            showFromLocationSearch = false
+            onClearLocationSearch()
+        },
+        onDismiss = {
+            showFromLocationSearch = false
+            onClearLocationSearch()
+        },
+    )
 
-    if (showToLocationSearch) {
-        LocationSearchModal(
-            searchResults = locationSearchResults,
-            isSearching = isSearchingLocation,
-            onSearch = onSearchLocation,
-            onLocationSelected = { result ->
-                onFormDataChange(
-                    formData.copy(
-                        toLocation = result.displayName,
-                        destinationLatitude = result.latitude,
-                        destinationLongitude = result.longitude
-                    )
-                )
-                showToLocationSearch = false
-                onClearLocationSearch()
-            },
-            onDismiss = {
-                showToLocationSearch = false
-                onClearLocationSearch()
-            }
-        )
-    }
+    CollectionsLocationSearchSheet(
+        show = showToLocationSearch,
+        title = "搜索目的地点",
+        searchResults = locationSearchResults,
+        isSearching = isSearchingLocation,
+        onSearch = onSearchLocation,
+        onLocationSelected = { result ->
+            onFormDataChange(
+                formData.copy(
+                    toLocation = result.displayName,
+                    destinationLatitude = result.latitude,
+                    destinationLongitude = result.longitude,
+                ),
+            )
+            showToLocationSearch = false
+            onClearLocationSearch()
+        },
+        onDismiss = {
+            showToLocationSearch = false
+            onClearLocationSearch()
+        },
+    )
 }

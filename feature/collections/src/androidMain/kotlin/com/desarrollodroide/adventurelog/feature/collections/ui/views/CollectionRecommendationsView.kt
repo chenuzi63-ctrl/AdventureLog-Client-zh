@@ -1,40 +1,20 @@
 package com.desarrollodroide.adventurelog.feature.collections.ui.views
 
-import androidx.compose.foundation.shape.CircleShape
-import com.desarrollodroide.adventurelog.feature.ui.components.bleedHorizontally
-import com.desarrollodroide.adventurelog.feature.ui.components.CookieBadge
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Explore
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.LoadingIndicator
-import androidx.compose.material3.MaterialShapes
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.toShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -46,18 +26,27 @@ import androidx.compose.ui.unit.sp
 import com.desarrollodroide.adventurelog.core.model.Location
 import com.desarrollodroide.adventurelog.core.model.Recommendation
 import com.desarrollodroide.adventurelog.core.model.RecommendationCategory
+import com.desarrollodroide.adventurelog.feature.collections.localizeCollectionMessage
+import com.desarrollodroide.adventurelog.feature.collections.ui.components.CollectionsFilterPill
+import com.desarrollodroide.adventurelog.feature.collections.ui.components.CollectionsIconBadge
+import com.desarrollodroide.adventurelog.feature.collections.ui.components.CollectionsTextField
 import com.desarrollodroide.adventurelog.feature.collections.viewmodel.RecommendationsUiState
+import com.desarrollodroide.adventurelog.feature.ui.components.bleedHorizontally
+import com.desarrollodroide.adventurelog.feature.ui.icons.ChinaIcons
 import com.desarrollodroide.adventurelog.feature.ui.theme.AdventureType
+import top.yukonga.miuix.kmp.basic.Button
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.CardDefaults
+import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.squircle.squircleBackground
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
- * What is near the trip that is not in it yet.
- *
- * The search is anchored on one of the collection's own places by default, because that is the
- * question worth asking from inside a collection - "what else is around Machu Picchu" - and it is
- * the only anchor whose coordinates are exact. Typing a name instead asks the server to geocode
- * it, which is the fallback for a trip that has no places yet.
+ * 探索行程周边地点视图（纯 Miuix 0.9.4 实现）。
  */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun CollectionRecommendationsView(
     state: RecommendationsUiState,
@@ -68,11 +57,12 @@ fun CollectionRecommendationsView(
     onRadiusSelected: (Int) -> Unit,
     onSearch: () -> Unit,
     onAdd: (Recommendation) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
+    val colors = MiuixTheme.colorScheme
     Column(
         modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         SearchCard(
             state = state,
@@ -81,20 +71,23 @@ fun CollectionRecommendationsView(
             onQueryChanged = onQueryChanged,
             onCategorySelected = onCategorySelected,
             onRadiusSelected = onRadiusSelected,
-            onSearch = onSearch
+            onSearch = onSearch,
         )
 
         state.errorMessage?.let { message ->
-            Surface(
-                shape = RoundedCornerShape(24.dp),
-                color = MaterialTheme.colorScheme.errorContainer,
-                contentColor = MaterialTheme.colorScheme.onErrorContainer,
-                modifier = Modifier.fillMaxWidth()
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                cornerRadius = 18.dp,
+                colors = CardDefaults.defaultColors(
+                    color = colors.errorContainer,
+                    contentColor = colors.onErrorContainer,
+                ),
+                insideMargin = PaddingValues(16.dp),
             ) {
                 Text(
-                    text = message,
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.padding(16.dp)
+                    text = localizeCollectionMessage(message),
+                    style = MiuixTheme.textStyles.body2,
+                    color = colors.onErrorContainer,
                 )
             }
         }
@@ -102,10 +95,12 @@ fun CollectionRecommendationsView(
         when {
             state.isSearching -> RecommendationCard {
                 Box(
-                    modifier = Modifier.fillMaxWidth().padding(32.dp),
-                    contentAlignment = Alignment.Center
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(32.dp),
+                    contentAlignment = Alignment.Center,
                 ) {
-                    LoadingIndicator()
+                    CircularProgressIndicator(size = 28.dp)
                 }
             }
 
@@ -114,7 +109,7 @@ fun CollectionRecommendationsView(
                     recommendation = recommendation,
                     isAdded = recommendation.id in state.added,
                     isAdding = state.addingId == recommendation.id,
-                    onAdd = { onAdd(recommendation) }
+                    onAdd = { onAdd(recommendation) },
                 )
             }
 
@@ -123,7 +118,6 @@ fun CollectionRecommendationsView(
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun SearchCard(
     state: RecommendationsUiState,
@@ -132,89 +126,98 @@ private fun SearchCard(
     onQueryChanged: (String) -> Unit,
     onCategorySelected: (RecommendationCategory) -> Unit,
     onRadiusSelected: (Int) -> Unit,
-    onSearch: () -> Unit
+    onSearch: () -> Unit,
 ) {
+    val colors = MiuixTheme.colorScheme
     RecommendationCard {
         Column(
-            modifier = Modifier.fillMaxWidth().padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(
                 text = "探索周边地点",
-                style = AdventureType.display(28.sp)
+                style = AdventureType.display(26.sp).copy(lineHeight = 32.sp),
+                color = colors.onSurfaceContainer,
             )
 
             if (anchors.isNotEmpty()) {
                 Text(
                     text = "四周看看",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = colors.onSurfaceVariantSummary,
                 )
                 Row(
-                    // Out to the card's edge, not sliced at its 20dp padding ("Sacsayhuamá").
-                    modifier = Modifier.bleedHorizontally(20.dp).horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    modifier = Modifier
+                        .bleedHorizontally(18.dp)
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 18.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     anchors.forEach { place ->
-                        PickChip(
-                            selected = state.anchorLocationId == place.id,
-                            onClick = {
-                                onAnchorSelected(
-                                    // Tapping the chosen one again clears it, which is how you
-                                    // get back to searching by name.
-                                    if (state.anchorLocationId == place.id) null else place.id
-                                )
-                            },
-                            label = place.name
+                        val selected = state.anchorLocationId == place.id
+                        CollectionsFilterPill(
+                            label = place.name,
+                            selected = selected,
+                            leadingIcon = if (selected) ChinaIcons.Check else null,
+                            onClick = { onAnchorSelected(if (selected) null else place.id) },
                         )
                     }
                 }
             }
 
-            OutlinedTextField(
+            CollectionsTextField(
                 value = state.query,
                 onValueChange = onQueryChanged,
-                modifier = Modifier.fillMaxWidth(),
-                label = { Text(if (anchors.isEmpty()) "搜索中心" else "或输入其他位置") },
-                placeholder = { Text("城市、地址或地标") },
+                label = if (anchors.isEmpty()) "搜索中心（城市、地址或地标）" else "或输入其他位置（城市、地址或地标）",
+                leadingIcon = ChinaIcons.Search,
                 singleLine = true,
-                shape = RoundedCornerShape(14.dp)
+                modifier = Modifier.fillMaxWidth(),
             )
 
             Text(
                 text = "想找什么",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                style = MiuixTheme.textStyles.footnote1,
+                color = colors.onSurfaceVariantSummary,
             )
             Row(
-                // Out to the card's edge, not sliced at its 20dp padding ("Sacsayhuamá").
-                    modifier = Modifier.bleedHorizontally(20.dp).horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                modifier = Modifier
+                    .bleedHorizontally(18.dp)
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 18.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 RecommendationCategory.entries.forEach { category ->
-                    PickChip(
-                        selected = state.category == category,
+                    val selected = state.category == category
+                    CollectionsFilterPill(
+                        label = category.label,
+                        selected = selected,
+                        leadingIcon = if (selected) ChinaIcons.Check else null,
                         onClick = { onCategorySelected(category) },
-                        label = category.label
                     )
                 }
             }
 
             Text(
                 text = "搜索半径",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                style = MiuixTheme.textStyles.footnote1,
+                color = colors.onSurfaceVariantSummary,
             )
             Row(
-                // Out to the card's edge, not sliced at its 20dp padding ("Sacsayhuamá").
-                    modifier = Modifier.bleedHorizontally(20.dp).horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                modifier = Modifier
+                    .bleedHorizontally(18.dp)
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 18.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Radii.forEach { metres ->
-                    PickChip(
-                        selected = state.radiusMetres == metres,
+                    val selected = state.radiusMetres == metres
+                    CollectionsFilterPill(
+                        label = radiusLabel(metres),
+                        selected = selected,
+                        leadingIcon = if (selected) ChinaIcons.Check else null,
                         onClick = { onRadiusSelected(metres) },
-                        label = radiusLabel(metres)
                     )
                 }
             }
@@ -222,28 +225,36 @@ private fun SearchCard(
             Button(
                 onClick = onSearch,
                 enabled = !state.isSearching,
-                shapes = ButtonDefaults.shapes(),
-                modifier = Modifier.fillMaxWidth().height(56.dp)
+                colors = ButtonDefaults.buttonColorsPrimary(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp),
             ) {
                 Icon(
-                    imageVector = Icons.Default.Search,
+                    imageVector = ChinaIcons.Search,
                     contentDescription = null,
-                    modifier = Modifier.size(18.dp)
+                    tint = colors.onPrimary,
+                    modifier = Modifier.size(18.dp),
                 )
-                Text(text = "搜索", modifier = Modifier.padding(start = 8.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    text = "搜索",
+                    style = MiuixTheme.textStyles.button,
+                    color = colors.onPrimary,
+                )
             }
         }
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun ResultCard(
     recommendation: Recommendation,
     isAdded: Boolean,
     isAdding: Boolean,
-    onAdd: () -> Unit
+    onAdd: () -> Unit,
 ) {
+    val colors = MiuixTheme.colorScheme
     RecommendationCard {
         Row(
             modifier = Modifier
@@ -251,78 +262,91 @@ private fun ResultCard(
                 .clickable(enabled = !isAdded && !isAdding, onClick = onAdd)
                 .padding(16.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Column(modifier = Modifier.weight(1f)) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(
                     text = recommendation.name,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold
+                    style = MiuixTheme.textStyles.body1,
+                    fontWeight = FontWeight.SemiBold,
+                    color = colors.onSurfaceContainer,
                 )
                 val where = listOfNotNull(
                     recommendation.primaryType?.replace('_', ' '),
-                    recommendation.distanceKm?.let { distanceLabel(it) }
+                    recommendation.distanceKm?.let { distanceLabel(it) },
                 ).joinToString(" · ")
                 if (where.isNotBlank()) {
                     Text(
                         text = where,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        style = MiuixTheme.textStyles.footnote1,
+                        color = colors.onSurfaceVariantSummary,
                     )
                 }
                 recommendation.address?.let {
                     Text(
                         text = it,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        style = MiuixTheme.textStyles.footnote1,
+                        color = colors.onSurfaceVariantSummary,
                     )
                 }
             }
 
             when {
-                isAdding -> LoadingIndicator(modifier = Modifier.size(32.dp))
+                isAdding -> CircularProgressIndicator(size = 24.dp)
                 isAdded -> Icon(
-                    imageVector = Icons.Default.Check,
+                    imageVector = ChinaIcons.Check,
                     contentDescription = "已添加",
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(24.dp)
+                    tint = colors.primary,
+                    modifier = Modifier.size(22.dp),
                 )
-                // The row is the button; this only says what a tap does.
                 else -> Text(
                     text = "添加",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    style = MiuixTheme.textStyles.footnote1,
+                    fontWeight = FontWeight.SemiBold,
+                    color = colors.onPrimaryContainer,
                     modifier = Modifier
-                        .background(MaterialTheme.colorScheme.secondaryContainer, RoundedCornerShape(percent = 50))
-                        .padding(horizontal = 16.dp, vertical = 8.dp)
+                        .clip(CircleShape)
+                        .squircleBackground(color = colors.primaryContainer, cornerRadius = 16.dp)
+                        .padding(horizontal = 14.dp, vertical = 7.dp),
                 )
             }
         }
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun EmptyResults(hasSearched: Boolean) {
+    val colors = MiuixTheme.colorScheme
     RecommendationCard {
         Column(
-            modifier = Modifier.fillMaxWidth().padding(24.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            CookieBadge(icon = Icons.Default.Explore, container = MaterialTheme.colorScheme.secondaryContainer, content = MaterialTheme.colorScheme.onSecondaryContainer, size = 72.dp)
-            Text(
-                text = if (hasSearched) "附近未找到相关地点"
-                else "还没有开始搜索",
-                style = MaterialTheme.typography.titleLarge,
-                textAlign = TextAlign.Center
+            CollectionsIconBadge(
+                icon = ChinaIcons.Search,
+                size = 56.dp,
+                iconSize = 28.dp,
+                cornerRadius = 18.dp,
             )
             Text(
-                text = if (hasSearched) "试试扩大搜索半径，或换一种地点类型。"
-                else "选择行程中的某个地点，或直接输入地名开始搜索。",
-                style = MaterialTheme.typography.bodyMedium,
+                text = if (hasSearched) "附近未找到相关地点" else "还没有开始搜索",
+                style = MiuixTheme.textStyles.title4,
+                fontWeight = FontWeight.SemiBold,
+                color = colors.onSurfaceContainer,
                 textAlign = TextAlign.Center,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
+                text = if (hasSearched) {
+                    "试试扩大搜索半径，或换一种地点类型。"
+                } else {
+                    "选择行程中的某个地点，或直接输入地名开始搜索。"
+                },
+                style = MiuixTheme.textStyles.body2,
+                textAlign = TextAlign.Center,
+                color = colors.onSurfaceVariantSummary,
             )
         }
     }
@@ -332,43 +356,18 @@ private fun EmptyResults(hasSearched: Boolean) {
 private fun RecommendationCard(content: @Composable () -> Unit) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        // Lowest, as the collection page's own cards are.
-        shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
-    ) { content() }
-}
-
-/** A single-choice chip in the filters' style: squarer corners, tonal and ticked when chosen. */
-@Composable
-private fun PickChip(selected: Boolean, onClick: () -> Unit, label: String) {
-    FilterChip(
-        selected = selected,
-        onClick = onClick,
-        label = { Text(label) },
-        leadingIcon = if (selected) {
-            { Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(FilterChipDefaults.IconSize)) }
-        } else null,
-        shape = CircleShape, // pills, as every other choice chip
-        colors = FilterChipDefaults.filterChipColors(
-            selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
-            selectedLabelColor = MaterialTheme.colorScheme.onSecondaryContainer,
-            selectedLeadingIconColor = MaterialTheme.colorScheme.onSecondaryContainer
-        )
-    )
+        cornerRadius = 20.dp,
+        insideMargin = PaddingValues(0.dp),
+    ) {
+        content()
+    }
 }
 
 private val Radii = listOf(1000, 2000, 5000, 10000, 25000)
 
 private fun radiusLabel(metres: Int): String =
-    if (metres < 1000) "$metres m" else "${metres / 1000} km"
+    if (metres < 1000) "$metres 米" else "${metres / 1000} 公里"
 
-/**
- * Under a kilometre reads in hundreds of metres, which is a walk; above it, one decimal, because
- * the second one is noise on a figure that came from a straight line between two points anyway.
- */
 private fun distanceLabel(km: Double): String {
     if (km < 1.0) {
         val metres = (km * 1000).toInt()

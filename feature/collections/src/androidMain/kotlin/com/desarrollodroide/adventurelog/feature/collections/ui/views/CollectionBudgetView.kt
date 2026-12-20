@@ -12,17 +12,12 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -42,21 +37,17 @@ import com.desarrollodroide.adventurelog.core.common.utils.formatDateForDisplay
 import com.desarrollodroide.adventurelog.core.model.ChinaExpenseCategory
 import com.desarrollodroide.adventurelog.core.model.Location
 import com.desarrollodroide.adventurelog.core.model.TripExpense
+import com.desarrollodroide.adventurelog.feature.collections.localizeCollectionMessage
+import com.desarrollodroide.adventurelog.feature.collections.ui.components.CollectionsDatePickerSheet
+import com.desarrollodroide.adventurelog.feature.collections.ui.components.CollectionsTextField
 import com.desarrollodroide.adventurelog.feature.collections.ui.components.toBudgetSummaryUiModel
 import com.desarrollodroide.adventurelog.feature.collections.ui.components.toExpenseItemUiModel
 import com.desarrollodroide.adventurelog.feature.collections.ui.state.CollectionBudgetUiState
-import kotlin.time.ExperimentalTime
-import kotlin.time.Instant
-import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.atStartOfDayIn
-import kotlinx.datetime.toLocalDateTime
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.overlay.OverlayBottomSheet
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.squircle.squircleBackground
@@ -86,9 +77,7 @@ data class CollectionBudgetActions(
 )
 
 /**
- * F4 旅行预算标签页列表内容：
- * - 顶部复用 `TripBudgetSummaryCard`（点击编辑总预算与备注）；
- * - 下方列表复用 `TripExpenseListItem` 展示费用明细（币种固定 CNY，整数分 `Long`，不做多人 AA 分账）。
+ * F4 旅行预算标签页列表内容（纯 Miuix 0.9.4，币种固定 CNY，整数分 `Long`）。
  */
 fun LazyListScope.collectionBudgetTabItems(
     state: CollectionBudgetUiState,
@@ -139,7 +128,7 @@ fun LazyListScope.collectionBudgetTabItems(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = state.errorMessage,
+                        text = localizeCollectionMessage(state.errorMessage),
                         style = MiuixTheme.textStyles.body2,
                         color = MiuixTheme.colorScheme.error,
                         modifier = Modifier.weight(1f),
@@ -243,10 +232,10 @@ fun LazyListScope.collectionBudgetTabItems(
 }
 
 /**
- * F4 预算与费用的 Miuix 0.9.4 弹层宿主（`OverlayBottomSheet` + `OverlayDialog`）。
- * 必须挂载在带有 `top.yukonga.miuix.kmp.basic.Scaffold`（或 `MiuixPopupHost`）的 `ChinaMiuixTheme` 内部。
+ * F4 预算与费用的纯 Miuix 0.9.4 弹层宿主（`OverlayBottomSheet` + `OverlayDialog` + Miuix 滚轮日期选择）。
+ * 完整保留总预算与费用本地同步草稿（防光标回跳）。
  */
-@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class, ExperimentalTime::class)
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun CollectionBudgetOverlays(
     state: CollectionBudgetUiState,
@@ -276,7 +265,7 @@ fun CollectionBudgetOverlays(
                 style = MiuixTheme.textStyles.footnote1,
                 color = colorScheme.onSurfaceContainerVariant,
             )
-            TextField(
+            CollectionsTextField(
                 value = budgetYuan,
                 onValueChange = { budgetYuan = it },
                 label = "总预算金额（元，如 5000 或 3680.50）",
@@ -284,10 +273,11 @@ fun CollectionBudgetOverlays(
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
-            TextField(
+            CollectionsTextField(
                 value = budgetNote,
                 onValueChange = { budgetNote = it },
                 label = "预算备注（如 含往返高铁与四晚民宿，可选）",
+                singleLine = false,
                 maxLines = 3,
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -336,14 +326,14 @@ fun CollectionBudgetOverlays(
                 .padding(horizontal = 18.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            TextField(
+            CollectionsTextField(
                 value = expenseTitle,
                 onValueChange = { expenseTitle = it },
                 label = "费用名称（如 高铁二等座 / 故宫门票 / 晚餐火锅）",
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
-            TextField(
+            CollectionsTextField(
                 value = expenseAmount,
                 onValueChange = { expenseAmount = it },
                 label = "金额（元，人民币 CNY，如 128.50）",
@@ -374,11 +364,15 @@ fun CollectionBudgetOverlays(
                                     cornerRadius = 10.dp,
                                 )
                                 .then(
-                                    if (selected) Modifier else Modifier.squircleBorder(
-                                        width = 1.dp,
-                                        color = colorScheme.dividerLine,
-                                        cornerRadius = 10.dp,
-                                    )
+                                    if (selected) {
+                                        Modifier
+                                    } else {
+                                        Modifier.squircleBorder(
+                                            width = 1.dp,
+                                            color = colorScheme.dividerLine,
+                                            cornerRadius = 10.dp,
+                                        )
+                                    },
                                 )
                                 .clickable { actions.onExpenseCategoryChange(category) }
                                 .padding(horizontal = 12.dp, vertical = 7.dp),
@@ -453,10 +447,11 @@ fun CollectionBudgetOverlays(
                 }
             }
 
-            TextField(
+            CollectionsTextField(
                 value = expenseNote,
                 onValueChange = { expenseNote = it },
                 label = "备注（可选）",
+                singleLine = false,
                 maxLines = 2,
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -469,6 +464,10 @@ fun CollectionBudgetOverlays(
                     enabled = !state.isSaving,
                     modifier = Modifier.fillMaxWidth(),
                     minHeight = 44.dp,
+                    colors = ButtonDefaults.textButtonColors(
+                        color = colorScheme.errorContainer.copy(alpha = 0.6f),
+                        textColor = colorScheme.error,
+                    ),
                 )
             }
 
@@ -525,43 +524,25 @@ fun CollectionBudgetOverlays(
                 enabled = !state.isSaving,
                 modifier = Modifier.weight(1f),
                 minHeight = 44.dp,
-                colors = ButtonDefaults.textButtonColorsPrimary(),
+                colors = ButtonDefaults.textButtonColors(
+                    color = colorScheme.error,
+                    textColor = colorScheme.onError,
+                ),
             )
         }
     }
 
-    if (showSpentDatePicker) {
-        val initialMillis = state.expenseDateInput.takeIf { it.isNotBlank() }?.let { raw ->
-            runCatching { LocalDate.parse(raw.take(10)).atStartOfDayIn(TimeZone.UTC).toEpochMilliseconds() }.getOrNull()
-        }
-        val pickerState = rememberDatePickerState(initialSelectedDateMillis = initialMillis)
-        DatePickerDialog(
-            onDismissRequest = { showSpentDatePicker = false },
-            confirmButton = {
-                androidx.compose.material3.TextButton(
-                    onClick = {
-                        showSpentDatePicker = false
-                        pickerState.selectedDateMillis?.let { millis ->
-                            val picked = Instant.fromEpochMilliseconds(millis)
-                                .toLocalDateTime(TimeZone.UTC)
-                                .date
-                                .toString()
-                            actions.onExpenseDateChange(picked)
-                        }
-                    }
-                ) {
-                    androidx.compose.material3.Text("确定")
-                }
-            },
-            dismissButton = {
-                androidx.compose.material3.TextButton(onClick = { showSpentDatePicker = false }) {
-                    androidx.compose.material3.Text("取消")
-                }
-            },
-        ) {
-            DatePicker(state = pickerState)
-        }
-    }
+    // ── 4. 纯 Miuix 消费日期滚轮选择弹窗 ──
+    CollectionsDatePickerSheet(
+        show = showSpentDatePicker,
+        title = "选择消费日期",
+        initialDate = state.expenseDateInput.takeIf { it.isNotBlank() },
+        onDismiss = { showSpentDatePicker = false },
+        onConfirm = { picked ->
+            showSpentDatePicker = false
+            actions.onExpenseDateChange(picked)
+        },
+    )
 }
 
 @Composable

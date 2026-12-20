@@ -1,82 +1,70 @@
 package com.desarrollodroide.adventurelog.feature.collections.ui.screens.addEditChecklist
 
-import com.desarrollodroide.adventurelog.feature.ui.components.FormActionBar
-import com.desarrollodroide.adventurelog.feature.ui.components.HideShellChrome
-import com.desarrollodroide.adventurelog.feature.ui.components.FormHeader
-import com.desarrollodroide.adventurelog.feature.ui.components.date.DatePickerField
-import com.desarrollodroide.adventurelog.feature.collections.ui.components.PublicSwitchRow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.CalendarMonth
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Title
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Switch
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.ui.graphics.Color
 import com.adventurelog.china.ui.components.PackingTemplatePickerContent
 import com.desarrollodroide.adventurelog.core.model.Checklist
+import com.desarrollodroide.adventurelog.feature.collections.localizeCollectionMessage
+import com.desarrollodroide.adventurelog.feature.collections.ui.components.CollectionsDateTimePickerField
+import com.desarrollodroide.adventurelog.feature.collections.ui.components.CollectionsErrorCard
+import com.desarrollodroide.adventurelog.feature.collections.ui.components.CollectionsFormActionBar
+import com.desarrollodroide.adventurelog.feature.collections.ui.components.CollectionsFormTopBar
+import com.desarrollodroide.adventurelog.feature.collections.ui.components.CollectionsLoadingBox
+import com.desarrollodroide.adventurelog.feature.collections.ui.components.CollectionsSectionCard
+import com.desarrollodroide.adventurelog.feature.collections.ui.components.CollectionsTextField
+import com.desarrollodroide.adventurelog.feature.collections.ui.components.CollectionsThemeHost
+import com.desarrollodroide.adventurelog.feature.collections.ui.components.PublicSwitchRow
+import com.desarrollodroide.adventurelog.feature.collections.ui.components.rememberCollectionsDiscardGuard
 import com.desarrollodroide.adventurelog.feature.collections.ui.components.toPackingTemplateUiModel
 import com.desarrollodroide.adventurelog.feature.collections.viewmodel.AddEditChecklistViewModel
 import com.desarrollodroide.adventurelog.feature.ui.components.ContentColumn
-import com.desarrollodroide.adventurelog.feature.ui.components.StyledTextField
-import com.desarrollodroide.adventurelog.feature.ui.theme.ChinaMiuixTheme
+import com.desarrollodroide.adventurelog.feature.ui.components.HideShellChrome
+import com.desarrollodroide.adventurelog.feature.ui.icons.ChinaIcons
 import org.koin.compose.viewmodel.koinViewModel
-import com.desarrollodroide.adventurelog.feature.ui.components.SectionCard
-import com.desarrollodroide.adventurelog.feature.ui.components.rememberDiscardGuard
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
-import androidx.compose.material.icons.filled.Checklist
-import top.yukonga.miuix.kmp.basic.CircularProgressIndicator as MiuixLoadingIndicator
-import top.yukonga.miuix.kmp.basic.Scaffold as MiuixScaffold
-import top.yukonga.miuix.kmp.basic.Text as MiuixText
-import top.yukonga.miuix.kmp.basic.TextButton as MiuixTextButton
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.CardDefaults
+import top.yukonga.miuix.kmp.basic.Checkbox
+import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
+import top.yukonga.miuix.kmp.basic.HorizontalDivider
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.basic.Scaffold
+import top.yukonga.miuix.kmp.basic.SnackbarHost
+import top.yukonga.miuix.kmp.basic.SnackbarHostState
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.overlay.OverlayBottomSheet
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-/**
- * A checklist and its lines.
- *
- * Lines are added, ticked and removed here and saved together: the server takes the items inside
- * the checklist body, so there is no per-item call to make.
- */
 @Composable
 fun AddEditChecklistScreen(
     collectionId: String,
@@ -84,7 +72,7 @@ fun AddEditChecklistScreen(
     onDone: () -> Unit,
     onCancel: () -> Unit,
     modifier: Modifier = Modifier,
-    viewModel: AddEditChecklistViewModel = koinViewModel()
+    viewModel: AddEditChecklistViewModel = koinViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val templateSheet by viewModel.templateSheet.collectAsStateWithLifecycle()
@@ -92,281 +80,280 @@ fun AddEditChecklistScreen(
     var listOpen by remember { mutableStateOf(true) }
 
     LaunchedEffect(existingChecklist?.id) { viewModel.load(collectionId, existingChecklist?.id) }
-
-    // Full screen on a phone, as the canvas draws its forms: Close at the top, no app bars.
     HideShellChrome()
-    val leave = rememberDiscardGuard(
-        hasChanges = !state.isLoading && viewModel.hasChanges(state),
-        thing = "清单",
-        isEditing = existingChecklist != null,
-        onLeave = onCancel
-    )
+
     LaunchedEffect(state.saved) { if (state.saved) onDone() }
     LaunchedEffect(state.error) {
         state.error?.let {
-            snackbarHostState.showSnackbar(it)
+            snackbarHostState.showSnackbar(localizeCollectionMessage(it))
             viewModel.clearError()
         }
     }
 
+    CollectionsThemeHost {
+        val colors = MiuixTheme.colorScheme
+        Scaffold(
+            modifier = modifier.fillMaxSize(),
+            snackbarHost = { SnackbarHost(state = snackbarHostState) },
+            containerColor = colors.surface,
+            contentWindowInsets = WindowInsets(0),
+        ) {
+            val leave = rememberCollectionsDiscardGuard(
+                hasChanges = !state.isLoading && viewModel.hasChanges(state),
+                thing = "清单",
+                isEditing = existingChecklist != null,
+                onLeave = onCancel,
+            )
 
-    if (state.isLoading || state.loadError != null) {
-        // No form until the record is in hand: an empty one could be saved over it.
-        Box(modifier = modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
-            if (state.loadError == null) {
-                CircularProgressIndicator()
-            } else {
-                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Text(text = state.loadError!!, style = MaterialTheme.typography.bodyLarge)
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        TextButton(onClick = onCancel) { Text("取消") }
-                        Button(onClick = { viewModel.retryLoad(collectionId) }) { Text("重试") }
+            if (state.isLoading || state.loadError != null) {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    if (state.loadError == null) {
+                        CollectionsLoadingBox(message = "正在加载清单…")
+                    } else {
+                        CollectionsErrorCard(
+                            message = state.loadError!!,
+                            onRetry = { viewModel.retryLoad(collectionId) },
+                            onCancel = onCancel,
+                        )
                     }
                 }
+                return@Scaffold
             }
-        }
-        return
-    }
-    ChinaMiuixTheme {
-    MiuixScaffold(
-        modifier = modifier.fillMaxSize(),
-        containerColor = Color.Transparent,
-        contentWindowInsets = WindowInsets(0),
-    ) { _ ->
-    Box(modifier = Modifier.fillMaxSize()) {
-        ContentColumn {
-            Column(Modifier.fillMaxSize()) {
-                Column(
-                    modifier = Modifier
-                        .weight(1f).fillMaxWidth()
-                        .verticalScroll(rememberScrollState())
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Row(verticalAlignment = Alignment.Bottom) {
-                        FormHeader(
+
+            Box(modifier = Modifier.fillMaxSize()) {
+                ContentColumn {
+                    Column(Modifier.fillMaxSize()) {
+                        CollectionsFormTopBar(
                             title = if (existingChecklist == null) "新建清单" else "编辑清单",
                             onClose = leave,
-                            modifier = Modifier.weight(1f)
+                            actions = {
+                                if (state.lines.isNotEmpty()) {
+                                    Text(
+                                        text = "${state.doneCount} / ${state.lines.size}",
+                                        style = MiuixTheme.textStyles.body1,
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontFamily = FontFamily.Monospace,
+                                        color = colors.primary,
+                                        modifier = Modifier.padding(end = 12.dp),
+                                    )
+                                }
+                            },
                         )
-                        if (state.lines.isNotEmpty()) {
-                            Text(
-                                text = "${state.doneCount} / ${state.lines.size}",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontFamily = FontFamily.Monospace,
-                                color = MaterialTheme.colorScheme.primary
+
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxWidth()
+                                .verticalScroll(rememberScrollState())
+                                .padding(horizontal = 16.dp, vertical = 8.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            CollectionsSectionCard(
+                                inset = 0.dp,
+                                title = "清单",
+                                icon = ChinaIcons.Tasks,
+                                expanded = listOpen,
+                                onExpandedChange = { listOpen = it },
+                            ) {
+                                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    CollectionsTextField(
+                                        value = state.name,
+                                        onValueChange = viewModel::onNameChange,
+                                        label = "标题",
+                                        leadingIcon = ChinaIcons.Edit,
+                                        modifier = Modifier.fillMaxWidth(),
+                                    )
+
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Text(
+                                            text = "清单条目",
+                                            style = MiuixTheme.textStyles.footnote1,
+                                            fontWeight = FontWeight.Medium,
+                                            color = colors.onSurfaceVariantSummary,
+                                        )
+                                        TextButton(
+                                            text = "从模板导入",
+                                            onClick = viewModel::openTemplatePicker,
+                                            minHeight = 36.dp,
+                                        )
+                                    }
+
+                                    Card(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        cornerRadius = 14.dp,
+                                        colors = CardDefaults.defaultColors(
+                                            color = colors.surfaceContainerHigh,
+                                            contentColor = colors.onSurfaceContainer,
+                                        ),
+                                        insideMargin = PaddingValues(vertical = 4.dp),
+                                    ) {
+                                        Column {
+                                            state.lines.forEachIndexed { index, line ->
+                                                if (index > 0) {
+                                                    HorizontalDivider(color = colors.dividerLine.copy(alpha = 0.4f))
+                                                }
+                                                ChecklistLineRow(
+                                                    name = line.name,
+                                                    checked = line.checked,
+                                                    onToggle = { viewModel.toggleLine(index) },
+                                                    onRemove = { viewModel.removeLine(index) },
+                                                )
+                                            }
+
+                                            if (state.lines.isEmpty()) {
+                                                Text(
+                                                    text = "清单里还没有项目。",
+                                                    style = MiuixTheme.textStyles.body2,
+                                                    color = colors.onSurfaceVariantSummary,
+                                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                                                )
+                                            }
+                                        }
+                                    }
+
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        CollectionsTextField(
+                                            value = state.draft,
+                                            onValueChange = viewModel::onDraftChange,
+                                            label = "添加项目",
+                                            leadingIcon = ChinaIcons.Add,
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                        Spacer(Modifier.width(8.dp))
+                                        TextButton(
+                                            text = "添加",
+                                            onClick = viewModel::addLine,
+                                            enabled = state.draft.isNotBlank(),
+                                            minHeight = 46.dp,
+                                            insideMargin = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                                            colors = ButtonDefaults.textButtonColorsPrimary(),
+                                        )
+                                    }
+                                }
+                            }
+
+                            CollectionsDateTimePickerField(
+                                label = "日期（可选）",
+                                value = state.date,
+                                onValueChange = viewModel::onDateChange,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                cornerRadius = 18.dp,
+                                insideMargin = PaddingValues(0.dp),
+                            ) {
+                                PublicSwitchRow(
+                                    title = "公开清单",
+                                    checked = state.isPublic,
+                                    onCheckedChange = viewModel::onPublicChange,
+                                )
+                            }
+                        }
+
+                        CollectionsFormActionBar(
+                            onClick = { viewModel.save(collectionId) },
+                            text = if (state.isSaving) "保存中…" else "保存",
+                            enabled = state.canSave,
+                            onCancel = leave,
+                        )
+                    }
+                }
+
+                OverlayBottomSheet(
+                    show = templateSheet.isVisible,
+                    title = "选择行前清单模板",
+                    onDismissRequest = viewModel::dismissTemplatePicker,
+                ) {
+                    when {
+                        templateSheet.isLoading -> {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 36.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                CircularProgressIndicator(size = 28.dp)
+                            }
+                        }
+                        templateSheet.errorMessage != null && templateSheet.templates.isEmpty() -> {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(24.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                Text(
+                                    text = localizeCollectionMessage(templateSheet.errorMessage),
+                                    style = MiuixTheme.textStyles.body2,
+                                    color = colors.error,
+                                )
+                                TextButton(
+                                    text = "重试",
+                                    onClick = viewModel::loadPackingTemplates,
+                                )
+                            }
+                        }
+                        else -> {
+                            PackingTemplatePickerContent(
+                                templates = templateSheet.templates.map { it.toPackingTemplateUiModel() },
+                                selectedIds = templateSheet.selectedTemplateIds,
+                                onToggleTemplate = viewModel::togglePackingTemplate,
+                                onConfirmAppend = viewModel::confirmAppendTemplates,
                             )
                         }
                     }
-
-                    SectionCard(
-                        // The rows below it already sit inside the form's 16dp; the card added its own and
-                        // came out narrower than everything else on the page.
-                        inset = 0.dp,
-                        title = "清单",
-                        icon = Icons.Default.Checklist,
-                        expanded = listOpen,
-                        onExpandedChange = { listOpen = it }
-                    ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    StyledTextField(
-                        value = state.name,
-                        onValueChange = viewModel::onNameChange,
-                        label = "标题",
-                        icon = Icons.Default.Title,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            text = "清单条目",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        MiuixTextButton(
-                            text = "从模板导入",
-                            onClick = viewModel::openTemplatePicker,
-                            minHeight = 36.dp,
-                        )
-                    }
-
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(18.dp),
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
-                        ),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
-                    ) {
-                        Column(modifier = Modifier.padding(vertical = 6.dp)) {
-                            state.lines.forEachIndexed { index, line ->
-                                ChecklistLineRow(
-                                    name = line.name,
-                                    checked = line.checked,
-                                    onToggle = { viewModel.toggleLine(index) },
-                                    onRemove = { viewModel.removeLine(index) }
-                                )
-                            }
-
-                            if (state.lines.isEmpty()) {
-                                Text(
-                                    text = "清单里还没有项目。",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
-                                )
-                            }
-                        }
-                    }
-
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        StyledTextField(
-                            value = state.draft,
-                            onValueChange = viewModel::onDraftChange,
-                            label = "添加项目",
-                            icon = Icons.Default.Add,
-                            modifier = Modifier.weight(1f)
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        Button(
-                            onClick = viewModel::addLine,
-                            enabled = state.draft.isNotBlank(),
-                            shape = RoundedCornerShape(22.dp)
-                        ) {
-                            Text("添加")
-                        }
-                    }
-
-                    }
-                    }
-
-                    DatePickerField(
-                        label = "日期（可选）",
-                        value = state.date,
-                        onValueChange = viewModel::onDateChange,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(18.dp),
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
-                        ),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
-                    ) {
-                        PublicSwitchRow(
-                            title = "公开清单",
-                            checked = state.isPublic,
-                            onCheckedChange = viewModel::onPublicChange
-                        )
-                    }
-
-                }
-                // Save and Cancel pinned under the form, as the canvas draws it.
-                FormActionBar(
-                    onClick = { viewModel.save(collectionId) },
-                    text = if (state.isSaving) "保存中…" else "保存",
-                    enabled = state.canSave,
-                    onCancel = leave
-                )
-            }
-        }
-
-        SnackbarHost(
-            hostState = snackbarHostState,
-            modifier = Modifier.align(Alignment.BottomCenter)
-        )
-
-        OverlayBottomSheet(
-            show = templateSheet.isVisible,
-            title = "选择行前清单模板",
-            onDismissRequest = viewModel::dismissTemplatePicker,
-        ) {
-            when {
-                templateSheet.isLoading -> {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 36.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        MiuixLoadingIndicator(size = 28.dp)
-                    }
-                }
-                templateSheet.errorMessage != null && templateSheet.templates.isEmpty() -> {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(24.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        MiuixText(text = templateSheet.errorMessage!!)
-                        MiuixTextButton(
-                            text = "重试",
-                            onClick = viewModel::loadPackingTemplates,
-                        )
-                    }
-                }
-                else -> {
-                    PackingTemplatePickerContent(
-                        templates = templateSheet.templates.map { it.toPackingTemplateUiModel() },
-                        selectedIds = templateSheet.selectedTemplateIds,
-                        onToggleTemplate = viewModel::togglePackingTemplate,
-                        onConfirmAppend = viewModel::confirmAppendTemplates,
-                    )
                 }
             }
         }
-    }
-    }
     }
 }
 
 /**
- * One line of the list. The checkbox carried no name of its own, so a screen reader said
- * "checkbox, not checked" without saying which item: the whole row is now the toggle,
- * read with the item's name, and Remove says what it removes.
+ * 清单单行条目（纯 Miuix 0.9.4 [Checkbox] + 整行无障碍切换语义）。
  */
 @Composable
 internal fun ChecklistLineRow(
     name: String,
     checked: Boolean,
     onToggle: () -> Unit,
-    onRemove: () -> Unit
+    onRemove: () -> Unit,
 ) {
+    val colors = MiuixTheme.colorScheme
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .toggleable(value = checked, role = Role.Checkbox, onValueChange = { onToggle() })
-            .padding(horizontal = 8.dp),
-        verticalAlignment = Alignment.CenterVertically
+            .padding(horizontal = 10.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Checkbox(checked = checked, onCheckedChange = null, modifier = Modifier.padding(12.dp))
+        Checkbox(
+            state = if (checked) ToggleableState.On else ToggleableState.Off,
+            onClick = null,
+            modifier = Modifier.padding(8.dp),
+        )
         Text(
             text = name,
-            style = MaterialTheme.typography.bodyLarge,
+            style = MiuixTheme.textStyles.body1,
             textDecoration = if (checked) TextDecoration.LineThrough else TextDecoration.None,
-            color = if (checked) {
-                MaterialTheme.colorScheme.onSurfaceVariant
-            } else {
-                MaterialTheme.colorScheme.onSurface
-            },
-            modifier = Modifier.weight(1f)
+            color = if (checked) colors.onSurfaceVariantSummary else colors.onSurfaceContainer,
+            modifier = Modifier
+                .weight(1f)
+                .padding(horizontal = 4.dp),
         )
         IconButton(onClick = onRemove) {
             Icon(
-                imageVector = Icons.Default.Close,
+                imageVector = ChinaIcons.Close,
                 contentDescription = "移除$name",
                 modifier = Modifier.size(18.dp),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                tint = colors.onSurfaceVariantActions,
             )
         }
     }
 }
-
