@@ -36,7 +36,7 @@ class CollectionMomentTest {
     @Test
     fun `dates read from and to`() {
         assertEquals("9月5–9日", arrowDates("2026-09-05", "2026-09-09"))
-        assertEquals("12月31日→1月3日", arrowDates("2025-12-31", "2026-01-03"))
+        assertEquals("12/31→1/3", arrowDates("2025-12-31", "2026-01-03"))
         assertEquals("9月5日", arrowDates("2026-09-05T00:00:00Z", "2026-09-05"))
         assertNull(arrowDates(null, "2026-09-05"))
     }

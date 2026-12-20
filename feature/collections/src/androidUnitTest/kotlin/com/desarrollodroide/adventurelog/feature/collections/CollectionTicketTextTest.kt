@@ -36,7 +36,8 @@ class CollectionTicketTextTest {
     @Test
     fun `dates read like a ticket`() {
         assertEquals("9月5–9日", ticketDateRange("2026-09-05", "2026-09-09"))
-        assertEquals("9月28日–10月3日", ticketDateRange("2026-09-28", "2026-10-03"))
+        assertEquals("9/28–10/3", ticketDateRange("2026-09-28", "2026-10-03"))
+        assertEquals("12/31–1/3", ticketDateRange("2025-12-31", "2026-01-03"))
         assertEquals("9月5日", ticketDateRange("2026-09-05", "2026-09-05"))
         assertEquals("9月5日", ticketDateRange("2026-09-05T00:00:00Z", null))
         assertNull(ticketDateRange(null, null))

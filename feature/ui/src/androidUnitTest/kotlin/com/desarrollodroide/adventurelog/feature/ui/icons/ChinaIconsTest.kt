@@ -1,6 +1,8 @@
 package com.desarrollodroide.adventurelog.feature.ui.icons
 
 import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
 class ChinaIconsTest {
@@ -10,6 +12,7 @@ class ChinaIconsTest {
         val icons = listOf(
             ChinaIcons.Add,
             ChinaIcons.AddCircle,
+            ChinaIcons.Minus,
             ChinaIcons.Back,
             ChinaIcons.Forward,
             ChinaIcons.ArrowRight,
@@ -26,6 +29,7 @@ class ChinaIconsTest {
             ChinaIcons.Refresh,
             ChinaIcons.Edit,
             ChinaIcons.Delete,
+            ChinaIcons.Logout,
             ChinaIcons.Share,
             ChinaIcons.Copy,
             ChinaIcons.More,
@@ -69,5 +73,14 @@ class ChinaIconsTest {
             assertTrue(icon.defaultWidth.value > 0f, "Expected positive width for ${icon.name}")
             assertTrue(icon.defaultHeight.value > 0f, "Expected positive height for ${icon.name}")
         }
+    }
+
+    @Test
+    fun minusAndChevronsUseDedicatedVectorsAndLogoutDiffersFromDelete() {
+        assertEquals("ChinaIcons.Minus", ChinaIcons.Minus.name)
+        assertEquals("ChinaIcons.ExpandMore", ChinaIcons.ExpandMore.name)
+        assertEquals("ChinaIcons.ExpandLess", ChinaIcons.ExpandLess.name)
+        assertNotEquals(ChinaIcons.Delete.name, ChinaIcons.Logout.name)
+        assertNotEquals(ChinaIcons.Minus.name, ChinaIcons.Logout.name)
     }
 }

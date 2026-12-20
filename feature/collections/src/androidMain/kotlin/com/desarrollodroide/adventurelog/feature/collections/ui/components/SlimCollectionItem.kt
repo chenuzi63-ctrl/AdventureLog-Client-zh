@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -62,14 +63,14 @@ private fun dayMonth(date: String?): Pair<Int, Int>? {
     return day to month
 }
 
-/** 紧凑中文日期区间（例如 `9月5–9日`、`9月28日–10月3日`）。 */
+/** 紧凑中文日期区间（例如 `9月5–9日`、跨月收紧为 `12/31–1/3` 避免卡片窄列截断）。 */
 fun ticketDateRange(start: String?, end: String?): String? {
     val (fromDay, fromMonth) = dayMonth(start) ?: return null
     val to = dayMonth(end)
     return when {
         to == null || (to.first == fromDay && to.second == fromMonth) -> "${fromMonth}月${fromDay}日"
         to.second == fromMonth -> "${fromMonth}月${fromDay}–${to.first}日"
-        else -> "${fromMonth}月${fromDay}日–${to.second}月${to.first}日"
+        else -> "$fromMonth/$fromDay–${to.second}/${to.first}"
     }
 }
 
@@ -192,9 +193,9 @@ fun SlimCollectionItem(
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     ticketDateRange(collection.startDate, collection.endDate)?.let { dates ->
-                        TicketStubField("日期", dates, Modifier.weight(1.6f))
+                        TicketStubField("日期", dates, Modifier.weight(1f))
                     }
-                    TicketStubField("地点", collection.adventureCount.toString(), Modifier.weight(1f))
+                    TicketStubField("地点", collection.adventureCount.toString(), Modifier.widthIn(min = 44.dp))
                 }
             }
         }
@@ -270,7 +271,7 @@ private fun TicketStubField(label: String, value: String, modifier: Modifier = M
         )
         Text(
             text = value,
-            style = AdventureType.display(18.sp).copy(lineHeight = 23.sp),
+            style = AdventureType.display(16.sp).copy(lineHeight = 21.sp),
             color = colors.onSurfaceContainer,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,

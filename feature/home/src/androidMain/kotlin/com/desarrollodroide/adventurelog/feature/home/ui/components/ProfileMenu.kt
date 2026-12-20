@@ -242,7 +242,7 @@ private fun ProfileSheetContent(
                 summary = "清除当前设备登录凭证",
                 startAction = {
                     ProfileIconBadge(
-                        icon = ChinaIcons.Delete,
+                        icon = ChinaIcons.Logout,
                         tint = colors.error,
                         containerColor = colors.error.copy(alpha = 0.14f),
                     )
