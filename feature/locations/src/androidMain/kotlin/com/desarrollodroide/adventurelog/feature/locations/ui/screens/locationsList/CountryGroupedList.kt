@@ -8,28 +8,25 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.LoadingIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.desarrollodroide.adventurelog.core.model.Location
 import com.desarrollodroide.adventurelog.feature.locations.model.CountryGroup
+import com.desarrollodroide.adventurelog.feature.locations.ui.components.LocationListCard
 import com.desarrollodroide.adventurelog.feature.ui.components.ContentColumn
-import com.desarrollodroide.adventurelog.feature.ui.components.PlaceRow
-import com.desarrollodroide.adventurelog.feature.ui.components.SegmentedListDefaults
-import com.desarrollodroide.adventurelog.feature.ui.theme.AdventureType
+import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
+import top.yukonga.miuix.kmp.basic.Surface
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
- * Places under their countries, as the canvas draws the list: a heading per country with its flag
- * and how many places it holds, then that country's rows as one segmented block.
+ * 按国家分组展示地点列表（纯 Miuix 0.9.4）。
  */
 @Composable
 internal fun CountryGroupedList(
@@ -46,16 +43,15 @@ internal fun CountryGroupedList(
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 120.dp),
-            verticalArrangement = Arrangement.spacedBy(SegmentedListDefaults.Gap),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             groups.forEach { group ->
                 item(key = "header-${group.country}", contentType = "header") {
-                    CountryHeading(group, Modifier.padding(top = 16.dp, bottom = 8.dp))
+                    CountryHeading(group, Modifier.padding(top = 12.dp, bottom = 4.dp))
                 }
-                itemsIndexed(group.locations, key = { _, it -> it.id }, contentType = { _, _ -> "place" }) { index, place ->
-                    PlaceRow(
+                items(group.locations, key = { it.id }, contentType = { "place" }) { place ->
+                    LocationListCard(
                         location = place,
-                        shape = SegmentedListDefaults.shapeFor(index, group.locations.size),
                         onClick = { onPlaceClick(place) },
                         onEdit = { onEdit(place) },
                         onAddPhoto = { onAddPhoto(place) },
@@ -72,22 +68,32 @@ internal fun CountryGroupedList(
 
 @Composable
 private fun CountryHeading(group: CountryGroup, modifier: Modifier = Modifier) {
+    val colors = MiuixTheme.colorScheme
     Row(
-        modifier.fillMaxWidth().padding(start = 4.dp),
+        modifier
+            .fillMaxWidth()
+            .padding(horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        flagOf(group.countryCode)?.let { Text(it, fontSize = 24.sp) }
+        flagOf(group.countryCode)?.let { Text(text = it, fontSize = 22.sp) }
         Text(
-            group.country ?: "其他地区",
-            style = AdventureType.display(26.sp),
+            text = group.country ?: "其他地区",
+            style = MiuixTheme.textStyles.title3,
+            fontWeight = FontWeight.Bold,
+            color = colors.onSurface,
             modifier = Modifier.weight(1f, fill = false),
         )
-        Surface(shape = CircleShape, color = MaterialTheme.colorScheme.secondaryContainer) {
+        Surface(
+            shape = CircleShape,
+            color = colors.secondaryContainer,
+            contentColor = colors.onSecondaryContainer,
+        ) {
             Text(
-                group.locations.size.toString(),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                text = group.locations.size.toString(),
+                style = MiuixTheme.textStyles.footnote1,
+                fontWeight = FontWeight.SemiBold,
+                color = colors.onSecondaryContainer,
                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp),
             )
         }
@@ -101,9 +107,10 @@ internal fun flagOf(code: String?): String? {
     return letters.map { String(Character.toChars(0x1F1E6 + (it - 'A'))) }.joinToString("")
 }
 
-/** While the whole library loads for the first time. */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+/** 国家分组首次加载指示器。 */
 @Composable
 internal fun CountryGroupsLoading() {
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { LoadingIndicator() }
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        CircularProgressIndicator(size = 32.dp)
+    }
 }

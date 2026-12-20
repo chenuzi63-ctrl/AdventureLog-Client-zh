@@ -1,52 +1,69 @@
 package com.desarrollodroide.adventurelog.feature.locations.ui.screens.addEdit.components
 
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Stop
-import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.desarrollodroide.adventurelog.core.common.utils.formatDateForDisplay
 import com.desarrollodroide.adventurelog.core.model.VisitFormData
+import com.desarrollodroide.adventurelog.feature.ui.icons.ChinaIcons
+import top.yukonga.miuix.kmp.basic.Button
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.CardDefaults
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.Surface
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.extended.Pause
+import top.yukonga.miuix.kmp.icon.extended.Play
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-/** One visit as a row of the form's segmented visits block; [shape] is its place in that block. */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+/**
+ * 单条到访记录卡片（纯 Miuix 0.9.4）。
+ */
 @Composable
 internal fun VisitItem(
     visit: VisitFormData,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
-    shape: Shape = RoundedCornerShape(20.dp)
+    modifier: Modifier = Modifier,
 ) {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = shape,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh
+    val colors = MiuixTheme.colorScheme
+    Card(
+        modifier = modifier.fillMaxWidth(),
+        cornerRadius = 14.dp,
+        colors = CardDefaults.defaultColors(
+            color = colors.surfaceContainerHigh,
+            contentColor = colors.onSurfaceContainer,
+        ),
+        insideMargin = PaddingValues(14.dp),
     ) {
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            // Start date and time
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Icon(
-                    imageVector = Icons.Default.PlayArrow,
+                    imageVector = MiuixIcons.Play,
                     contentDescription = "开始",
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(20.dp)
+                    tint = colors.primary,
+                    modifier = Modifier.size(18.dp),
                 )
                 Text(
                     text = if (visit.isAllDay) {
@@ -54,21 +71,21 @@ internal fun VisitItem(
                     } else {
                         "${formatDateForDisplay(visit.startDate)}, ${visit.startTime ?: "00:00"}"
                     },
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurface
+                    style = MiuixTheme.textStyles.body2,
+                    fontWeight = FontWeight.Medium,
+                    color = colors.onSurfaceContainer,
                 )
             }
-            
-            // End date and time
+
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Icon(
-                    imageVector = Icons.Default.Stop,
+                    imageVector = MiuixIcons.Pause,
                     contentDescription = "结束",
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(20.dp)
+                    tint = colors.primary,
+                    modifier = Modifier.size(18.dp),
                 )
                 Text(
                     text = if (visit.isAllDay) {
@@ -76,89 +93,104 @@ internal fun VisitItem(
                     } else {
                         "${formatDateForDisplay(visit.endDate ?: visit.startDate)}, ${visit.endTime ?: "00:00"}"
                     },
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurface
+                    style = MiuixTheme.textStyles.body2,
+                    color = colors.onSurfaceContainer,
                 )
             }
-            
-            // Timezone and all day badges
+
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 VisitBadge(
                     text = visit.timezone,
-                    container = MaterialTheme.colorScheme.secondaryContainer,
-                    content = MaterialTheme.colorScheme.onSecondaryContainer
+                    container = colors.secondaryContainer,
+                    content = colors.onSecondaryContainer,
                 )
                 if (visit.isAllDay) {
                     VisitBadge(
                         text = "全天",
-                        container = MaterialTheme.colorScheme.tertiaryContainer,
-                        content = MaterialTheme.colorScheme.onTertiaryContainer
+                        container = colors.tertiaryContainer,
+                        content = colors.onTertiaryContainer,
                     )
                 }
             }
-            
-            // Notes if present
+
             if (visit.notes.isNotEmpty()) {
                 Text(
                     text = visit.notes,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = colors.onSurfaceVariantSummary,
                 )
             }
-            
-            // Action buttons
+
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End,
-                verticalAlignment = Alignment.CenterVertically
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                TextButton(
+                Button(
                     onClick = onEdit,
-                    shapes = ButtonDefaults.shapes(),
-                    colors = ButtonDefaults.textButtonColors(
-                        contentColor = MaterialTheme.colorScheme.primary
-                    )
+                    minHeight = 34.dp,
+                    cornerRadius = 10.dp,
+                    insideMargin = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
                 ) {
                     Icon(
-                        imageVector = Icons.Default.Edit,
-                        contentDescription = "编辑",
-                        modifier = Modifier.size(16.dp)
+                        imageVector = ChinaIcons.Edit,
+                        contentDescription = null,
+                        tint = colors.primary,
+                        modifier = Modifier.size(15.dp),
                     )
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text("编辑")
+                    Spacer(Modifier.width(4.dp))
+                    Text(
+                        text = "编辑",
+                        style = MiuixTheme.textStyles.footnote1,
+                        fontWeight = FontWeight.Medium,
+                        color = colors.primary,
+                    )
                 }
-                
-                TextButton(
+
+                Button(
                     onClick = onDelete,
-                    shapes = ButtonDefaults.shapes(),
-                    colors = ButtonDefaults.textButtonColors(
-                        contentColor = MaterialTheme.colorScheme.error
-                    )
+                    minHeight = 34.dp,
+                    cornerRadius = 10.dp,
+                    colors = ButtonDefaults.buttonColors(
+                        color = colors.errorContainer.copy(alpha = 0.55f),
+                        contentColor = colors.error,
+                    ),
+                    insideMargin = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
                 ) {
                     Icon(
-                        imageVector = Icons.Default.Delete,
-                        contentDescription = "删除",
-                        modifier = Modifier.size(16.dp)
+                        imageVector = ChinaIcons.Delete,
+                        contentDescription = null,
+                        tint = colors.error,
+                        modifier = Modifier.size(15.dp),
                     )
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text("删除")
+                    Spacer(Modifier.width(4.dp))
+                    Text(
+                        text = "删除",
+                        style = MiuixTheme.textStyles.footnote1,
+                        fontWeight = FontWeight.Medium,
+                        color = colors.error,
+                    )
                 }
             }
         }
     }
 }
 
-/** A small tonal pill under the dates: the visit's timezone, "All day". */
 @Composable
 private fun VisitBadge(text: String, container: Color, content: Color) {
-    Surface(shape = RoundedCornerShape(8.dp), color = container, contentColor = content) {
+    Surface(
+        shape = RoundedCornerShape(8.dp),
+        color = container,
+        contentColor = content,
+    ) {
         Text(
             text = text,
-            style = MaterialTheme.typography.labelSmall,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+            style = MiuixTheme.textStyles.footnote2,
+            color = content,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
         )
     }
 }

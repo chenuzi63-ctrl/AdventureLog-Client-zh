@@ -1,61 +1,50 @@
 package com.desarrollodroide.adventurelog.feature.locations.ui.screens.locationsList
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.outlined.Tune
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.Icon
-import androidx.compose.material3.LoadingIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.desarrollodroide.adventurelog.core.model.Category
-import com.desarrollodroide.adventurelog.feature.locations.ui.components.categories.CookieIcon
+import com.desarrollodroide.adventurelog.feature.locations.localizeLocationMessage
+import com.desarrollodroide.adventurelog.feature.locations.localizedCategoryDisplayName
+import com.desarrollodroide.adventurelog.feature.locations.ui.components.LocationsEmojiBadge
 import com.desarrollodroide.adventurelog.feature.locations.viewmodel.LocationsViewModel.CategoriesState
-import com.desarrollodroide.adventurelog.feature.ui.components.SegmentedListDefaults
-import com.desarrollodroide.adventurelog.feature.ui.theme.AdventureType
+import com.desarrollodroide.adventurelog.feature.ui.icons.ChinaIcons
+import top.yukonga.miuix.kmp.basic.Button
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.Checkbox
+import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
+import top.yukonga.miuix.kmp.basic.HorizontalDivider
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.overlay.OverlayBottomSheet
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
- * The Category chip's own sheet: every category a row with its icon on a cookie and how many
- * places it holds, any number of them on, each tap applied at once so the list behind follows.
+ * 分类多选底部面板（纯 Miuix 0.9.4 `OverlayBottomSheet` + `Card` + `Checkbox`）。
  */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun PlacesCategorySheet(
     categoriesState: CategoriesState,
@@ -64,70 +53,107 @@ internal fun PlacesCategorySheet(
     onManage: () -> Unit,
     onRetry: () -> Unit,
     onDismiss: () -> Unit,
+    show: Boolean = true,
 ) {
-    ModalBottomSheet(
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+    val colors = MiuixTheme.colorScheme
+    OverlayBottomSheet(
+        show = show,
+        title = "分类",
+        endAction = if (selected.isNotEmpty()) {
+            {
+                TextButton(
+                    text = "清除",
+                    onClick = { onChange(emptyList()) },
+                    minHeight = 32.dp,
+                    insideMargin = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                )
+            }
+        } else null,
         onDismissRequest = onDismiss,
+        insideMargin = DpSize(16.dp, 0.dp),
     ) {
         Column(
-            Modifier
+            modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 24.dp, end = 24.dp, bottom = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp),
+                .padding(bottom = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("分类", style = AdventureType.display(34.sp))
-                    Text(
-                        categorySummary(categoriesState, selected),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = if (selected.isEmpty()) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary,
-                    )
-                }
-                if (selected.isNotEmpty()) {
-                    TextButton(onClick = { onChange(emptyList()) }, shapes = ButtonDefaults.shapes()) { Text("清除") }
-                }
-            }
+            Text(
+                text = categorySummary(categoriesState, selected),
+                style = MiuixTheme.textStyles.footnote1,
+                color = if (selected.isEmpty()) colors.onSurfaceVariantSummary else colors.primary,
+                modifier = Modifier.padding(horizontal = 4.dp),
+            )
 
-            Box(Modifier.weight(1f, fill = false).fillMaxWidth()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 380.dp),
+            ) {
                 when (categoriesState) {
-                    is CategoriesState.Loading -> Box(Modifier.fillMaxWidth().heightIn(min = 160.dp), contentAlignment = Alignment.Center) {
-                        LoadingIndicator()
+                    is CategoriesState.Loading -> Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 140.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        CircularProgressIndicator(size = 28.dp)
                     }
+
                     is CategoriesState.Error -> Column(
-                        Modifier.fillMaxWidth().heightIn(min = 160.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 140.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
                     ) {
                         Text(
-                            categoriesState.message,
-                            color = MaterialTheme.colorScheme.error,
+                            text = localizeLocationMessage(categoriesState.message),
+                            style = MiuixTheme.textStyles.body2,
+                            color = colors.error,
                             textAlign = TextAlign.Center,
                         )
-                        OutlinedButton(onClick = onRetry, shapes = ButtonDefaults.shapes()) {
-                            Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Text("重试", modifier = Modifier.padding(start = 8.dp))
+                        Button(onClick = onRetry) {
+                            Icon(
+                                imageVector = ChinaIcons.Refresh,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp),
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(text = "重试", style = MiuixTheme.textStyles.button)
                         }
                     }
+
                     is CategoriesState.Success -> {
                         val categories = categoriesState.categories
                         if (categories.isEmpty()) {
                             Text(
-                                "暂无分类",
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(vertical = 24.dp),
+                                text = "暂无分类",
+                                style = MiuixTheme.textStyles.body2,
+                                color = colors.onSurfaceVariantSummary,
+                                modifier = Modifier.padding(vertical = 20.dp, horizontal = 4.dp),
                             )
                         } else {
-                            LazyColumn(verticalArrangement = Arrangement.spacedBy(SegmentedListDefaults.Gap)) {
-                                itemsIndexed(categories, key = { _, it -> it.id }) { index, category ->
-                                    val on = category.name in selected
-                                    CategoryToggleRow(
-                                        category = category,
-                                        on = on,
-                                        index = index,
-                                        count = categories.size,
-                                        onToggle = { onChange(if (on) selected - category.name else selected + category.name) },
-                                    )
+                            Card(modifier = Modifier.fillMaxWidth(), cornerRadius = 16.dp) {
+                                LazyColumn(modifier = Modifier.fillMaxWidth()) {
+                                    itemsIndexed(categories, key = { _, it -> it.id }) { index, category ->
+                                        if (index > 0) {
+                                            HorizontalDivider(
+                                                modifier = Modifier.padding(start = 68.dp, end = 16.dp),
+                                                color = colors.dividerLine.copy(alpha = 0.45f),
+                                            )
+                                        }
+                                        val on = category.name in selected
+                                        CategoryToggleRow(
+                                            category = category,
+                                            on = on,
+                                            onToggle = {
+                                                onChange(
+                                                    if (on) selected - category.name else selected + category.name,
+                                                )
+                                            },
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -135,82 +161,86 @@ internal fun PlacesCategorySheet(
                 }
             }
 
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedButton(
-                    onClick = onManage,
-                    shapes = ButtonDefaults.shapes(),
-                    modifier = Modifier.weight(1f).height(56.dp),
-                ) {
-                    Icon(Icons.Outlined.Tune, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Text("管理", modifier = Modifier.padding(start = 8.dp))
-                }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
                 Button(
+                    onClick = onManage,
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Icon(
+                        imageVector = ChinaIcons.Tune,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(text = "管理", style = MiuixTheme.textStyles.button)
+                }
+                TextButton(
+                    text = "完成",
                     onClick = onDismiss,
-                    shapes = ButtonDefaults.shapes(),
-                    modifier = Modifier.weight(1f).height(56.dp),
-                ) { Text("完成") }
+                    modifier = Modifier.weight(1f),
+                    colors = ButtonDefaults.textButtonColorsPrimary(),
+                )
             }
         }
     }
 }
 
 @Composable
-private fun CategoryToggleRow(category: Category, on: Boolean, index: Int, count: Int, onToggle: () -> Unit) {
-    val colors = MaterialTheme.colorScheme
-    val effects = MaterialTheme.motionScheme.fastEffectsSpec<Color>()
-    val container by animateColorAsState(if (on) colors.secondaryContainer else colors.surfaceContainerHigh, effects, label = "row")
+private fun CategoryToggleRow(
+    category: Category,
+    on: Boolean,
+    onToggle: () -> Unit,
+) {
+    val colors = MiuixTheme.colorScheme
     val places = category.numAdventures.toIntOrNull() ?: 0
-    Surface(shape = SegmentedListDefaults.shapeFor(index, count), color = container, modifier = Modifier.fillMaxWidth()) {
-        Row(
-            Modifier
-                .toggleable(value = on, onValueChange = { onToggle() }, role = Role.Checkbox)
-                .heightIn(min = 68.dp)
-                .padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            // On a chosen (tonal) row the cookie turns to the surface, or it would vanish into it.
-            CookieIcon(category.icon.ifBlank { "📁" }, size = 44, color = if (on) colors.surfaceContainerLowest else colors.secondaryContainer)
-            Column(Modifier.weight(1f)) {
-                Text(
-                    category.displayName,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = if (on) colors.onSecondaryContainer else colors.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    "$places 个地点",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = colors.onSurfaceVariant,
-                )
-            }
-            // A filled circle that pops a check in when on; an empty ring when off.
-            Surface(
-                shape = androidx.compose.foundation.shape.CircleShape,
-                color = if (on) colors.primary else Color.Transparent,
-                border = if (on) null else androidx.compose.foundation.BorderStroke(2.dp, colors.outline),
-                modifier = Modifier.size(28.dp),
-            ) {
-                AnimatedVisibility(
-                    visible = on,
-                    enter = scaleIn(MaterialTheme.motionScheme.fastSpatialSpec(), initialScale = 0.3f) + fadeIn(),
-                    exit = scaleOut(targetScale = 0.3f) + fadeOut(),
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(Icons.Default.Check, contentDescription = null, tint = colors.onPrimary, modifier = Modifier.size(18.dp))
-                    }
-                }
-            }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .toggleable(value = on, onValueChange = { onToggle() }, role = Role.Checkbox)
+            .heightIn(min = 64.dp)
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        LocationsEmojiBadge(
+            emoji = category.icon.ifBlank { "📁" },
+            size = 42.dp,
+            containerColor = if (on) colors.primaryContainer else colors.surfaceContainerHigh,
+        )
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = localizedCategoryDisplayName(category.displayName),
+                style = MiuixTheme.textStyles.body1,
+                fontWeight = FontWeight.Medium,
+                color = colors.onSurfaceContainer,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = "$places 个地点",
+                style = MiuixTheme.textStyles.footnote1,
+                color = colors.onSurfaceVariantSummary,
+            )
         }
+        Checkbox(
+            state = if (on) ToggleableState.On else ToggleableState.Off,
+            onClick = null,
+        )
     }
 }
 
-/** "All categories", or "Hiking · 7 places", or "2 chosen · 9 places". */
+/** 分类选择摘要。 */
 internal fun categorySummary(state: CategoriesState, selected: List<String>): String {
     if (selected.isEmpty()) return "全部分类"
     val chosen = (state as? CategoriesState.Success)?.categories?.filter { it.name in selected }.orEmpty()
     val places = chosen.sumOf { it.numAdventures.toIntOrNull() ?: 0 }
-    val head = if (selected.size == 1) chosen.firstOrNull()?.displayName ?: "已选 1 项" else "已选 ${selected.size} 项"
+    val head = if (selected.size == 1) {
+        chosen.firstOrNull()?.displayName?.let(::localizedCategoryDisplayName) ?: "已选 1 项"
+    } else {
+        "已选 ${selected.size} 项"
+    }
     return if (chosen.isEmpty()) head else "$head · $places 个地点"
 }

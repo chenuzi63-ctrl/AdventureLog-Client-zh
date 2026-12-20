@@ -1,47 +1,41 @@
 package com.desarrollodroide.adventurelog.feature.locations.ui.screens.locationsList
 
-import androidx.compose.material.icons.filled.ArrowDownward
-import androidx.compose.material.icons.filled.ArrowUpward
-import com.desarrollodroide.adventurelog.core.model.SortDirection
+import android.content.Context
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.filled.ArrowDropDown
-import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
-import androidx.compose.ui.unit.dp
-import com.desarrollodroide.adventurelog.feature.locations.model.LocationSortField
-import android.content.Context
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ViewList
-import androidx.compose.material.icons.outlined.ViewAgenda
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import com.desarrollodroide.adventurelog.feature.ui.components.SearchBarAction
+import androidx.compose.ui.unit.dp
+import com.desarrollodroide.adventurelog.core.model.SortDirection
+import com.desarrollodroide.adventurelog.feature.locations.localizedCategoryDisplayName
+import com.desarrollodroide.adventurelog.feature.locations.model.LocationSortField
+import com.desarrollodroide.adventurelog.feature.locations.ui.components.LocationsFilterPill
+import com.desarrollodroide.adventurelog.feature.ui.icons.ChinaIcons
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.extended.GridView
+import top.yukonga.miuix.kmp.icon.extended.ListView
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
- * How Places lays out the library: rows with a thumbnail, as the Expressive canvas draws it, or
- * the photograph across the whole width, as the list was before - for browsing by picture.
+ * 地点列表视图模式：紧凑行卡片或大图卡片网格。
  */
 enum class PlacesView { ROWS, PHOTOS }
 
 private const val Prefs = "places_ui"
 private const val Key = "view"
 
-/** The view last chosen and how to change it, kept on this phone across launches - a preference of how to look, not data. */
 @Composable
 internal fun rememberPlacesView(): Pair<PlacesView, (PlacesView) -> Unit> {
     val context = LocalContext.current
@@ -56,35 +50,54 @@ internal fun rememberPlacesView(): Pair<PlacesView, (PlacesView) -> Unit> {
     }
 }
 
-/** Beside Filters: shows the view it switches to. */
+/**
+ * 搜索栏右侧视图切换按钮（纯 Miuix `IconButton` + `miuix-icons`）。
+ */
 @Composable
-internal fun PlacesViewToggle(view: PlacesView, onChange: (PlacesView) -> Unit, modifier: Modifier = Modifier) {
+internal fun PlacesViewToggle(
+    view: PlacesView,
+    onChange: (PlacesView) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val (icon, description, next) = when (view) {
-        PlacesView.ROWS -> Triple(Icons.Outlined.ViewAgenda, "网格视图", PlacesView.PHOTOS)
-        PlacesView.PHOTOS -> Triple(Icons.AutoMirrored.Outlined.ViewList, "列表视图", PlacesView.ROWS)
+        PlacesView.ROWS -> Triple(MiuixIcons.GridView, "网格视图", PlacesView.PHOTOS)
+        PlacesView.PHOTOS -> Triple(MiuixIcons.ListView, "列表视图", PlacesView.ROWS)
     }
-    SearchBarAction(icon = icon, contentDescription = description, onClick = { onChange(next) }, modifier = modifier)
+    IconButton(
+        onClick = { onChange(next) },
+        backgroundColor = MiuixTheme.colorScheme.surfaceContainer,
+        cornerRadius = 14.dp,
+        minWidth = 46.dp,
+        minHeight = 46.dp,
+        modifier = modifier,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = description,
+            tint = MiuixTheme.colorScheme.onSurfaceContainer,
+            modifier = Modifier.size(22.dp),
+        )
+    }
 }
 
-/** What a sort reads as on its chip. */
+/** 排序芯片文案。 */
 internal fun sortLabel(field: LocationSortField): String = when (field) {
-    LocationSortField.UPDATED_AT -> "最近更新" // short: the chip row has three chips to fit
+    LocationSortField.UPDATED_AT -> "最近更新"
     LocationSortField.VISIT_DATE -> "到访日期"
     LocationSortField.NAME -> "名称"
     LocationSortField.RATING -> "评分"
     LocationSortField.COUNTRY -> "国家"
 }
 
-/** "Hiking", "Hiking +2", or just "Category" when none is chosen. */
+/** 分类芯片文案，自动将 `General` 映射为「通用」。 */
 internal fun categoryLabel(names: List<String>): String = when (names.size) {
     0 -> "分类"
-    1 -> names.first()
-    else -> "${names.first()} +${names.size - 1}"
+    1 -> localizedCategoryDisplayName(names.first())
+    else -> "${localizedCategoryDisplayName(names.first())} +${names.size - 1}"
 }
 
 /**
- * The places filters as a row of chips, as the canvas draws them: the count of what is on, the
- * category, the sort. Each opens the filter sheet; one that is set reads as selected.
+ * 地点筛选芯片行：筛选、分类、排序（纯 Miuix HyperOS 胶囊风格）。
  */
 @Composable
 internal fun PlacesFilterChips(
@@ -97,6 +110,7 @@ internal fun PlacesFilterChips(
     onOpenSort: () -> Unit = onOpen,
     onOpenCategories: () -> Unit = onOpen,
 ) {
+    val directionMark = if (sortDirection == SortDirection.ASCENDING) "↑" else "↓"
     Row(
         modifier
             .fillMaxWidth()
@@ -104,34 +118,23 @@ internal fun PlacesFilterChips(
             .padding(horizontal = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        FilterChip(
+        LocationsFilterPill(
+            label = if (sheetFilterCount > 0) "筛选 · $sheetFilterCount" else "筛选",
             selected = sheetFilterCount > 0,
+            leadingIcon = ChinaIcons.Tune,
             onClick = onOpen,
-            label = { Text(if (sheetFilterCount > 0) "筛选 · $sheetFilterCount" else "筛选") },
-            leadingIcon = { Icon(Icons.Default.Tune, contentDescription = null, modifier = Modifier.size(FilterChipDefaults.IconSize)) },
-            shape = CircleShape,
         )
-        FilterChip(
+        LocationsFilterPill(
+            label = categoryLabel(categoryNames),
             selected = categoryNames.isNotEmpty(),
+            trailingIcon = ChinaIcons.ExpandMore,
             onClick = onOpenCategories,
-            label = { Text(categoryLabel(categoryNames)) },
-            trailingIcon = { Icon(Icons.Default.ArrowDropDown, contentDescription = null, modifier = Modifier.size(FilterChipDefaults.IconSize)) },
-            shape = CircleShape,
         )
-        // Sort has a sheet of its own; the arrow says which way the list runs.
-        FilterChip(
+        LocationsFilterPill(
+            label = "排序：${sortLabel(sortField)} $directionMark",
             selected = sortField != LocationSortField.UPDATED_AT || sortDirection != SortDirection.DESCENDING,
+            leadingIcon = ChinaIcons.Sort,
             onClick = onOpenSort,
-            label = { Text("排序：${sortLabel(sortField)}") },
-            leadingIcon = {
-                Icon(
-                    if (sortDirection == SortDirection.ASCENDING) Icons.Default.ArrowUpward else Icons.Default.ArrowDownward,
-                    contentDescription = null,
-                    modifier = Modifier.size(FilterChipDefaults.IconSize),
-                )
-            },
-            // The direction arrow leads; a drop-down arrow too pushed the chip off the row.
-            shape = CircleShape,
         )
     }
 }
