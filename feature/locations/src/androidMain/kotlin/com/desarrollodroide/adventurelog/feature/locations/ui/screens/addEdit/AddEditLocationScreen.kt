@@ -10,8 +10,11 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -26,6 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -55,6 +59,7 @@ import com.desarrollodroide.adventurelog.feature.locations.ui.screens.addEdit.da
 import com.desarrollodroide.adventurelog.feature.locations.viewmodel.AddEditAdventureViewModel
 import com.desarrollodroide.adventurelog.feature.ui.components.ContentColumn
 import com.desarrollodroide.adventurelog.feature.ui.components.HideShellChrome
+import com.desarrollodroide.adventurelog.feature.ui.components.MaxContentWidth
 import com.desarrollodroide.adventurelog.feature.ui.icons.ChinaIcons
 import com.desarrollodroide.adventurelog.feature.ui.platform.PlatformBackHandler
 import com.desarrollodroide.adventurelog.feature.ui.theme.ChinaMiuixTheme
@@ -297,7 +302,9 @@ fun AddEditLocationContent(
     }
 
     Scaffold(
-        modifier = modifier.fillMaxSize(),
+        modifier = modifier
+            .fillMaxSize()
+            .testTag("addEditLocationRoot"),
         containerColor = colors.surface,
         contentWindowInsets = WindowInsets(0),
         topBar = {
@@ -317,12 +324,24 @@ fun AddEditLocationContent(
             )
         },
         bottomBar = {
-            Surface(color = colors.surface) {
+            Surface(
+                modifier = Modifier
+                    .testTag("addEditLocationBottomBar")
+                    .navigationBarsPadding()
+                    .imePadding(),
+                color = colors.surface,
+            ) {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     HorizontalDivider(color = colors.dividerLine.copy(alpha = 0.45f))
-                    ContentColumn {
+                    // ContentColumn fills the maximum available height. In a Scaffold bottom-bar
+                    // slot that becomes a full-screen Surface which covers the whole form.
+                    Box(
+                        modifier = Modifier.fillMaxWidth(),
+                        contentAlignment = Alignment.TopCenter,
+                    ) {
                         Row(
                             modifier = Modifier
+                                .widthIn(max = MaxContentWidth)
                                 .fillMaxWidth()
                                 .padding(horizontal = 16.dp, vertical = 12.dp),
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -359,6 +378,7 @@ fun AddEditLocationContent(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
+                    .testTag("addEditLocationForm")
                     .verticalScroll(scrollState),
             ) {
                 Spacer(modifier = Modifier.height(6.dp))

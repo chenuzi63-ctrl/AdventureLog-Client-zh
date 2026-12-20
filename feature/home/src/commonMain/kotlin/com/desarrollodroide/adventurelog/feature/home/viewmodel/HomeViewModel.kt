@@ -29,6 +29,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonElement
+import kotlin.time.Clock
 
 class HomeViewModel(
     private val getLocationsUseCase: GetLocationsUseCase,
@@ -38,6 +39,7 @@ class HomeViewModel(
     private val initializeSessionUseCase: InitializeSessionUseCase,
     private val endRejectedSessionsUseCase: EndRejectedSessionsUseCase,
     private val snapshotCache: OfflineSnapshotCache? = null,
+    private val currentTimeMillis: () -> Long = { Clock.System.now().toEpochMilliseconds() },
 ) : ViewModel() {
 
     private val logger = co.touchlab.kermit.Logger.withTag("HomeViewModel")
@@ -51,6 +53,10 @@ class HomeViewModel(
     private var dashboardJob: Job? = null
     private var weatherJob: Job? = null
     private var weatherRequest = 0L
+    private var lastDashboardSuccessAt: Long? = null
+    private var lastWeatherSuccessAt: Long? = null
+    private var lastManualDashboardRequestAt: Long? = null
+    private var lastManualWeatherRequestAt: Long? = null
 
     /** 会话一旦失效，由外层导航统一返回登录页。 */
     val signedOut: StateFlow<Boolean> = userRepository.getUserSession()
@@ -83,17 +89,33 @@ class HomeViewModel(
         }
     }
 
-    /** 下拉刷新与回到首页共用此入口；已有内容在请求期间保持可见。 */
-    fun refreshDashboard() = loadDashboard()
+    /** 下拉刷新绕过 15 分钟缓存，但连续手动请求至少有 30 秒间隔。 */
+    fun refreshDashboard() {
+        if (dashboardJob?.isActive == true) return
+        val now = currentTimeMillis()
+        if (lastManualDashboardRequestAt.isWithin(now, MANUAL_REFRESH_DEBOUNCE_MS)) return
+        lastManualDashboardRequestAt = now
+        loadDashboard(force = true)
+    }
+
+    /** 回到首页时优先复用 15 分钟内成功加载的数据，避免切 Tab 重复请求高德。 */
+    fun loadDashboard() = loadDashboard(force = false)
 
     /**
      * 首屏和刷新均读取中国旅行聚合接口。刷新失败只结束刷新状态，不丢弃旧内容。
      * 仓储目前不返回数据来源，因此用快照写入时间是否变化保守识别断网回退。
      */
-    fun loadDashboard() {
+    private fun loadDashboard(force: Boolean) {
         if (dashboardJob?.isActive == true) return
 
         val previous = _uiState.value as? HomeUiState.Success
+        if (
+            !force &&
+            previous != null &&
+            lastDashboardSuccessAt.isWithin(currentTimeMillis(), HOME_CACHE_TTL_MS)
+        ) {
+            return
+        }
         _uiState.value = previous?.copy(isRefreshing = true) ?: HomeUiState.Loading
         dashboardJob = viewModelScope.launch {
             val snapshotBefore = homeSnapshotVersion()
@@ -110,14 +132,21 @@ class HomeViewModel(
                     val loadedDashboard = result.value
                     val fromOfflineSnapshot = snapshotBefore != null &&
                         homeSnapshotVersion() == snapshotBefore
+                    val now = currentTimeMillis()
+                    if (!fromOfflineSnapshot) lastDashboardSuccessAt = now
+                    val reuseWeather = !force &&
+                        previous?.weather != null &&
+                        previous.dashboard.nextTrip?.tripId == loadedDashboard.nextTrip?.tripId &&
+                        lastWeatherSuccessAt.isWithin(now, HOME_CACHE_TTL_MS)
                     // 先展示主内容，地点全量请求只负责校准统计并为天气提供坐标，不再阻塞首屏。
                     _uiState.value = HomeUiState.Success(
                         userName = _userDetails.value?.fullName?.takeIf { it.isNotBlank() } ?: "旅行者",
                         dashboard = loadedDashboard,
+                        weather = if (reuseWeather) previous?.weather else null,
                         isOfflineSnapshot = fromOfflineSnapshot,
                         isLocationCountLoading = loadedDashboard.footprintSummary
                             ?.let { it.totalLocations == null } == true,
-                        isWeatherLoading = loadedDashboard.nextTrip != null,
+                        isWeatherLoading = loadedDashboard.nextTrip != null && !reuseWeather,
                     )
                     val locations = (getLocationsUseCase.getAllLocations() as? Either.Right)?.value
                     _uiState.update { current ->
@@ -128,15 +157,21 @@ class HomeViewModel(
                             )
                         } else current
                     }
-                    startWeatherLoad(loadedDashboard.nextTrip, locations.orEmpty())
+                    if (!reuseWeather) {
+                        startWeatherLoad(loadedDashboard.nextTrip, locations.orEmpty())
+                    }
                 }
             }
         }
     }
 
-    /** 天气卡可单独重试，不重新请求或替换首页主数据。 */
+    /** 天气卡可单独强制刷新，不重新请求或替换首页主数据；连续点击在 30 秒内合并。 */
     fun refreshWeather() {
         val current = _uiState.value as? HomeUiState.Success ?: return
+        if (weatherJob?.isActive == true) return
+        val now = currentTimeMillis()
+        if (lastManualWeatherRequestAt.isWithin(now, MANUAL_REFRESH_DEBOUNCE_MS)) return
+        lastManualWeatherRequestAt = now
         startWeatherLoad(current.dashboard.nextTrip)
     }
 
@@ -196,6 +231,7 @@ class HomeViewModel(
                 }
             }
 
+            if (weather != null) lastWeatherSuccessAt = currentTimeMillis()
             updateWeather(request, trip.tripId) {
                 it.copy(
                     weather = weather,
@@ -239,8 +275,14 @@ class HomeViewModel(
 
     private companion object {
         const val HOME_DASHBOARD_SNAPSHOT_KEY = "home_dashboard"
+        const val HOME_CACHE_TTL_MS = 15 * 60 * 1000L
+        const val MANUAL_REFRESH_DEBOUNCE_MS = 30 * 1000L
     }
 }
+
+/** 时钟回拨时也保持冷却，避免绕过 QPS 限制。 */
+private fun Long?.isWithin(now: Long, window: Long): Boolean =
+    this != null && now - this < window
 
 internal data class WeatherQuery(val adcode: String? = null, val city: String? = null)
 

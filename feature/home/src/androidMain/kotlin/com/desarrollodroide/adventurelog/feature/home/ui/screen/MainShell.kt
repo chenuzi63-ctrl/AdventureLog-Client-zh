@@ -203,6 +203,7 @@ fun MainShellRoute(
             },
             onOpenLocationById = onOpenLocationById,
             onRetryDashboard = viewModel::loadDashboard,
+            onHomeStarted = viewModel::loadDashboard,
             onRefreshDashboard = viewModel::refreshDashboard,
             onRefreshWeather = viewModel::refreshWeather,
             onLogout = viewModel::logout
@@ -239,6 +240,7 @@ fun HomeScreenContent(
     onAdventureClick: (Location) -> Unit = { },
     onOpenLocationById: (String) -> Unit = { },
     onRetryDashboard: () -> Unit = {},
+    onHomeStarted: () -> Unit = onRetryDashboard,
     onRefreshDashboard: () -> Unit = {},
     onRefreshWeather: () -> Unit = {},
     onLogout: () -> Unit = {}
@@ -695,7 +697,7 @@ fun HomeScreenContent(
                             // This entry's lifecycle: started again on returning from another tab, a
                             // place's page, an add screen or the background.
                             LifecycleStartEffect(Unit) {
-                                onRefreshDashboard()
+                                onHomeStarted()
                                 onStopOrDispose { }
                             }
                             CompositionLocalProvider(
