@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -24,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.desarrollodroide.adventurelog.core.model.UltraSlimCollection
 import com.desarrollodroide.adventurelog.feature.collections.localizeCollectionMessage
+import com.desarrollodroide.adventurelog.feature.ui.components.TopLevelBottomSheet
 import com.desarrollodroide.adventurelog.feature.ui.icons.ChinaIcons
 import com.desarrollodroide.adventurelog.feature.ui.theme.AdventureType
 import top.yukonga.miuix.kmp.basic.Card
@@ -34,12 +34,11 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.File
 import top.yukonga.miuix.kmp.icon.extended.FileDownloads
-import top.yukonga.miuix.kmp.overlay.OverlayBottomSheet
 import top.yukonga.miuix.kmp.squircle.squircleBackground
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
- * 行程操作底部面板（纯 Miuix 0.9.4 [OverlayBottomSheet] + 分组 [Card]）。
+ * 行程操作底部面板（纯 Miuix 0.9.4 [TopLevelBottomSheet] + 分组 [Card]）。
  */
 @Composable
 fun CollectionActionsSheet(
@@ -82,7 +81,7 @@ fun CollectionActionsSheet(
         }
     }
 
-    OverlayBottomSheet(
+    TopLevelBottomSheet(
         show = show,
         onDismissRequest = onDismiss,
         insideMargin = DpSize(16.dp, 0.dp),
@@ -91,7 +90,6 @@ fun CollectionActionsSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .navigationBarsPadding()
                 .verticalScroll(rememberScrollState())
                 .padding(top = 6.dp, bottom = 20.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),

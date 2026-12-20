@@ -21,9 +21,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -52,6 +54,7 @@ import com.desarrollodroide.adventurelog.core.model.Location
 import com.desarrollodroide.adventurelog.core.model.UltraSlimCollection
 import com.desarrollodroide.adventurelog.core.model.userTags
 import com.desarrollodroide.adventurelog.feature.locations.localizedCategoryDisplayName
+import com.desarrollodroide.adventurelog.feature.ui.components.TopLevelBottomSheet
 import com.desarrollodroide.adventurelog.feature.ui.di.LocalImageLoader
 import com.desarrollodroide.adventurelog.feature.ui.icons.ChinaIcons
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
@@ -65,7 +68,6 @@ import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Surface
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.overlay.OverlayBottomSheet
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.squircle.squircleBackground
 import top.yukonga.miuix.kmp.squircle.squircleClip
@@ -83,7 +85,7 @@ internal fun locationCardSubtitle(location: Location): String = listOfNotNull(
 ).joinToString(" · ")
 
 /**
- * HyperOS 风格地点列表行卡片（纯 Miuix 0.9.4 `Card` + 超椭圆缩略图 + `OverlayBottomSheet` 操作面板）。
+ * HyperOS 风格地点列表行卡片（纯 Miuix 0.9.4 `Card` + 超椭圆缩略图 + `TopLevelBottomSheet` 操作面板）。
  */
 @Composable
 internal fun LocationListCard(
@@ -567,7 +569,7 @@ private fun LocationActionsMiuixSheet(
     onRequestDelete: () -> Unit,
 ) {
     val colors = MiuixTheme.colorScheme
-    OverlayBottomSheet(
+    TopLevelBottomSheet(
         show = show,
         title = location.name,
         onDismissRequest = onDismiss,
@@ -576,6 +578,7 @@ private fun LocationActionsMiuixSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
                 .padding(bottom = 20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -710,7 +713,7 @@ internal fun LocationManageCollectionsSheet(
         }
     }
 
-    OverlayBottomSheet(
+    TopLevelBottomSheet(
         show = show,
         title = "管理所属行程",
         endAction = {
@@ -726,7 +729,7 @@ internal fun LocationManageCollectionsSheet(
         onDismissRequest = onDismiss,
         insideMargin = DpSize(16.dp, 0.dp),
     ) {
-        val currentLocation = location ?: return@OverlayBottomSheet
+        val currentLocation = location ?: return@TopLevelBottomSheet
         Column(
             modifier = Modifier
                 .fillMaxWidth()

@@ -124,6 +124,7 @@ import com.desarrollodroide.adventurelog.feature.collections.viewmodel.Recommend
 import com.desarrollodroide.adventurelog.feature.collections.viewmodel.UpdateCollectionsState
 import com.desarrollodroide.adventurelog.feature.ui.components.HideShellChrome
 import com.desarrollodroide.adventurelog.feature.ui.components.LocalShellActionHost
+import com.desarrollodroide.adventurelog.feature.ui.components.TopLevelBottomSheet
 import com.desarrollodroide.adventurelog.feature.ui.icons.ChinaIcons
 import com.desarrollodroide.adventurelog.feature.ui.session.rememberCurrentUserId
 import com.desarrollodroide.adventurelog.feature.ui.theme.AdventureType
@@ -147,7 +148,6 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Playlist
-import top.yukonga.miuix.kmp.overlay.OverlayBottomSheet
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.squircle.squircleBackground
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -1711,7 +1711,7 @@ private fun PackingTemplateImportOverlay(
     onRetryLoad: () -> Unit,
 ) {
     val colors = MiuixTheme.colorScheme
-    OverlayBottomSheet(
+    TopLevelBottomSheet(
         show = sheetState.isVisible,
         title = "从模板导入行前清单",
         onDismissRequest = onDismiss,

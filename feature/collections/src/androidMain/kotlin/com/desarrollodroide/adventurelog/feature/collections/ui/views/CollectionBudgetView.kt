@@ -43,12 +43,12 @@ import com.desarrollodroide.adventurelog.feature.collections.ui.components.Colle
 import com.desarrollodroide.adventurelog.feature.collections.ui.components.toBudgetSummaryUiModel
 import com.desarrollodroide.adventurelog.feature.collections.ui.components.toExpenseItemUiModel
 import com.desarrollodroide.adventurelog.feature.collections.ui.state.CollectionBudgetUiState
+import com.desarrollodroide.adventurelog.feature.ui.components.TopLevelBottomSheet
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.overlay.OverlayBottomSheet
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.squircle.squircleBackground
 import top.yukonga.miuix.kmp.squircle.squircleBorder
@@ -232,7 +232,7 @@ fun LazyListScope.collectionBudgetTabItems(
 }
 
 /**
- * F4 预算与费用的纯 Miuix 0.9.4 弹层宿主（`OverlayBottomSheet` + `OverlayDialog` + Miuix 滚轮日期选择）。
+ * F4 预算与费用的纯 Miuix 0.9.4 弹层宿主（`TopLevelBottomSheet` + `OverlayDialog` + Miuix 滚轮日期选择）。
  * 完整保留总预算与费用本地同步草稿（防光标回跳）。
  */
 @OptIn(ExperimentalLayoutApi::class)
@@ -246,7 +246,7 @@ fun CollectionBudgetOverlays(
     val colorScheme = MiuixTheme.colorScheme
 
     // ── 1. 编辑总预算与备注弹层 ──
-    OverlayBottomSheet(
+    TopLevelBottomSheet(
         show = state.showBudgetEditor,
         title = "设置行程总预算",
         onDismissRequest = actions.onDismissBudgetEditor,
@@ -257,6 +257,7 @@ fun CollectionBudgetOverlays(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 18.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
@@ -310,7 +311,7 @@ fun CollectionBudgetOverlays(
     }
 
     // ── 2. 新增 / 编辑费用明细弹层 ──
-    OverlayBottomSheet(
+    TopLevelBottomSheet(
         show = state.showExpenseEditor,
         title = if (state.editingExpense == null) "记一笔费用" else "编辑费用明细",
         onDismissRequest = actions.onDismissExpenseEditor,

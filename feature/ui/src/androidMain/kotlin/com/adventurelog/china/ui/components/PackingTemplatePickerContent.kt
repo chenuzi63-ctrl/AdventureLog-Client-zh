@@ -66,7 +66,7 @@ private const val TabularFigures = "tnum"
 /**
  * F5 行前清单模板选择面板内容。
  *
- * 需由宿主放入 `OverlayBottomSheet` 的 `content` 中展示；面板标题由宿主的 `title` 提供，
+ * 需由宿主放入 `TopLevelBottomSheet` 的 `content` 中展示；面板标题由宿主的 `title` 提供，
  * 本组件只负责「模板列表 + 底部固定操作区」。
  *
  * @param templates 可选模板列表。

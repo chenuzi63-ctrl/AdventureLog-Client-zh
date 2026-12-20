@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -23,16 +22,16 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import com.desarrollodroide.adventurelog.core.model.Collection
 import com.desarrollodroide.adventurelog.core.model.ItineraryItemKind
+import com.desarrollodroide.adventurelog.feature.ui.components.TopLevelBottomSheet
 import com.desarrollodroide.adventurelog.feature.ui.icons.ChinaIcons
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.overlay.OverlayBottomSheet
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
- * 从行程已有项目中选择加入某一天日程的底部选择器（纯 Miuix 0.9.4 [OverlayBottomSheet]）。
+ * 从行程已有项目中选择加入某一天日程的底部选择器（纯 Miuix 0.9.4 [TopLevelBottomSheet]）。
  */
 @Composable
 fun ItineraryItemPicker(
@@ -44,7 +43,7 @@ fun ItineraryItemPicker(
     show: Boolean = true,
 ) {
     val colors = MiuixTheme.colorScheme
-    OverlayBottomSheet(
+    TopLevelBottomSheet(
         show = show,
         title = "添加到$dayLabel",
         onDismissRequest = onDismiss,
@@ -53,8 +52,7 @@ fun ItineraryItemPicker(
         LazyColumn(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(max = 460.dp)
-                .navigationBarsPadding(),
+                .heightIn(max = 460.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
             contentPadding = PaddingValues(bottom = 24.dp),
         ) {

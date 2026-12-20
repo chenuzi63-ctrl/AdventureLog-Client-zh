@@ -29,6 +29,7 @@ import com.desarrollodroide.adventurelog.feature.locations.localizeLocationMessa
 import com.desarrollodroide.adventurelog.feature.locations.localizedCategoryDisplayName
 import com.desarrollodroide.adventurelog.feature.locations.ui.components.LocationsEmojiBadge
 import com.desarrollodroide.adventurelog.feature.locations.viewmodel.LocationsViewModel.CategoriesState
+import com.desarrollodroide.adventurelog.feature.ui.components.TopLevelBottomSheet
 import com.desarrollodroide.adventurelog.feature.ui.icons.ChinaIcons
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
@@ -39,11 +40,10 @@ import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.overlay.OverlayBottomSheet
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
- * 分类多选底部面板（纯 Miuix 0.9.4 `OverlayBottomSheet` + `Card` + `Checkbox`）。
+ * 分类多选底部面板（纯 Miuix 0.9.4 `TopLevelBottomSheet` + `Card` + `Checkbox`）。
  */
 @Composable
 internal fun PlacesCategorySheet(
@@ -56,7 +56,7 @@ internal fun PlacesCategorySheet(
     show: Boolean = true,
 ) {
     val colors = MiuixTheme.colorScheme
-    OverlayBottomSheet(
+    TopLevelBottomSheet(
         show = show,
         title = "分类",
         endAction = if (selected.isNotEmpty()) {

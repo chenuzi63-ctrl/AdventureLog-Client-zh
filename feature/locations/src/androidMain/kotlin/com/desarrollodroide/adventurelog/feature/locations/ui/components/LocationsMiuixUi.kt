@@ -55,6 +55,7 @@ import com.desarrollodroide.adventurelog.core.common.utils.formatDateForDisplay
 import com.desarrollodroide.adventurelog.core.constants.ThemeMode
 import com.desarrollodroide.adventurelog.core.domain.repository.SettingsRepository
 import com.desarrollodroide.adventurelog.feature.locations.localizeLocationMessage
+import com.desarrollodroide.adventurelog.feature.ui.components.TopLevelBottomSheet
 import com.desarrollodroide.adventurelog.feature.ui.icons.ChinaIcons
 import com.desarrollodroide.adventurelog.feature.ui.theme.ChinaMiuixTheme
 import kotlinx.datetime.LocalDate
@@ -75,7 +76,6 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.basic.TextFieldDefaults
-import top.yukonga.miuix.kmp.overlay.OverlayBottomSheet
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.squircle.squircleBackground
 import top.yukonga.miuix.kmp.squircle.squircleBorder
@@ -613,7 +613,7 @@ internal fun LocationsDiscardDialog(
 }
 
 /**
- * 纯 Miuix 滚轮日期选择弹窗（基于 `OverlayBottomSheet` + `NumberPicker`）。
+ * 纯 Miuix 滚轮日期选择弹窗（基于 `TopLevelBottomSheet` + `NumberPicker`）。
  * 返回 `yyyy-MM-dd` 格式字符串。
  */
 @OptIn(ExperimentalTime::class)
@@ -666,7 +666,7 @@ internal fun LocationsDatePickerSheet(
         else -> null
     }
 
-    OverlayBottomSheet(
+    TopLevelBottomSheet(
         show = show,
         title = title,
         onDismissRequest = onDismiss,
@@ -749,7 +749,7 @@ internal fun LocationsDatePickerSheet(
 }
 
 /**
- * 纯 Miuix 24 小时制滚轮时间选择弹窗（基于 `OverlayBottomSheet` + `NumberPicker`）。
+ * 纯 Miuix 24 小时制滚轮时间选择弹窗（基于 `TopLevelBottomSheet` + `NumberPicker`）。
  */
 @Composable
 internal fun LocationsTimePickerSheet(
@@ -770,7 +770,7 @@ internal fun LocationsTimePickerSheet(
         }
     }
 
-    OverlayBottomSheet(
+    TopLevelBottomSheet(
         show = show,
         title = title,
         onDismissRequest = onDismiss,
