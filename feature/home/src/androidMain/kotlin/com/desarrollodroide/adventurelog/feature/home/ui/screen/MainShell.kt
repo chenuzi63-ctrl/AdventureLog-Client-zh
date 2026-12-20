@@ -425,6 +425,27 @@ fun HomeScreenContent(
                 .fillMaxSize()
                 .background(MaterialTheme.colorScheme.surface)
         )
+        if (currentScreen == CurrentScreen.HOME) {
+            WithShellMiuixTheme {
+                val miuixColors = MiuixTheme.colorScheme
+                val homeTopColor = homeAtmosphereTopColor(
+                    surface = miuixColors.surface,
+                    primary = miuixColors.primary,
+                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(miuixColors.surface)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(180.dp)
+                            .background(homeTopColor)
+                    )
+                }
+            }
+        }
 
             // The five destinations are a floating toolbar on a phone (drawn below, over the
             // content) and a rail on anything wider. The suite only ever draws the rail.
@@ -677,52 +698,56 @@ fun HomeScreenContent(
                                 onRefreshDashboard()
                                 onStopOrDispose { }
                             }
-                            DashboardScreen(
-                                modifier = Modifier.fillMaxSize(),
-                                homeUiState = homeUiState,
-                                onAdventureClick = onAdventureClick,
-                                // launchSingleTop on each: a double tap opened the trip twice, and Back
-                                // returned to the same trip (measured).
-                                onTripClick = { trip ->
-                                    navController.navigate(
-                                        NavigationRoutes.Collections.createDetailRoute(
-                                            collectionId = trip.id,
-                                            collectionName = trip.name
-                                        )
-                                    ) { launchSingleTop = true }
-                                },
-                                onSeeCalendar = { navigateTo(CurrentScreen.CALENDAR) },
-                                onSeeAllPlaces = { navigateTo(CurrentScreen.PLACES) },
-                                onSeeInvitations = {
-                                    openCollectionInvites = true
-                                    navigateTo(CurrentScreen.COLLECTIONS)
-                                },
-                                onRetry = onRetryDashboard,
-                                onRefresh = onRefreshDashboard,
-                                onRefreshWeather = onRefreshWeather,
-                                firstName = userDetails?.firstName,
-                                onSeeWorld = { navigateTo(CurrentScreen.TRAVEL) },
-                                onOpenEvent = { target ->
-                                    when (target) {
-                                        is EventTarget.Place -> onOpenLocationById(target.id)
-                                        is EventTarget.Collection -> navController.navigate(
+                            CompositionLocalProvider(
+                                LocalHomeShellExpandConnection provides titleScroll,
+                            ) {
+                                DashboardScreen(
+                                    modifier = Modifier.fillMaxSize(),
+                                    homeUiState = homeUiState,
+                                    onAdventureClick = onAdventureClick,
+                                    // launchSingleTop on each: a double tap opened the trip twice, and Back
+                                    // returned to the same trip (measured).
+                                    onTripClick = { trip ->
+                                        navController.navigate(
                                             NavigationRoutes.Collections.createDetailRoute(
-                                                collectionId = target.id,
-                                                collectionName = target.name
+                                                collectionId = trip.id,
+                                                collectionName = trip.name
                                             )
                                         ) { launchSingleTop = true }
+                                    },
+                                    onSeeCalendar = { navigateTo(CurrentScreen.CALENDAR) },
+                                    onSeeAllPlaces = { navigateTo(CurrentScreen.PLACES) },
+                                    onSeeInvitations = {
+                                        openCollectionInvites = true
+                                        navigateTo(CurrentScreen.COLLECTIONS)
+                                    },
+                                    onRetry = onRetryDashboard,
+                                    onRefresh = onRefreshDashboard,
+                                    onRefreshWeather = onRefreshWeather,
+                                    firstName = userDetails?.firstName,
+                                    onSeeWorld = { navigateTo(CurrentScreen.TRAVEL) },
+                                    onOpenEvent = { target ->
+                                        when (target) {
+                                            is EventTarget.Place -> onOpenLocationById(target.id)
+                                            is EventTarget.Collection -> navController.navigate(
+                                                NavigationRoutes.Collections.createDetailRoute(
+                                                    collectionId = target.id,
+                                                    collectionName = target.name
+                                                )
+                                            ) { launchSingleTop = true }
+                                        }
+                                    },
+                                    onAddPlace = {
+                                        navController.navigate(NavigationRoutes.Locations.add) { launchSingleTop = true }
+                                    },
+                                    onAddPlaceToTrip = { trip ->
+                                        navController.navigate(NavigationRoutes.Locations.createAddRoute(trip.id)) { launchSingleTop = true }
+                                    },
+                                    onAddCollection = {
+                                        navController.navigate(NavigationRoutes.Collections.add) { launchSingleTop = true }
                                     }
-                                },
-                                onAddPlace = {
-                                    navController.navigate(NavigationRoutes.Locations.add) { launchSingleTop = true }
-                                },
-                                onAddPlaceToTrip = { trip ->
-                                    navController.navigate(NavigationRoutes.Locations.createAddRoute(trip.id)) { launchSingleTop = true }
-                                },
-                                onAddCollection = {
-                                    navController.navigate(NavigationRoutes.Collections.add) { launchSingleTop = true }
-                                }
-                            )
+                                )
+                            }
                         }
 
                         // Locations screen with navigator

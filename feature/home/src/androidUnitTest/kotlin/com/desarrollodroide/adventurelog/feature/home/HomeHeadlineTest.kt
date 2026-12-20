@@ -1,18 +1,23 @@
 package com.desarrollodroide.adventurelog.feature.home
 
+import androidx.compose.ui.graphics.Color
 import com.desarrollodroide.adventurelog.core.model.ChinaNextTripSummary
 import com.desarrollodroide.adventurelog.core.model.ChinaWeather
 import com.desarrollodroide.adventurelog.core.model.ChinaWeatherForecast
 import com.desarrollodroide.adventurelog.core.model.ChinaWeatherLive
 import com.desarrollodroide.adventurelog.feature.home.ui.screen.dateRangeText
+import com.desarrollodroide.adventurelog.feature.home.ui.screen.homeAtmosphereTopColor
+import com.desarrollodroide.adventurelog.feature.home.ui.screen.homeCountdownPillText
 import com.desarrollodroide.adventurelog.feature.home.ui.screen.homeGreeting
 import com.desarrollodroide.adventurelog.feature.home.ui.screen.homeSubtitle
+import com.desarrollodroide.adventurelog.feature.home.ui.screen.homeTripSubtitle
 import com.desarrollodroide.adventurelog.feature.home.ui.screen.statusBadgeText
 import com.desarrollodroide.adventurelog.feature.home.ui.screen.toCardUiModel
 import com.desarrollodroide.adventurelog.feature.home.ui.screen.toWeatherCardUiModelOrNull
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 /** 首页问候、倒计时与组件数据映射测试。 */
 class HomeHeadlineTest {
@@ -94,5 +99,35 @@ class HomeHeadlineTest {
     @Test
     fun `incomplete weather is not coerced to zero degrees`() {
         assertNull(ChinaWeather(provider = "amap", city = "大理").toWeatherCardUiModelOrNull())
+    }
+
+    @Test
+    fun `countdown pill formats upcoming, today, tomorrow, and in-progress trips`() {
+        assertEquals("下一趟行程 · 8天后出发", homeCountdownPillText(trip(days = 8)))
+        assertEquals("下一趟行程 · 明天出发", homeCountdownPillText(trip(days = 1)))
+        assertEquals("下一趟行程 · 今天出发", homeCountdownPillText(trip(days = 0)))
+        assertEquals("下一趟行程 · 即将出发", homeCountdownPillText(trip(days = -1)))
+        assertEquals("旅程进行中 · 第 3 天", homeCountdownPillText(trip(status = "in_progress", days = 3)))
+        assertEquals("旅程进行中 · 第 1 天", homeCountdownPillText(trip(status = "in_progress", days = 0)))
+    }
+
+    @Test
+    fun `trip header subtitle combines title and destination cleanly without duplication`() {
+        assertEquals("云南行 · 大理", homeTripSubtitle(trip()))
+        assertEquals("即将前往 · 大理慢行", homeTripSubtitle(trip().copy(title = "大理慢行", destination = "大理")))
+        assertEquals("即将前往 · 云南行", homeTripSubtitle(trip().copy(destination = null)))
+        assertEquals(
+            "正在前往 · 云南行",
+            homeTripSubtitle(trip(status = "in_progress").copy(destination = "")),
+        )
+        assertNull(homeTripSubtitle(trip().copy(title = "   ")))
+    }
+
+    @Test
+    fun `atmosphere top color uses airy sky blue in light mode and restrained blue tint in dark mode`() {
+        val primary = Color(0xFF3482FF)
+        assertEquals(Color(0xFFEAF4FF), homeAtmosphereTopColor(surface = Color(0xFFF7F7F7), primary = primary))
+        val darkTop = homeAtmosphereTopColor(surface = Color.Black, primary = primary)
+        assertTrue(darkTop.blue > darkTop.red && darkTop.blue < 0.25f)
     }
 }

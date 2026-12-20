@@ -83,7 +83,9 @@ class DashboardScreenTest {
             }
         }
 
-        onNodeWithText("你好，小林").assertExists()
+        onNodeWithText("你好，小林").assertIsDisplayed()
+        onNodeWithText("下一趟行程 · 8天后出发").assertIsDisplayed()
+        onNodeWithText("云南行 · 大理").assertIsDisplayed()
         onNodeWithText("还有 8 天").assertIsDisplayed()
         onNodeWithText("云南行").performClick()
         assertEquals("trip-1", openedId)
@@ -110,6 +112,8 @@ class DashboardScreenTest {
             }
         }
 
+        onNodeWithText("你好，旅行者").assertIsDisplayed()
+        onNodeWithText("每一次出发，都值得记录").assertIsDisplayed()
         onNodeWithText("还没有下一趟行程").assertIsDisplayed()
         onNodeWithText("创建行程").performClick()
         assertEquals(1, creates)

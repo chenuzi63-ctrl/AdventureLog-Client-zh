@@ -1,27 +1,43 @@
 package com.desarrollodroide.adventurelog.feature.home.ui.screen
 
+import androidx.compose.animation.core.AnimationSpec
+import androidx.compose.animation.core.DecayAnimationSpec
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.adventurelog.china.contract.FootprintSummaryUiModel
 import com.adventurelog.china.contract.NextTripCardUiModel
 import com.adventurelog.china.contract.TripBudgetSummaryUiModel
@@ -42,17 +58,35 @@ import com.desarrollodroide.adventurelog.core.model.TripStatus
 import com.desarrollodroide.adventurelog.core.model.UltraSlimCollection
 import com.desarrollodroide.adventurelog.feature.calendar.viewmodel.EventTarget
 import com.desarrollodroide.adventurelog.feature.home.model.HomeUiState
-import com.desarrollodroide.adventurelog.feature.ui.theme.ChinaMiuixTheme
+import com.desarrollodroide.adventurelog.feature.home.ui.components.WithShellMiuixTheme
+import com.desarrollodroide.adventurelog.feature.ui.icons.ChinaIcons
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
-import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
+import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.PullToRefresh
-import top.yukonga.miuix.kmp.basic.Scaffold
+import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.basic.TopAppBar
+import top.yukonga.miuix.kmp.basic.TopAppBarState
+import top.yukonga.miuix.kmp.basic.rememberTopAppBarState
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+
+/** 浅色模式首页顶部克制浅天蓝氛围色，与新版蓝白「旅迹」图标自然呼应。 */
+private val HomeAtmosphereLightTop = Color(0xFFEAF4FF)
+
+/** 浅色模式倒计时胶囊浅蓝底色与品牌蓝文字色。 */
+private val HomeCountdownPillLightBg = Color(0xFFDCEBFF)
+private val HomeCountdownPillLightFg = Color(0xFF1D6CE0)
+
+/** 下拉回顶时优先将剩余滚量交给宿主顶栏展开，避免顶栏未展开前提前触发 PullToRefresh。 */
+internal val LocalHomeShellExpandConnection = staticCompositionLocalOf<NestedScrollConnection?> { null }
+
+/** 计算首页顶部微渐变起始色：浅色为 `#EAF4FF`，深色基于 `surface` 混入极克制微蓝。 */
+internal fun homeAtmosphereTopColor(surface: Color, primary: Color): Color {
+    val isDark = surface.luminance() < 0.5f
+    return if (isDark) lerp(surface, primary, 0.14f) else HomeAtmosphereLightTop
+}
 
 /** F6 中国旅行首页。保留原有回调签名，外部导航无需跟随本次重构变化。 */
 @Composable
@@ -74,44 +108,51 @@ fun DashboardScreen(
     onRefresh: () -> Unit = onRetry,
     onRefreshWeather: () -> Unit = { },
 ) {
-    ChinaMiuixTheme {
-        val scrollBehavior = MiuixScrollBehavior()
+    WithShellMiuixTheme {
+        val colorScheme = MiuixTheme.colorScheme
         val success = homeUiState as? HomeUiState.Success
         val greeting = homeGreeting(firstName ?: success?.userName)
-        val subtitle = homeSubtitle(success?.dashboard?.nextTrip)
+        val shellExpandBehavior = rememberShellExpandScrollBehavior()
+        val atmosphereTop = homeAtmosphereTopColor(
+            surface = colorScheme.surface,
+            primary = colorScheme.primary,
+        )
 
-        Scaffold(
-            modifier = modifier.fillMaxSize(),
-            containerColor = Color.Transparent,
-            contentWindowInsets = WindowInsets(0),
-            topBar = {
-                TopAppBar(
-                    title = "首页",
-                    largeTitle = greeting,
-                    subtitle = subtitle,
-                    // 折叠后顶栏会与滚到下方的内容重叠，必须使用不透明底色遮住下方卡片文字。
-                    color = MiuixTheme.colorScheme.surface,
-                    defaultWindowInsetsPadding = false,
-                    scrollBehavior = scrollBehavior,
-                )
-            },
-        ) { padding ->
+        Box(
+            modifier = modifier
+                .fillMaxSize()
+                .background(colorScheme.surface)
+                .clipToBounds(),
+        ) {
+            // 顶部极克制浅天蓝到页面底色的柔和过渡，与「旅迹」品牌栏无缝衔接。
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(220.dp)
+                    .background(
+                        Brush.verticalGradient(
+                            0f to atmosphereTop,
+                            0.55f to lerp(atmosphereTop, colorScheme.surface, 0.55f),
+                            1f to colorScheme.surface,
+                        ),
+                    ),
+            )
+
             PullToRefresh(
                 isRefreshing = success?.isRefreshing == true,
                 onRefresh = onRefresh,
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = padding,
-                topAppBarScrollBehavior = scrollBehavior,
+                topAppBarScrollBehavior = shellExpandBehavior,
                 refreshTexts = listOf("下拉刷新", "松开刷新", "正在刷新", "刷新完成"),
             ) {
                 when (homeUiState) {
-                    HomeUiState.Loading -> CenteredState(padding) {
+                    HomeUiState.Loading -> CenteredState {
                         CircularProgressIndicator()
                         Spacer(Modifier.height(16.dp))
                         Text("正在整理你的旅行信息")
                     }
 
-                    is HomeUiState.Error -> CenteredState(padding) {
+                    is HomeUiState.Error -> CenteredState {
                         Text(
                             text = homeUiState.message,
                             style = MiuixTheme.textStyles.body1,
@@ -123,7 +164,7 @@ fun DashboardScreen(
 
                     is HomeUiState.Success -> DashboardContent(
                         state = homeUiState,
-                        padding = padding,
+                        greeting = greeting,
                         onTripClick = onTripClick,
                         onSeeCalendar = onSeeCalendar,
                         onSeeAllPlaces = onSeeAllPlaces,
@@ -139,12 +180,35 @@ fun DashboardScreen(
 }
 
 @Composable
+private fun rememberShellExpandScrollBehavior(): ScrollBehavior? {
+    val shellConnection = LocalHomeShellExpandConnection.current ?: return null
+    val state = rememberTopAppBarState()
+    return remember(shellConnection, state) {
+        object : ScrollBehavior {
+            override val state: TopAppBarState = state
+            override val isPinned: Boolean = false
+            override val snapAnimationSpec: AnimationSpec<Float>? = null
+            override val flingAnimationSpec: DecayAnimationSpec<Float>? = null
+            override val nestedScrollConnection: NestedScrollConnection = object : NestedScrollConnection {
+                override fun onPostScroll(
+                    consumed: Offset,
+                    available: Offset,
+                    source: NestedScrollSource,
+                ): Offset {
+                    if (available.y <= 0f) return Offset.Zero
+                    return shellConnection.onPostScroll(consumed, available, source)
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun CenteredState(
-    padding: PaddingValues,
     content: @Composable () -> Unit,
 ) {
     Box(
-        modifier = Modifier.fillMaxSize().padding(padding).padding(32.dp),
+        modifier = Modifier.fillMaxSize().padding(32.dp),
         contentAlignment = Alignment.Center,
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) { content() }
@@ -154,7 +218,7 @@ private fun CenteredState(
 @Composable
 private fun DashboardContent(
     state: HomeUiState.Success,
-    padding: PaddingValues,
+    greeting: String,
     onTripClick: (UltraSlimCollection) -> Unit,
     onSeeCalendar: () -> Unit,
     onSeeAllPlaces: () -> Unit,
@@ -170,11 +234,19 @@ private fun DashboardContent(
         contentPadding = PaddingValues(
             start = 16.dp,
             end = 16.dp,
-            top = padding.calculateTopPadding() + 8.dp,
-            bottom = padding.calculateBottomPadding() + 152.dp,
+            top = 8.dp,
+            bottom = 152.dp,
         ),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        item(key = "header") {
+            HomeGreetingHeader(
+                greeting = greeting,
+                nextTrip = nextTrip,
+                onTripClick = nextTrip?.let { trip -> { onTripClick(trip.toTripShell()) } },
+            )
+        }
+
         if (state.isOfflineSnapshot) {
             item(key = "offline") { OfflineSnapshotNotice() }
         }
@@ -257,6 +329,96 @@ private fun DashboardContent(
                     onClick = { onTripClick(budget.toTripShell(nextTrip)) },
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun HomeGreetingHeader(
+    greeting: String,
+    nextTrip: ChinaNextTripSummary?,
+    onTripClick: (() -> Unit)? = null,
+) {
+    val colorScheme = MiuixTheme.colorScheme
+    val isDark = colorScheme.surface.luminance() < 0.5f
+    val pillBackground = if (isDark) {
+        colorScheme.primary.copy(alpha = 0.22f)
+    } else {
+        HomeCountdownPillLightBg
+    }
+    val pillContentColor = if (isDark) {
+        colorScheme.primary
+    } else {
+        HomeCountdownPillLightFg
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 2.dp, bottom = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(
+            text = greeting,
+            style = MiuixTheme.textStyles.title1.copy(
+                fontSize = 29.sp,
+                lineHeight = 36.sp,
+                letterSpacing = (-0.3).sp,
+            ),
+            fontWeight = FontWeight.Bold,
+            color = colorScheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+
+        if (nextTrip != null) {
+            Row(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(pillBackground)
+                    .then(
+                        if (onTripClick != null) Modifier.clickable(onClick = onTripClick) else Modifier,
+                    )
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Icon(
+                    imageVector = ChinaIcons.Calendar,
+                    contentDescription = null,
+                    tint = pillContentColor,
+                    modifier = Modifier.size(14.dp),
+                )
+                Text(
+                    text = homeCountdownPillText(nextTrip),
+                    style = MiuixTheme.textStyles.footnote1.copy(
+                        fontFeatureSettings = "tnum",
+                    ),
+                    fontWeight = FontWeight.SemiBold,
+                    color = pillContentColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+
+            homeTripSubtitle(nextTrip)?.let { tripCaption ->
+                Text(
+                    text = tripCaption,
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = colorScheme.onSurfaceVariantSummary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(start = 2.dp),
+                )
+            }
+        } else {
+            Text(
+                text = homeSubtitle(null),
+                style = MiuixTheme.textStyles.body2,
+                color = colorScheme.onSurfaceVariantSummary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }
@@ -367,6 +529,24 @@ internal fun homeSubtitle(trip: ChinaNextTripSummary?): String = when {
     trip.daysOffset == 1 -> "下一趟行程明天出发"
     trip.daysOffset > 1 -> "下一趟行程还有 ${trip.daysOffset} 天"
     else -> "下一趟行程是 ${trip.title}"
+}
+
+internal fun homeCountdownPillText(trip: ChinaNextTripSummary): String = when {
+    trip.status.equals("in_progress", ignoreCase = true) -> "旅程进行中 · 第 ${trip.daysOffset.coerceAtLeast(1)} 天"
+    trip.daysOffset == 0 -> "下一趟行程 · 今天出发"
+    trip.daysOffset == 1 -> "下一趟行程 · 明天出发"
+    trip.daysOffset > 1 -> "下一趟行程 · ${trip.daysOffset}天后出发"
+    else -> "下一趟行程 · 即将出发"
+}
+
+internal fun homeTripSubtitle(trip: ChinaNextTripSummary): String? {
+    val title = trip.title.trim().takeIf { it.isNotEmpty() } ?: return null
+    val destination = trip.destination?.trim()?.takeIf { it.isNotEmpty() && !title.contains(it) }
+    return when {
+        destination != null -> "$title · $destination"
+        trip.status.equals("in_progress", ignoreCase = true) -> "正在前往 · $title"
+        else -> "即将前往 · $title"
+    }
 }
 
 internal fun ChinaNextTripSummary.statusBadgeText(): String = when {
