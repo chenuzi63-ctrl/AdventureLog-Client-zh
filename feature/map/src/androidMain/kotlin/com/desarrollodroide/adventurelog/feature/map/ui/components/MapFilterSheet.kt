@@ -33,6 +33,7 @@ import com.desarrollodroide.adventurelog.core.model.MapStyleOption
 import com.desarrollodroide.adventurelog.core.model.MapStyles
 import com.desarrollodroide.adventurelog.feature.map.localizedCategoryDisplayName
 import com.desarrollodroide.adventurelog.feature.map.ui.state.MapFilters
+import com.desarrollodroide.adventurelog.feature.ui.components.TopLevelBottomSheet
 import com.desarrollodroide.adventurelog.feature.ui.icons.ChinaIcons
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
@@ -43,14 +44,13 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Switch
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.overlay.OverlayBottomSheet
 import top.yukonga.miuix.kmp.squircle.squircleBackground
 import top.yukonga.miuix.kmp.squircle.squircleBorder
 import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
- * 地图视图、底图样式与图层筛选底部面板（纯 Miuix 0.9.4 `OverlayBottomSheet`）。
+ * 地图视图、底图样式与图层筛选底部面板（纯 Miuix 0.9.4 `TopLevelBottomSheet`）。
  * 每次开关均实时作用于地图，同时支持一键切换高德标准图 / 高德卫星图 / OpenFreeMap 兜底底图。
  */
 @Composable
@@ -70,7 +70,7 @@ fun MapFilterSheet(
     onSelectMapStyle: ((String) -> Unit)? = null,
     onClearFilters: (() -> Unit)? = null,
 ) {
-    OverlayBottomSheet(
+    TopLevelBottomSheet(
         show = show,
         title = "视图与图层",
         onDismissRequest = onDismiss,

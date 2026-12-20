@@ -402,7 +402,7 @@ fun MapScreen(
                     )
                 }
 
-                // 纯 Miuix OverlayBottomSheet：位置复制操作面板（必须在 Miuix Scaffold 内部渲染）
+                // 纯 Miuix TopLevelBottomSheet：独立透明 Dialog 顶层承载位置复制操作面板
                 val actionPlace = directionsFor
                 MapLocationActionsSheet(
                     show = actionPlace != null,
@@ -416,7 +416,7 @@ fun MapScreen(
                     onDismiss = { directionsFor = null },
                 )
 
-                // 纯 Miuix OverlayBottomSheet：视图、底图样式与图层筛选面板
+                // 纯 Miuix TopLevelBottomSheet：视图、底图样式与图层筛选面板
                 MapFilterSheet(
                     show = showFilterSheet,
                     filters = uiState.filters,
