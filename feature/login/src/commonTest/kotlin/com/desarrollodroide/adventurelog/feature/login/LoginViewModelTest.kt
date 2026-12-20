@@ -487,7 +487,57 @@ class LoginViewModelTest {
 
         vm.browserUnavailable()
 
-        assertIs<LoginUiState.Error>(vm.uiState.value)
+        val error = assertIs<LoginUiState.Error>(vm.uiState.value)
+        assertTrue(error.message.contains("浏览器"))
+    }
+
+    @Test
+    fun `unexpected login exception surfaces localized chinese error`() = runTest(dispatcher) {
+        val failing = object : PasswordOnly() {
+            override suspend fun sendLogin(
+                url: String,
+                username: String,
+                password: String,
+            ): Either<ApiResponse, LoginResult> {
+                throw IllegalStateException("boom")
+            }
+        }
+        val vm = signingIn(failing)
+
+        vm.login()
+        testScheduler.advanceUntilIdle()
+
+        val error = assertIs<LoginUiState.Error>(vm.uiState.value)
+        assertTrue(error.message.contains("未知错误"))
+        assertTrue(error.message.contains("boom"))
+    }
+
+    @Test
+    fun `localizeLoginMessage translates english use case messages to chinese`() {
+        assertEquals(
+            "用户名或密码错误，请重新输入。",
+            localizeLoginMessage("Invalid username or password"),
+        )
+        assertEquals(
+            "无法连接服务器，请检查服务器地址和网络连接。",
+            localizeLoginMessage(LoginUseCase.CANNOT_REACH_SERVER),
+        )
+        assertTrue(localizeLoginMessage(LoginUseCase.NO_SESSION).contains("后端 API"))
+        assertTrue(localizeLoginMessage(VerifyLoginCodeUseCase.ENTER_A_CODE).contains("6 位验证码"))
+        assertTrue(localizeLoginMessage(VerifyLoginCodeUseCase.INCORRECT_CODE).contains("验证码不正确"))
+        assertTrue(localizeLoginMessage(VerifyLoginCodeUseCase.EXPIRED).contains("超时"))
+        assertTrue(localizeLoginMessage(VerifyLoginCodeUseCase.TOO_MANY_ATTEMPTS).contains("尝试次数过多"))
+        assertTrue(localizeLoginMessage(VerifyLoginCodeUseCase.FAILED).contains("校验验证码失败"))
+        assertTrue(localizeLoginMessage(ProviderSignInUseCase.CANCELLED).contains("取消"))
+        assertTrue(localizeLoginMessage(ProviderSignInUseCase.NOT_WAITING).contains("已失效"))
+        assertTrue(localizeLoginMessage(ProviderSignInUseCase.OTHER_SIGN_IN).contains("另一次登录"))
+        assertTrue(localizeLoginMessage(ProviderSignInUseCase.CODE_REJECTED).contains("已过期"))
+        assertTrue(localizeLoginMessage(ProviderSignInUseCase.FAILED).contains("第三方登录"))
+        assertEquals(
+            "服务器拒绝了此次登录：access_denied",
+            localizeLoginMessage("${ProviderSignInUseCase.SERVER_REFUSED}access_denied"),
+        )
+        assertEquals("已是中文提示", localizeLoginMessage("已是中文提示"))
     }
 }
 

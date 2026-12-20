@@ -1,15 +1,39 @@
 package com.desarrollodroide.adventurelog.feature.login.ui.screen
 
+import android.content.ActivityNotFoundException
+import androidx.browser.customtabs.CustomTabsIntent
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Terrain
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -22,11 +46,6 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
-import androidx.browser.customtabs.CustomTabsIntent
-import androidx.core.net.toUri
-import android.content.ActivityNotFoundException
-import androidx.compose.material.icons.automirrored.filled.Login
-import com.desarrollodroide.adventurelog.core.model.SignInProvider
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
@@ -35,25 +54,49 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.desarrollodroide.adventurelog.core.constants.ThemeMode
+import com.desarrollodroide.adventurelog.core.domain.repository.SettingsRepository
+import com.desarrollodroide.adventurelog.core.domain.usecase.LoginUseCase
+import com.desarrollodroide.adventurelog.core.model.SignInProvider
+import com.desarrollodroide.adventurelog.feature.login.localizeLoginMessage
+import com.desarrollodroide.adventurelog.feature.login.model.LoginFormState
+import com.desarrollodroide.adventurelog.feature.login.model.LoginUiState
 import com.desarrollodroide.adventurelog.feature.login.ui.components.KeyboardDismissible
 import com.desarrollodroide.adventurelog.feature.login.ui.components.LoginButton
+import com.desarrollodroide.adventurelog.feature.login.ui.components.LoginLoadingOverlay
 import com.desarrollodroide.adventurelog.feature.login.ui.components.PasswordTextField
 import com.desarrollodroide.adventurelog.feature.login.ui.components.RememberSessionSection
 import com.desarrollodroide.adventurelog.feature.login.ui.components.ServerUrlTextField
 import com.desarrollodroide.adventurelog.feature.login.ui.components.UserTextField
-import com.desarrollodroide.adventurelog.feature.login.viewmodel.LoginViewModel
-import com.desarrollodroide.adventurelog.feature.login.model.LoginFormState
-import com.desarrollodroide.adventurelog.feature.login.model.LoginUiState
 import com.desarrollodroide.adventurelog.feature.login.ui.navigation.LoginNavigator
-import com.desarrollodroide.adventurelog.feature.ui.components.LoadingDialog
+import com.desarrollodroide.adventurelog.feature.login.viewmodel.LoginViewModel
+import com.desarrollodroide.adventurelog.feature.ui.icons.ChinaIcons
 import com.desarrollodroide.adventurelog.feature.ui.network.pointsAtLocalNetwork
 import com.desarrollodroide.adventurelog.feature.ui.network.rememberLocalNetworkAccess
-import com.desarrollodroide.adventurelog.core.domain.usecase.LoginUseCase
-import androidx.compose.runtime.saveable.rememberSaveable
+import com.desarrollodroide.adventurelog.feature.ui.theme.ChinaMiuixDefaultKeyColor
+import com.desarrollodroide.adventurelog.feature.ui.theme.ChinaMiuixTheme
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import com.desarrollodroide.adventurelog.feature.ui.theme.AdventureType
+import org.jetbrains.compose.ui.tooling.preview.Preview
+import org.koin.compose.koinInject
+import top.yukonga.miuix.kmp.basic.Button
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
+import top.yukonga.miuix.kmp.basic.HorizontalDivider
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.Scaffold
+import top.yukonga.miuix.kmp.basic.SnackbarDuration
+import top.yukonga.miuix.kmp.basic.SnackbarHost
+import top.yukonga.miuix.kmp.basic.SnackbarHostState
+import top.yukonga.miuix.kmp.basic.Surface
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.squircle.squircleBackground
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.utils.overScrollVertical
 
 /** How long the server address stays unchanged before the app takes it as typed. */
 private const val ADDRESS_SETTLED_MS = 1_200L
@@ -69,6 +112,9 @@ fun LoginScreenRoute(
 ) {
     val loginUiState by viewModel.uiState.collectAsStateWithLifecycle()
     val loginFormState by viewModel.loginFormState.collectAsStateWithLifecycle()
+    val settingsRepository = koinInject<SettingsRepository>()
+    val themeMode by settingsRepository.getThemeMode().collectAsStateWithLifecycle()
+    val useDynamicColors by settingsRepository.getUseDynamicColors().collectAsStateWithLifecycle()
     val context = LocalContext.current
 
     // A provider sign-in opens the system browser in a Custom Tab: the provider's page, its
@@ -160,6 +206,8 @@ fun LoginScreenRoute(
         onVerifyLoginCode = viewModel::verifyLoginCode,
         onCancelLoginCode = viewModel::cancelLoginCode,
         onProviderClick = viewModel::signInWithProvider,
+        themeMode = themeMode,
+        useDynamicColors = useDynamicColors,
     )
 }
 
@@ -178,85 +226,111 @@ internal fun LoginScreen(
     onVerifyLoginCode: () -> Unit = {},
     onCancelLoginCode: () -> Unit = {},
     onProviderClick: (SignInProvider) -> Unit = {},
+    themeMode: ThemeMode = ThemeMode.AUTO,
+    useDynamicColors: Boolean = false,
 ) {
-    val snackbarHostState = remember { SnackbarHostState() }
-
-    LaunchedEffect(loginUiState) {
-        if (loginUiState is LoginUiState.Success) {
-            onNavigateToHome.invoke()
-        } else if (loginUiState is LoginUiState.Error) {
-            clearErrors()
-            // A login error is the reason you are still on this screen, so it waits to be read
-            // rather than timing out: four seconds is not enough for a sentence that explains
-            // which address to use. Shown from the effect's own scope so pressing Login again
-            // cancels it - the previous complaint should not outlive the attempt that caused it.
-            snackbarHostState.showSnackbar(
-                message = loginUiState.message,
-                withDismissAction = true,
-                duration = SnackbarDuration.Indefinite
-            )
-        }
-    }
-    
-    // No form while the stored session is checked or once login has succeeded - but a spinner for
-    // the check: it can take as long as the server takes to answer, and a blank screen for that
-    // long reads as a frozen app. A login the user started keeps its form, under the LoadingDialog
-    // below, which this early return used to make unreachable (measured: 72 s of blank screen).
-    if (loginUiState is LoginUiState.CheckingSession) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            CircularProgressIndicator()
-        }
-        return
-    }
-    if (loginUiState is LoginUiState.Success) {
-        return
-    }
-    if (loginUiState is LoginUiState.CodeRequired) {
-        LoginCodeScreen(
-            state = loginUiState,
-            onCodeChange = onLoginCodeChange,
-            onVerify = onVerifyLoginCode,
-            onBack = onCancelLoginCode,
-        )
-        return
-    }
-
-    KeyboardDismissible(
-        modifier = Modifier.fillMaxSize()
+    ChinaMiuixTheme(
+        themeMode = themeMode,
+        useDynamicColors = useDynamicColors,
+        keyColor = if (useDynamicColors) null else ChinaMiuixDefaultKeyColor,
     ) {
-        Box(
-            modifier = Modifier.fillMaxSize()
+        val snackbarHostState = remember { SnackbarHostState() }
+
+        LaunchedEffect(loginUiState) {
+            if (loginUiState is LoginUiState.Success) {
+                onNavigateToHome.invoke()
+            } else if (loginUiState is LoginUiState.Error) {
+                clearErrors()
+                val localized = localizeLoginMessage(loginUiState.message)
+                if (localized.isNotBlank()) {
+                    snackbarHostState.showSnackbar(
+                        message = localized,
+                        withDismissAction = true,
+                        duration = SnackbarDuration.Indefinite,
+                    )
+                }
+            }
+        }
+
+        if (loginUiState is LoginUiState.CheckingSession) {
+            Scaffold(
+                modifier = Modifier.fillMaxSize(),
+                contentWindowInsets = WindowInsets(0, 0, 0, 0),
+            ) {
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        CircularProgressIndicator(
+                            size = 34.dp,
+                            strokeWidth = 3.5.dp,
+                        )
+                        Spacer(Modifier.height(14.dp))
+                        Text(
+                            text = "正在检查登录状态…",
+                            style = MiuixTheme.textStyles.body2,
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        )
+                    }
+                }
+            }
+            return@ChinaMiuixTheme
+        }
+
+        if (loginUiState is LoginUiState.Success) {
+            return@ChinaMiuixTheme
+        }
+
+        if (loginUiState is LoginUiState.CodeRequired) {
+            LoginCodeScreen(
+                state = loginUiState,
+                onCodeChange = onLoginCodeChange,
+                onVerify = onVerifyLoginCode,
+                onBack = onCancelLoginCode,
+            )
+            return@ChinaMiuixTheme
+        }
+
+        Scaffold(
+            modifier = Modifier.fillMaxSize(),
+            contentWindowInsets = WindowInsets(0, 0, 0, 0),
+            snackbarHost = {
+                SnackbarHost(
+                    state = snackbarHostState,
+                    modifier = Modifier
+                        .navigationBarsPadding()
+                        .imePadding(),
+                )
+            },
         ) {
-            ContentViews(
-                loginFormState = loginFormState,
-                onUserNameChange = onUserNameChange,
-                onPasswordChange = onPasswordChange,
-                onServerUrlChange = onServerUrlChange,
-                onCheckedRememberSessionChange = onCheckedRememberSessionChange,
-                onClickLoginButton = onClickLoginButton,
-                onProviderClick = onProviderClick,
-            )
+            KeyboardDismissible(
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                Box(modifier = Modifier.fillMaxSize()) {
+                    ContentViews(
+                        loginFormState = loginFormState,
+                        onUserNameChange = onUserNameChange,
+                        onPasswordChange = onPasswordChange,
+                        onServerUrlChange = onServerUrlChange,
+                        onCheckedRememberSessionChange = onCheckedRememberSessionChange,
+                        onClickLoginButton = onClickLoginButton,
+                        onProviderClick = onProviderClick,
+                    )
 
-            // Use the reusable LoadingDialog component for login action
-            LoadingDialog(
-                isLoading = loginUiState is LoginUiState.Loading,
-                showMessage = false
-            )
-
-            // SnackbarHost positioned at the bottom
-            SnackbarHost(
-                hostState = snackbarHostState,
-                modifier = Modifier.align(Alignment.BottomCenter)
-            )
+                    LoginLoadingOverlay(
+                        visible = loginUiState is LoginUiState.Loading,
+                        message = "正在登录…",
+                    )
+                }
+            }
         }
     }
 }
 
 /**
- * The sign-in page as the canvas draws it: a fjord at sunset in a rounded frame with the app's
- * mark and "Your travels, on your server" over its dark lower half, then the form on the page
- * itself - no card. The headline used to sit under the picture and pushed a server's sign-in
- * providers below the fold.
+ * 登录页主视图：顶部日落峡湾品牌头图 + HyperOS Miuix 卡片化表单（服务器地址、账号、密码与登录态）
+ * 以及可选第三方单点登录入口与自托管搭建指南链接。
  */
 @Composable
 fun ContentViews(
@@ -268,145 +342,204 @@ fun ContentViews(
     onClickLoginButton: () -> Unit,
     onProviderClick: (SignInProvider) -> Unit = {},
 ) {
-    val colors = MaterialTheme.colorScheme
+    val colors = MiuixTheme.colorScheme
     val uriHandler = LocalUriHandler.current
 
-    // A Surface, not a painted Box: it also sets the content colour, or the headline came out
-    // black on the dark page.
-    Surface(Modifier.fillMaxSize(), color = colors.background) {
-    BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-        // A third of the window at most: in landscape the whole picture left no room for the
-        // form above the keyboard.
-        val heroHeight = minOf(300.dp, maxHeight * 0.36f)
-        // Scrolls and keeps clear of the bars and the keyboard: in landscape the button sat below
-        // the bottom of the screen with no way to reach it (measured).
-        Column(
-            modifier = Modifier
-                .widthIn(max = 520.dp)
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .statusBarsPadding()
-                .navigationBarsPadding()
-                .imePadding()
-                .padding(top = 16.dp, bottom = 24.dp)
+    Surface(
+        modifier = Modifier.fillMaxSize(),
+        color = colors.surface,
+    ) {
+        BoxWithConstraints(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.TopCenter,
         ) {
-            FjordHero(
-                Modifier
-                    .padding(horizontal = 12.dp)
+            // 横屏时限制头图高度不超过窗口 36%，为键盘上方的输入表单留出空间。
+            val heroHeight = minOf(268.dp, maxHeight * 0.34f)
+            Column(
+                modifier = Modifier
+                    .widthIn(max = 520.dp)
                     .fillMaxWidth()
-                    .height(heroHeight)
-            )
-            Column(Modifier.padding(horizontal = 20.dp)) {
+                    .overScrollVertical()
+                    .verticalScroll(rememberScrollState())
+                    .statusBarsPadding()
+                    .navigationBarsPadding()
+                    .imePadding()
+                    .padding(top = 12.dp, bottom = 28.dp),
+            ) {
+                FjordHero(
+                    modifier = Modifier
+                        .padding(horizontal = 14.dp)
+                        .fillMaxWidth()
+                        .height(heroHeight),
+                )
+
                 Spacer(Modifier.height(16.dp))
-                Text(
-                    text = "登录到你自托管的 AdventureLog 服务器。",
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = colors.onSurfaceVariant,
-                )
-                Spacer(Modifier.height(18.dp))
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ServerUrlTextField(
-                        serverUrl = loginFormState.serverUrl,
-                        serverErrorState = loginFormState.urlError,
-                        onValueChange = onServerUrlChange,
-                        onClick = { }
+
+                Card(
+                    modifier = Modifier
+                        .padding(horizontal = 14.dp)
+                        .fillMaxWidth(),
+                    cornerRadius = 22.dp,
+                    insideMargin = PaddingValues(18.dp),
+                ) {
+                    Text(
+                        text = "登录服务器",
+                        style = MiuixTheme.textStyles.title4,
+                        fontWeight = FontWeight.SemiBold,
+                        color = colors.onSurfaceContainer,
                     )
-                    UserTextField(
-                        user = loginFormState.userName,
-                        userError = loginFormState.userNameError,
-                        onUserChange = onUserNameChange
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = "登录到你自托管的 AdventureLog 服务器。",
+                        style = MiuixTheme.textStyles.footnote1,
+                        color = colors.onSurfaceVariantSummary,
                     )
-                    PasswordTextField(
-                        password = loginFormState.password,
-                        passwordError = loginFormState.passwordError,
-                        onPasswordChange = onPasswordChange,
-                        onDone = onClickLoginButton
+                    Spacer(Modifier.height(16.dp))
+
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        ServerUrlTextField(
+                            serverUrl = loginFormState.serverUrl,
+                            serverErrorState = loginFormState.urlError,
+                            onValueChange = onServerUrlChange,
+                            onClick = { },
+                        )
+                        UserTextField(
+                            user = loginFormState.userName,
+                            userError = loginFormState.userNameError,
+                            onUserChange = onUserNameChange,
+                        )
+                        PasswordTextField(
+                            password = loginFormState.password,
+                            passwordError = loginFormState.passwordError,
+                            onPasswordChange = onPasswordChange,
+                            onDone = onClickLoginButton,
+                        )
+                    }
+
+                    Spacer(Modifier.height(6.dp))
+                    RememberSessionSection(
+                        checked = loginFormState.rememberSession,
+                        onCheckedChange = onCheckedRememberSessionChange,
                     )
+                    Spacer(Modifier.height(8.dp))
+                    LoginButton(onClickLoginButton = onClickLoginButton)
                 }
-                RememberSessionSection(
-                    checked = loginFormState.rememberSession,
-                    onCheckedChange = onCheckedRememberSessionChange
-                )
-                Spacer(Modifier.height(6.dp))
-                LoginButton(onClickLoginButton = onClickLoginButton)
+
                 if (loginFormState.providers.isNotEmpty()) {
                     ProviderSignInSection(
                         providers = loginFormState.providers,
                         onProviderClick = onProviderClick,
+                        modifier = Modifier.padding(horizontal = 14.dp),
                     )
                 }
+
+                Spacer(Modifier.height(8.dp))
+
                 TextButton(
+                    text = "如何搭建服务器？",
                     onClick = { uriHandler.openUri("https://github.com/seanmorley15/AdventureLog") },
+                    colors = ButtonDefaults.textButtonColors(
+                        color = Color.Transparent,
+                        textColor = colors.primary,
+                    ),
                     modifier = Modifier
+                        .padding(horizontal = 14.dp)
                         .fillMaxWidth()
-                        .heightIn(min = 48.dp)
-                ) {
-                    Text("如何搭建服务器？", fontWeight = FontWeight.Bold)
-                }
+                        .heightIn(min = 48.dp),
+                )
             }
         }
-    }
     }
 }
 
 /**
- * The server's own sign-in providers (OIDC, GitHub…), under the password: only a 0.14 server
- * that has some set up shows any.
+ * 服务器配置的第三方单点登录（OIDC / GitHub 等）入口区。
  */
 @Composable
 private fun ProviderSignInSection(
     providers: List<SignInProvider>,
     onProviderClick: (SignInProvider) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    val colors = MaterialTheme.colorScheme
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .padding(vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        HorizontalDivider(Modifier.weight(1f), color = colors.outlineVariant)
-        Text(
-            "或",
-            modifier = Modifier.padding(horizontal = 12.dp),
-            style = MaterialTheme.typography.labelLarge,
-            color = colors.onSurfaceVariant,
-        )
-        HorizontalDivider(Modifier.weight(1f), color = colors.outlineVariant)
-    }
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        providers.forEach { provider ->
-            OutlinedButton(
-                onClick = { onProviderClick(provider) },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 56.dp)
-                    .testTag("provider_sign_in_${provider.id}"),
-            ) {
-                Icon(Icons.AutoMirrored.Filled.Login, contentDescription = null, modifier = Modifier.size(20.dp))
-                Spacer(Modifier.width(10.dp))
-                Text("使用 ${provider.name} 继续", fontWeight = FontWeight.Bold)
+    val colors = MiuixTheme.colorScheme
+    Column(modifier = modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            HorizontalDivider(
+                modifier = Modifier.weight(1f),
+                color = colors.dividerLine,
+            )
+            Text(
+                text = "或",
+                modifier = Modifier.padding(horizontal = 12.dp),
+                style = MiuixTheme.textStyles.footnote1,
+                color = colors.onSurfaceVariantSummary,
+            )
+            HorizontalDivider(
+                modifier = Modifier.weight(1f),
+                color = colors.dividerLine,
+            )
+        }
+
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            cornerRadius = 22.dp,
+            insideMargin = PaddingValues(14.dp),
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                providers.forEach { provider ->
+                    Button(
+                        onClick = { onProviderClick(provider) },
+                        cornerRadius = 14.dp,
+                        minHeight = 50.dp,
+                        colors = ButtonDefaults.buttonColors(),
+                        insideMargin = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 50.dp)
+                            .testTag("provider_sign_in_${provider.id}"),
+                    ) {
+                        Icon(
+                            imageVector = ChinaIcons.Link,
+                            contentDescription = null,
+                            tint = colors.onSecondaryVariant,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        Text(
+                            text = "使用 ${provider.name} 继续",
+                            style = MiuixTheme.textStyles.button,
+                            fontWeight = FontWeight.SemiBold,
+                            color = colors.onSecondaryVariant,
+                        )
+                    }
+                }
             }
         }
     }
 }
 
 /**
- * A fjord at sunset, drawn rather than shipped as an image: the canvas's illustration, its
- * coordinates on a 390 x 300 board scaled to fill the frame. The same in both themes - it is a
- * picture, not chrome.
+ * 日落峡湾矢量插画头图，保留品牌视觉特征并融入 HyperOS 圆角与 Miuix 配色体系。
  */
 @Composable
 private fun FjordHero(modifier: Modifier = Modifier) {
-    val colors = MaterialTheme.colorScheme
-    val chip = if (colors.background.luminance() < 0.5f) colors.surfaceContainer else colors.surfaceContainerLowest
-    Box(modifier.clip(RoundedCornerShape(36.dp))) {
+    val colors = MiuixTheme.colorScheme
+    val chipBackground = if (colors.surface.luminance() < 0.5f) {
+        colors.surfaceContainer.copy(alpha = 0.92f)
+    } else {
+        colors.surfaceContainer.copy(alpha = 0.94f)
+    }
+    Box(modifier.clip(RoundedCornerShape(28.dp))) {
         Canvas(
-            Modifier
+            modifier = Modifier
                 .matchParentSize()
-                .semantics { contentDescription = "日落时分的峡湾插画" }
+                .semantics { contentDescription = "日落时分的峡湾插画" },
         ) {
-            // "slice": scale to cover, centred.
             val k = maxOf(size.width / 390f, size.height / 300f)
             val dx = (size.width - 390f * k) / 2f
             val dy = (size.height - 300f * k) / 2f
@@ -414,61 +547,101 @@ private fun FjordHero(modifier: Modifier = Modifier) {
             fun poly(vararg xy: Float) = Path().apply {
                 moveTo(p(xy[0], xy[1]).x, p(xy[0], xy[1]).y)
                 var i = 2
-                while (i < xy.size) { val o = p(xy[i], xy[i + 1]); lineTo(o.x, o.y); i += 2 }
+                while (i < xy.size) {
+                    val o = p(xy[i], xy[i + 1])
+                    lineTo(o.x, o.y)
+                    i += 2
+                }
                 close()
             }
             drawRect(
                 Brush.verticalGradient(
-                    0f to Color(0xFF7F9BC4), 0.6f to Color(0xFFEDB59B), 1f to Color(0xFFF8D9B4),
-                    startY = dy, endY = dy + 300f * k,
-                )
+                    0f to Color(0xFF7F9BC4),
+                    0.6f to Color(0xFFEDB59B),
+                    1f to Color(0xFFF8D9B4),
+                    startY = dy,
+                    endY = dy + 300f * k,
+                ),
             )
             drawCircle(Color(0xFFFFF3DE), radius = 18f * k, center = p(290f, 150f))
-            drawPath(poly(0f, 170f, 50f, 140f, 104f, 160f, 170f, 124f, 236f, 156f, 300f, 130f, 352f, 150f, 390f, 136f, 390f, 300f, 0f, 300f), Color(0xFFB49AA6).copy(alpha = 0.8f))
-            drawPath(poly(0f, 200f, 70f, 168f, 140f, 192f, 214f, 160f, 282f, 188f, 340f, 172f, 390f, 182f, 390f, 300f, 0f, 300f), Color(0xFF7A7389))
+            drawPath(
+                poly(
+                    0f, 170f, 50f, 140f, 104f, 160f, 170f, 124f, 236f, 156f,
+                    300f, 130f, 352f, 150f, 390f, 136f, 390f, 300f, 0f, 300f,
+                ),
+                Color(0xFFB49AA6).copy(alpha = 0.8f),
+            )
+            drawPath(
+                poly(
+                    0f, 200f, 70f, 168f, 140f, 192f, 214f, 160f, 282f, 188f,
+                    340f, 172f, 390f, 182f, 390f, 300f, 0f, 300f,
+                ),
+                Color(0xFF7A7389),
+            )
             drawRect(Color(0xFF3E5A72), topLeft = p(0f, 214f), size = Size(390f * k, 86f * k))
-            drawPath(poly(0f, 300f, 0f, 210f, 140f, 194f, 258f, 186f, 270f, 196f, 168f, 212f, 104f, 300f), Color(0xFF2F2A2A))
+            drawPath(
+                poly(
+                    0f, 300f, 0f, 210f, 140f, 194f, 258f, 186f, 270f, 196f,
+                    168f, 212f, 104f, 300f,
+                ),
+                Color(0xFF2F2A2A),
+            )
             drawCircle(Color(0xFF141414), radius = 3f * k, center = p(250f, 176f))
         }
+
+        // 底部渐变遮罩，保证白色与暖桃色标语清晰可读
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .background(
+                    Brush.verticalGradient(
+                        0.32f to Color.Transparent,
+                        1f to Color.Black.copy(alpha = 0.58f),
+                    ),
+                ),
+        )
+
         Row(
-            Modifier
+            modifier = Modifier
                 .padding(16.dp)
                 .height(36.dp)
                 .clip(RoundedCornerShape(18.dp))
-                .background(chip)
+                .background(chipBackground)
                 .padding(start = 6.dp, end = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Box(
-                Modifier
+                modifier = Modifier
                     .size(26.dp)
-                    .clip(RoundedCornerShape(9.dp))
-                    .background(colors.primary),
+                    .squircleBackground(color = colors.primary, cornerRadius = 9.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(Icons.Default.Terrain, contentDescription = null, tint = colors.onPrimary, modifier = Modifier.size(16.dp))
-            }
-            Text("AdventureLog", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = colors.onSurface)
-        }
-        // A shade over the water and rock so the headline reads on any part of the picture.
-        Box(
-            Modifier
-                .matchParentSize()
-                .background(
-                    Brush.verticalGradient(
-                        0.35f to Color.Transparent,
-                        1f to Color.Black.copy(alpha = 0.55f),
-                    )
+                Icon(
+                    imageVector = ChinaIcons.Location,
+                    contentDescription = null,
+                    tint = colors.onPrimary,
+                    modifier = Modifier.size(15.dp),
                 )
-        )
+            }
+            Text(
+                text = "AdventureLog",
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Bold,
+                color = colors.onSurfaceContainer,
+            )
+        }
+
         Text(
             text = buildAnnotatedString {
                 append("你的旅程，\n尽在")
-                // The sky's own peach: the app's teal is too dark to read on the water.
                 withStyle(SpanStyle(color = Color(0xFFF8D9B4))) { append("你的服务器") }
             },
-            style = AdventureType.display(44.sp),
+            style = MiuixTheme.textStyles.title1.copy(
+                fontSize = 30.sp,
+                lineHeight = 38.sp,
+                fontWeight = FontWeight.Bold,
+            ),
             color = Color.White,
             modifier = Modifier
                 .align(Alignment.BottomStart)
@@ -477,116 +650,93 @@ private fun FjordHero(modifier: Modifier = Modifier) {
     }
 }
 
-
-// Previews
-@org.jetbrains.compose.ui.tooling.preview.Preview
+@Preview
 @Composable
 private fun LoginScreenLightPreview() {
-    MaterialTheme(colorScheme = lightColorScheme()) {
-        Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
-            LoginScreen(
-                loginUiState = LoginUiState.Empty,
-                loginFormState = LoginFormState(
-                    userName = "user@example.com",
-                    password = "password123",
-                    serverUrl = "https://example-server.com",
-                    rememberSession = false,
-                    userNameError = false,
-                    passwordError = false,
-                    urlError = false
-                ),
-                onNavigateToHome = {},
-                onUserNameChange = {},
-                onPasswordChange = {},
-                onServerUrlChange = {},
-                onCheckedRememberSessionChange = {},
-                onClickLoginButton = {},
-                clearErrors = {}
-            )
-        }
-    }
+    LoginScreen(
+        loginUiState = LoginUiState.Empty,
+        loginFormState = LoginFormState(
+            userName = "traveler@example.com",
+            password = "password123",
+            serverUrl = "https://example-server.com",
+            rememberSession = false,
+        ),
+        onNavigateToHome = {},
+        onUserNameChange = {},
+        onPasswordChange = {},
+        onServerUrlChange = {},
+        onCheckedRememberSessionChange = {},
+        onClickLoginButton = {},
+        clearErrors = {},
+        themeMode = ThemeMode.LIGHT,
+    )
 }
 
-@org.jetbrains.compose.ui.tooling.preview.Preview
+@Preview
 @Composable
 private fun LoginScreenDarkPreview() {
-    MaterialTheme(colorScheme = darkColorScheme()) {
-        Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
-            LoginScreen(
-                loginUiState = LoginUiState.Empty,
-                loginFormState = LoginFormState(
-                    userName = "user@example.com",
-                    password = "password123",
-                    serverUrl = "https://example-server.com",
-                    rememberSession = true,
-                    userNameError = false,
-                    passwordError = false,
-                    urlError = false
-                ),
-                onNavigateToHome = {},
-                onUserNameChange = {},
-                onPasswordChange = {},
-                onServerUrlChange = {},
-                onCheckedRememberSessionChange = {},
-                onClickLoginButton = {},
-                clearErrors = {}
-            )
-        }
-    }
+    LoginScreen(
+        loginUiState = LoginUiState.Empty,
+        loginFormState = LoginFormState(
+            userName = "traveler@example.com",
+            password = "password123",
+            serverUrl = "https://example-server.com",
+            rememberSession = true,
+        ),
+        onNavigateToHome = {},
+        onUserNameChange = {},
+        onPasswordChange = {},
+        onServerUrlChange = {},
+        onCheckedRememberSessionChange = {},
+        onClickLoginButton = {},
+        clearErrors = {},
+        themeMode = ThemeMode.DARK,
+    )
 }
 
-@org.jetbrains.compose.ui.tooling.preview.Preview
+@Preview
 @Composable
 private fun LoginScreenWithErrorsPreview() {
-    MaterialTheme(colorScheme = lightColorScheme()) {
-        Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
-            LoginScreen(
-                loginUiState = LoginUiState.Error("用户名或密码错误"),
-                loginFormState = LoginFormState(
-                    userName = "invalid",
-                    password = "",
-                    serverUrl = "invalid-url",
-                    rememberSession = false,
-                    userNameError = true,
-                    passwordError = true,
-                    urlError = true
-                ),
-                onNavigateToHome = {},
-                onUserNameChange = {},
-                onPasswordChange = {},
-                onServerUrlChange = {},
-                onCheckedRememberSessionChange = {},
-                onClickLoginButton = {},
-                clearErrors = {}
-            )
-        }
-    }
+    LoginScreen(
+        loginUiState = LoginUiState.Error("用户名或密码错误"),
+        loginFormState = LoginFormState(
+            userName = "invalid",
+            password = "",
+            serverUrl = "invalid-url",
+            rememberSession = false,
+            userNameError = true,
+            passwordError = true,
+            urlError = true,
+        ),
+        onNavigateToHome = {},
+        onUserNameChange = {},
+        onPasswordChange = {},
+        onServerUrlChange = {},
+        onCheckedRememberSessionChange = {},
+        onClickLoginButton = {},
+        clearErrors = {},
+        themeMode = ThemeMode.LIGHT,
+    )
 }
 
-@org.jetbrains.compose.ui.tooling.preview.Preview
+@Preview
 @Composable
 private fun LoginScreenLoadingPreview() {
-    MaterialTheme(colorScheme = lightColorScheme()) {
-        Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
-            LoginScreen(
-                loginUiState = LoginUiState.Loading,
-                loginFormState = LoginFormState(
-                    userName = "user@example.com",
-                    password = "password123",
-                    serverUrl = "https://example-server.com",
-                    rememberSession = false,
-                    userNameError = false,
-                    passwordError = false,
-                    urlError = false
-                ),
-                onNavigateToHome = {},
-                onUserNameChange = {},
-                onPasswordChange = {},
-                onServerUrlChange = {},
-                onCheckedRememberSessionChange = {},
-                onClickLoginButton = {},
-                clearErrors = {}
-            )
-        }
-    }
+    LoginScreen(
+        loginUiState = LoginUiState.Loading,
+        loginFormState = LoginFormState(
+            userName = "traveler@example.com",
+            password = "password123",
+            serverUrl = "https://example-server.com",
+            rememberSession = false,
+        ),
+        onNavigateToHome = {},
+        onUserNameChange = {},
+        onPasswordChange = {},
+        onServerUrlChange = {},
+        onCheckedRememberSessionChange = {},
+        onClickLoginButton = {},
+        clearErrors = {},
+        themeMode = ThemeMode.LIGHT,
+    )
 }

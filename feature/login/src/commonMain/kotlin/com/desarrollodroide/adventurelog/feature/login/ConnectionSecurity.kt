@@ -8,4 +8,4 @@ fun isUnencrypted(serverUrl: String): Boolean = serverUrl.trim().lowercase().sta
 
 /** What the form says under an http:// address. */
 const val UNENCRYPTED_CONNECTION =
-    "This connection is not encrypted: anyone on the network can read your password. Use https unless the server is on your own network."
+    "当前连接未加密，同一网络中的其他设备可能读取你的密码。除非服务器位于受信任的局域网内，否则建议使用 https。"
