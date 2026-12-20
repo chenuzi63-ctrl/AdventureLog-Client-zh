@@ -50,6 +50,9 @@ private val BudgetCardCornerRadius = 20.dp
 /** 卡片左右内边距。 */
 private val BudgetCardPadding = 18.dp
 
+/** 金额列竖向分隔线两侧的水平留白，避免竖线紧贴文字与金额。 */
+private val BudgetDividerSpacing = 11.dp
+
 /** 预算进度条高度。 */
 private val BudgetProgressHeight = 6.dp
 
@@ -320,11 +323,12 @@ private fun AmountCell(
     }
 }
 
-/** 金额列之间的 1dp 竖向细分隔线。 */
+/** 金额列之间的 1dp 竖向细分隔线，左右各留 [BudgetDividerSpacing] 水平间距。 */
 @Composable
 private fun VerticalHairline() {
     Box(
         modifier = Modifier
+            .padding(horizontal = BudgetDividerSpacing)
             .width(1.dp)
             .height(30.dp)
             .background(MiuixTheme.colorScheme.dividerLine),

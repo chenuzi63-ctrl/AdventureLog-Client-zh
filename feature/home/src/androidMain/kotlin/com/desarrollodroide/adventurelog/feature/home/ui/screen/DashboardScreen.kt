@@ -89,7 +89,8 @@ fun DashboardScreen(
                     title = "首页",
                     largeTitle = greeting,
                     subtitle = subtitle,
-                    color = Color.Transparent,
+                    // 折叠后顶栏会与滚到下方的内容重叠，必须使用不透明底色遮住下方卡片文字。
+                    color = MiuixTheme.colorScheme.surface,
                     defaultWindowInsetsPadding = false,
                     scrollBehavior = scrollBehavior,
                 )
