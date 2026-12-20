@@ -4,6 +4,7 @@ import com.desarrollodroide.adventurelog.core.domain.repository.SettingsReposito
 import com.desarrollodroide.adventurelog.feature.home.ui.components.LocalShellMiuixThemeConfig
 import com.desarrollodroide.adventurelog.feature.home.ui.components.ShellMiuixThemeConfig
 import com.desarrollodroide.adventurelog.feature.home.ui.components.WithShellMiuixTheme
+import com.desarrollodroide.adventurelog.feature.ui.components.LvjiBrandIcon
 import com.desarrollodroide.adventurelog.feature.ui.components.ShellAction
 import com.desarrollodroide.adventurelog.feature.ui.components.LocalShellRailActionHost
 import com.desarrollodroide.adventurelog.feature.ui.icons.ChinaIcons
@@ -91,7 +92,6 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Terrain
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.Home
@@ -1294,29 +1294,20 @@ private fun HomeScreenErrorPreview() {
 }
 
 
-/** The app's mark - a mountain on the primary colour - and its name. */
+/** 首页顶栏左上角「旅迹」品牌图标与标题。 */
 @Composable
 private fun BrandTitle() {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(
-            modifier = Modifier
-                .size(40.dp)
-                .clip(RoundedCornerShape(14.dp))
-                .background(MaterialTheme.colorScheme.primary),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = Icons.Default.Terrain,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onPrimary,
-                modifier = Modifier.size(24.dp)
-            )
-        }
+        LvjiBrandIcon(
+            size = 40.dp,
+            cornerRadius = 12.dp,
+            contentDescription = null,
+        )
         Spacer(Modifier.width(12.dp))
         Text(
-            text = "AdventureLog",
+            text = "旅迹",
             style = MaterialTheme.typography.titleLarge,
-            maxLines = 1
+            maxLines = 1,
         )
     }
 }
