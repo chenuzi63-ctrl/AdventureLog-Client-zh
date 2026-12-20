@@ -22,11 +22,13 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -56,6 +58,7 @@ import com.desarrollodroide.adventurelog.core.model.UltraSlimCollection
 import com.desarrollodroide.adventurelog.feature.collections.localizedCategoryDisplayName
 import com.desarrollodroide.adventurelog.feature.ui.components.CameraCapture
 import com.desarrollodroide.adventurelog.feature.ui.components.ImagePicker
+import com.desarrollodroide.adventurelog.feature.ui.components.TopLevelBottomSheet
 import com.desarrollodroide.adventurelog.feature.ui.data.ImageFormData
 import com.desarrollodroide.adventurelog.feature.ui.data.ImageType
 import com.desarrollodroide.adventurelog.feature.ui.di.LocalImageLoader
@@ -71,7 +74,6 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.overlay.OverlayBottomSheet
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.squircle.squircleBackground
 import top.yukonga.miuix.kmp.squircle.squircleClip
@@ -174,7 +176,7 @@ internal fun CollectionsPlaceRow(
         }
     }
 
-    OverlayBottomSheet(
+    TopLevelBottomSheet(
         show = showMenu,
         title = location.name,
         onDismissRequest = { showMenu = false },
@@ -183,6 +185,7 @@ internal fun CollectionsPlaceRow(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
                 .padding(bottom = 20.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
@@ -368,7 +371,7 @@ private fun PlaceSheetActionRow(
 }
 
 /**
- * 纯 Miuix 0.9.4「管理地点所属行程」底部弹窗（[OverlayBottomSheet] + [Checkbox]）。
+ * 纯 Miuix 0.9.4「管理地点所属行程」底部弹窗（[TopLevelBottomSheet] + [Checkbox]）。
  */
 @Composable
 internal fun CollectionsManageCollectionsSheet(
@@ -390,13 +393,13 @@ internal fun CollectionsManageCollectionsSheet(
         }
     }
 
-    OverlayBottomSheet(
+    TopLevelBottomSheet(
         show = location != null,
         title = "管理所属行程",
         onDismissRequest = onDismiss,
         insideMargin = DpSize(16.dp, 0.dp),
     ) {
-        if (location == null) return@OverlayBottomSheet
+        if (location == null) return@TopLevelBottomSheet
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -515,7 +518,7 @@ internal fun CollectionsManageCollectionsSheet(
 }
 
 /**
- * 纯 Miuix 0.9.4 交通地点搜索底部弹窗（[OverlayBottomSheet]）。
+ * 纯 Miuix 0.9.4 交通地点搜索底部弹窗（[TopLevelBottomSheet]）。
  */
 @Composable
 internal fun CollectionsLocationSearchSheet(
@@ -530,7 +533,7 @@ internal fun CollectionsLocationSearchSheet(
     val colors = MiuixTheme.colorScheme
     var query by remember(show) { mutableStateOf("") }
 
-    OverlayBottomSheet(
+    TopLevelBottomSheet(
         show = show,
         title = title,
         onDismissRequest = onDismiss,

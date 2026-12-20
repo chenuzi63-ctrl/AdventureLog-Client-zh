@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -35,6 +34,7 @@ import com.desarrollodroide.adventurelog.core.model.TripStatus
 import com.desarrollodroide.adventurelog.feature.collections.model.CollectionSortField
 import com.desarrollodroide.adventurelog.feature.collections.model.CollectionSortOptions
 import com.desarrollodroide.adventurelog.feature.collections.model.CollectionsTab
+import com.desarrollodroide.adventurelog.feature.ui.components.TopLevelBottomSheet
 import com.desarrollodroide.adventurelog.feature.ui.icons.ChinaIcons
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.HorizontalDivider
@@ -43,11 +43,10 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Update
-import top.yukonga.miuix.kmp.overlay.OverlayBottomSheet
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
- * 行程列表筛选与排序底部面板（纯 Miuix 0.9.4 [OverlayBottomSheet]）。
+ * 行程列表筛选与排序底部面板（纯 Miuix 0.9.4 [TopLevelBottomSheet]）。
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -64,7 +63,7 @@ fun CollectionsFilterSheet(
 ) {
     val isDefault = statusFilter == null && sortOptions == CollectionSortOptions()
 
-    OverlayBottomSheet(
+    TopLevelBottomSheet(
         show = show,
         title = "筛选与排序",
         onDismissRequest = onDismiss,
@@ -74,7 +73,6 @@ fun CollectionsFilterSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .navigationBarsPadding()
                 .padding(bottom = 20.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {

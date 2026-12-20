@@ -47,6 +47,7 @@ import com.desarrollodroide.adventurelog.feature.collections.ui.components.toPac
 import com.desarrollodroide.adventurelog.feature.collections.viewmodel.AddEditChecklistViewModel
 import com.desarrollodroide.adventurelog.feature.ui.components.ContentColumn
 import com.desarrollodroide.adventurelog.feature.ui.components.HideShellChrome
+import com.desarrollodroide.adventurelog.feature.ui.components.TopLevelBottomSheet
 import com.desarrollodroide.adventurelog.feature.ui.icons.ChinaIcons
 import org.koin.compose.viewmodel.koinViewModel
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
@@ -62,7 +63,6 @@ import top.yukonga.miuix.kmp.basic.SnackbarHost
 import top.yukonga.miuix.kmp.basic.SnackbarHostState
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.overlay.OverlayBottomSheet
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
@@ -265,7 +265,7 @@ fun AddEditChecklistScreen(
                     }
                 }
 
-                OverlayBottomSheet(
+                TopLevelBottomSheet(
                     show = templateSheet.isVisible,
                     title = "选择行前清单模板",
                     onDismissRequest = viewModel::dismissTemplatePicker,

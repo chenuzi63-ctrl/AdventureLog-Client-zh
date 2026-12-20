@@ -81,6 +81,7 @@ import com.desarrollodroide.adventurelog.core.model.MarkdownBlock
 import com.desarrollodroide.adventurelog.core.model.MarkdownSpan
 import com.desarrollodroide.adventurelog.core.model.parseMarkdown
 import com.desarrollodroide.adventurelog.feature.collections.localizeCollectionMessage
+import com.desarrollodroide.adventurelog.feature.ui.components.TopLevelBottomSheet
 import com.desarrollodroide.adventurelog.feature.ui.icons.ChinaIcons
 import com.desarrollodroide.adventurelog.feature.ui.platform.PlatformBackHandler
 import com.desarrollodroide.adventurelog.feature.ui.theme.ChinaMiuixTheme
@@ -105,7 +106,6 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.basic.TextFieldDefaults
-import top.yukonga.miuix.kmp.overlay.OverlayBottomSheet
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.squircle.squircleBackground
 import top.yukonga.miuix.kmp.squircle.squircleBorder
@@ -882,7 +882,7 @@ internal fun CollectionsPullableStateBox(
 }
 
 /**
- * 纯 Miuix 滚轮日期选择弹窗（基于 `OverlayBottomSheet` + `NumberPicker`）。
+ * 纯 Miuix 滚轮日期选择弹窗（基于 `TopLevelBottomSheet` + `NumberPicker`）。
  * 返回 `yyyy-MM-dd` 格式字符串。
  */
 @OptIn(ExperimentalTime::class)
@@ -935,7 +935,7 @@ internal fun CollectionsDatePickerSheet(
         else -> null
     }
 
-    OverlayBottomSheet(
+    TopLevelBottomSheet(
         show = show,
         title = title,
         onDismissRequest = onDismiss,
@@ -1018,7 +1018,7 @@ internal fun CollectionsDatePickerSheet(
 }
 
 /**
- * 纯 Miuix 24 小时制滚轮时间选择弹窗（基于 `OverlayBottomSheet` + `NumberPicker`）。
+ * 纯 Miuix 24 小时制滚轮时间选择弹窗（基于 `TopLevelBottomSheet` + `NumberPicker`）。
  */
 @Composable
 internal fun CollectionsTimePickerSheet(
@@ -1039,7 +1039,7 @@ internal fun CollectionsTimePickerSheet(
         }
     }
 
-    OverlayBottomSheet(
+    TopLevelBottomSheet(
         show = show,
         title = title,
         onDismissRequest = onDismiss,
