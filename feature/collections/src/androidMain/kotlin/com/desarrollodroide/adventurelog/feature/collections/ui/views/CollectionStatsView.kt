@@ -6,18 +6,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.LinearWavyProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -27,22 +21,23 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.desarrollodroide.adventurelog.feature.collections.ui.state.CollectionStats
 import com.desarrollodroide.adventurelog.feature.ui.theme.AdventureType
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.LinearProgressIndicator
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.squircle.squircleBackground
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
- * The collection as figures.
- *
- * Four groups, in the order the web puts them: how far the trip got, where it went, how long it
- * lasted, and what it holds. Each figure is a count over the collection itself - see
- * [com.desarrollodroide.adventurelog.feature.collections.ui.state.stats].
+ * 行程数据统计视图（纯 Miuix 0.9.4 实现，100% 简体中文文案）。
  */
 @Composable
 fun CollectionStatsView(
     stats: CollectionStats,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     Column(
         modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         ProgressCard(stats)
         StatGrid(
@@ -53,10 +48,10 @@ fun CollectionStatsView(
                 StatEntry(
                     label = "国家 / 地区",
                     value = stats.countries.size.toString(),
-                    caption = "${stats.regions.size} 个地区，${stats.cities.size} 座城市"
+                    caption = "${stats.regions.size} 个地区，${stats.cities.size} 座城市",
                 ),
-                StatEntry("同行旅伴", stats.travellers.toString(), "本次行程")
-            )
+                StatEntry("同行旅伴", stats.travellers.toString(), "本次行程"),
+            ),
         )
 
         if (stats.countries.isNotEmpty() || stats.regions.isNotEmpty() || stats.cities.isNotEmpty()) {
@@ -72,9 +67,9 @@ fun CollectionStatsView(
                 StatEntry(
                     label = "晚",
                     value = stats.nights.toString(),
-                    caption = if (stats.stays == 1) "1 晚住宿" else "${stats.stays} stays"
-                )
-            )
+                    caption = "${stats.stays} 处住宿",
+                ),
+            ),
         )
 
         StatGrid(
@@ -85,45 +80,48 @@ fun CollectionStatsView(
                 StatEntry("清单", stats.checklists.toString(), "清单"),
                 StatEntry("交通", stats.transportations.toString(), "行程段"),
                 StatEntry("住宿", stats.stays.toString(), "住宿"),
-                StatEntry("地点", stats.placesTotal.toString(), "总计")
-            )
+                StatEntry("地点", stats.placesTotal.toString(), "总计"),
+            ),
         )
     }
 }
 
 private data class StatEntry(val label: String, val value: String, val caption: String)
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun ProgressCard(stats: CollectionStats) {
+    val colors = MiuixTheme.colorScheme
     StatsCard {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(text = "已去过", style = AdventureType.display(24.sp))
+            Text(
+                text = "已去过",
+                style = AdventureType.display(24.sp),
+                color = colors.onSurfaceContainer,
+            )
             Text(
                 text = "${stats.placesVisited} / ${stats.placesTotal}",
                 style = AdventureType.display(24.sp),
-                color = MaterialTheme.colorScheme.primary
+                color = colors.primary,
             )
         }
 
-        // The wave only when there is something to visit: at 0/0 an indicator still paints a
-        // track that reads as "nothing done yet" for a collection where there is nothing to do.
         if (stats.placesTotal > 0) {
-            LinearWavyProgressIndicator(
-                progress = { stats.visitedFraction },
-                modifier = Modifier.fillMaxWidth()
+            LinearProgressIndicator(
+                progress = stats.visitedFraction,
+                modifier = Modifier.fillMaxWidth(),
+                height = 8.dp,
             )
         } else {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(10.dp)
+                    .height(8.dp)
                     .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                    .background(colors.surfaceContainerHigh),
             )
         }
 
@@ -133,17 +131,21 @@ private fun ProgressCard(stats: CollectionStats) {
                 stats.isComplete -> "所有地点均已打卡"
                 else -> "还有 ${stats.placesTotal - stats.placesVisited} 个待打卡"
             },
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            style = MiuixTheme.textStyles.body2,
+            color = colors.onSurfaceVariantSummary,
         )
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun GeographyCard(stats: CollectionStats) {
+    val colors = MiuixTheme.colorScheme
     StatsCard {
-        Text(text = "路线轨迹", style = AdventureType.display(24.sp))
+        Text(
+            text = "路线轨迹",
+            style = AdventureType.display(24.sp),
+            color = colors.onSurfaceContainer,
+        )
         GeographyGroup("国家", stats.countries)
         GeographyGroup("地区", stats.regions)
         GeographyGroup("城市", stats.cities)
@@ -154,27 +156,27 @@ private fun GeographyCard(stats: CollectionStats) {
 @Composable
 private fun GeographyGroup(title: String, names: List<String>) {
     if (names.isEmpty()) return
+    val colors = MiuixTheme.colorScheme
     Text(
         text = "$title (${names.size})",
-        style = MaterialTheme.typography.bodyMedium,
+        style = MiuixTheme.textStyles.body2,
         fontWeight = FontWeight.Medium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant
+        color = colors.onSurfaceVariantSummary,
     )
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         names.forEach { name ->
             Text(
                 text = name,
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                style = MiuixTheme.textStyles.footnote1,
+                fontWeight = FontWeight.Medium,
+                color = colors.onSecondaryContainer,
                 modifier = Modifier
-                    .background(
-                        MaterialTheme.colorScheme.secondaryContainer,
-                        RoundedCornerShape(percent = 50)
-                    )
-                    .padding(horizontal = 12.dp, vertical = 6.dp)
+                    .clip(CircleShape)
+                    .background(colors.secondaryContainer)
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
             )
         }
     }
@@ -183,19 +185,20 @@ private fun GeographyGroup(title: String, names: List<String>) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun StatGrid(title: String, entries: List<StatEntry>) {
+    val colors = MiuixTheme.colorScheme
     StatsCard {
-        Text(text = title, style = AdventureType.display(24.sp))
-        // Whatever divides the group evenly, so no tile is left alone on a line the width of the
-        // card - four go two by two, six go three by three.
+        Text(
+            text = title,
+            style = AdventureType.display(24.sp),
+            color = colors.onSurfaceContainer,
+        )
         FlowRow(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-            maxItemsInEachRow = if (entries.size % 3 == 0) 3 else 2
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            maxItemsInEachRow = if (entries.size % 3 == 0) 3 else 2,
         ) {
             entries.forEach { entry ->
-                // Every tile on a line is as tall as the tallest, so a caption that wraps to two
-                // lines does not leave its neighbours floating above a gap.
                 StatTile(entry, Modifier.weight(1f).fillMaxRowHeight())
             }
         }
@@ -204,29 +207,27 @@ private fun StatGrid(title: String, entries: List<StatEntry>) {
 
 @Composable
 private fun StatTile(entry: StatEntry, modifier: Modifier = Modifier) {
+    val colors = MiuixTheme.colorScheme
     Column(
         modifier = modifier
-            .background(
-                MaterialTheme.colorScheme.surfaceContainerHigh,
-                RoundedCornerShape(16.dp)
-            )
+            .squircleBackground(color = colors.surfaceContainerHigh, cornerRadius = 14.dp)
             .padding(horizontal = 14.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(2.dp)
+        verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         Text(
             text = entry.label,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            style = MiuixTheme.textStyles.footnote1,
+            color = colors.onSurfaceVariantSummary,
         )
         Text(
             text = entry.value,
-            style = AdventureType.display(32.sp),
-            color = MaterialTheme.colorScheme.onSurface
+            style = AdventureType.display(30.sp),
+            color = colors.onSurfaceContainer,
         )
         Text(
             text = entry.caption,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            style = MiuixTheme.textStyles.footnote2,
+            color = colors.onSurfaceVariantSummary,
         )
     }
 }
@@ -235,18 +236,12 @@ private fun StatTile(entry: StatEntry, modifier: Modifier = Modifier) {
 private fun StatsCard(content: @Composable () -> Unit) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        // Lowest, as the collection page's own cards are.
-        shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+        cornerRadius = 20.dp,
+        insideMargin = PaddingValues(18.dp),
     ) {
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             content()
         }

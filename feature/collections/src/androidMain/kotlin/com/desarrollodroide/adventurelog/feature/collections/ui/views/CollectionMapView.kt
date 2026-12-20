@@ -2,80 +2,73 @@ package com.desarrollodroide.adventurelog.feature.collections.ui.views
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.LocationOff
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.desarrollodroide.adventurelog.core.model.Location
 import com.desarrollodroide.adventurelog.core.model.tracks
+import com.desarrollodroide.adventurelog.feature.collections.ui.components.CollectionsIconBadge
 import com.desarrollodroide.adventurelog.feature.map.ui.components.AdventureMapView
+import com.desarrollodroide.adventurelog.feature.ui.icons.ChinaIcons
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.squircle.squircleClip
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
- * The collection's places on one map.
- *
- * It reuses the app's own map rather than growing a second one, so clustering, the marker popup
- * and the platform implementations are the same here as on the Map tab. The regions and cities
- * layers are off: those belong to the whole account, and drawing them over four places would say
- * something about the collection that is not true.
- *
- * Places with no coordinates cannot be drawn, and the screen says how many rather than quietly
- * showing fewer pins than the collection has places - the same footnote the Map tab carries.
- *
- * The places' GPX tracks are drawn under the pins, a place without coordinates included: the
- * server sent them, and nothing drew them (issue #64).
+ * 行程内地点与 GPX 轨迹地图视图（纯 Miuix 0.9.4 实现）。
  */
 @Composable
 fun CollectionMapView(
     locations: List<Location>,
     onLocationClick: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     val placed = locations.filter { !it.latitude.isNullOrBlank() && !it.longitude.isNullOrBlank() }
     val missing = locations.size - placed.size
     val tracks = remember(locations) { locations.flatMap { it.tracks } }
+    val colors = MiuixTheme.colorScheme
 
     Column(
         modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         if (placed.isEmpty() && tracks.isEmpty()) {
-            MapCard {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                cornerRadius = 18.dp,
+                insideMargin = PaddingValues(24.dp),
+            ) {
                 Column(
-                    modifier = Modifier.fillMaxWidth().padding(24.dp),
+                    modifier = Modifier.fillMaxWidth(),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.LocationOff,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(40.dp)
+                    CollectionsIconBadge(
+                        icon = ChinaIcons.Map,
+                        size = 52.dp,
+                        iconSize = 26.dp,
+                        cornerRadius = 16.dp,
                     )
                     Text(
                         text = "暂无可显示在地图上的地点",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        style = MiuixTheme.textStyles.title4,
+                        fontWeight = FontWeight.SemiBold,
+                        color = colors.onSurfaceContainer,
                     )
                     Text(
                         text = "此行程中的地点均尚未设置坐标。",
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = MiuixTheme.textStyles.body2,
                         textAlign = TextAlign.Center,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = colors.onSurfaceVariantSummary,
                     )
                 }
             }
@@ -93,28 +86,16 @@ fun CollectionMapView(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(420.dp)
-                .clip(RoundedCornerShape(18.dp))
+                .squircleClip(18.dp),
         )
 
         if (missing > 0) {
             Text(
-                text = if (missing == 1) "有 1 个地点未设置坐标，暂未在地图显示"
-                else "有 $missing 个地点未设置坐标，暂未在地图显示",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                text = "有 $missing 个地点未设置坐标，暂未在地图显示",
+                style = MiuixTheme.textStyles.footnote1,
+                color = colors.onSurfaceVariantSummary,
+                modifier = Modifier.padding(horizontal = 4.dp),
             )
         }
     }
-}
-
-@Composable
-private fun MapCard(content: @Composable () -> Unit) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
-    ) { content() }
 }

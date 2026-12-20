@@ -2,37 +2,27 @@ package com.desarrollodroide.adventurelog.feature.collections.ui.components
 
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.LocalIndication
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -40,10 +30,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -52,9 +42,16 @@ import androidx.compose.ui.unit.sp
 import coil3.compose.rememberAsyncImagePainter
 import com.desarrollodroide.adventurelog.core.model.TripStatus
 import com.desarrollodroide.adventurelog.core.model.UltraSlimCollection
-import com.desarrollodroide.adventurelog.feature.ui.components.LocationPlaceholder
 import com.desarrollodroide.adventurelog.feature.ui.di.LocalImageLoader
+import com.desarrollodroide.adventurelog.feature.ui.icons.ChinaIcons
 import com.desarrollodroide.adventurelog.feature.ui.theme.AdventureType
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.basic.Surface
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.squircle.squircleBackground
+import top.yukonga.miuix.kmp.squircle.squircleClip
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 private val PhotoWidth = 112.dp
 
@@ -65,7 +62,7 @@ private fun dayMonth(date: String?): Pair<Int, Int>? {
     return day to month
 }
 
-/** "5–9 SEP", "28 SEP – 3 OCT", or "5 SEP" for a single day; null with no start date. */
+/** 紧凑中文日期区间（例如 `9月5–9日`、`9月28日–10月3日`）。 */
 fun ticketDateRange(start: String?, end: String?): String? {
     val (fromDay, fromMonth) = dayMonth(start) ?: return null
     val to = dayMonth(end)
@@ -76,10 +73,7 @@ fun ticketDateRange(start: String?, end: String?): String? {
     }
 }
 
-/**
- * The ticket's badge: where the trip stands against today. A finished trip or a folder needs none;
- * an archived one says it is archived, which is what matters on that tab.
- */
+/** 票根角标文案。 */
 fun collectionBadge(collection: UltraSlimCollection): String? = when {
     collection.isArchived -> "已归档"
     collection.status == TripStatus.IN_PROGRESS -> "进行中"
@@ -93,11 +87,9 @@ fun collectionBadge(collection: UltraSlimCollection): String? = when {
 }
 
 /**
- * A collection as a ticket lying on its side, as the canvas draws Collections: the photo is the
- * stub on the left, a dashed tear line, then the name with its badge and the DATES and PLACES it
- * would have printed. The actions open from the menu or a long press.
+ * 行程列表票根式卡片（纯 Miuix 0.9.4 实现，保留左封面 + 虚线撕口 + 中文标题行高与紧凑日期排版）。
  */
-@OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3ExpressiveApi::class)
+@OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
 fun SlimCollectionItem(
     collection: UltraSlimCollection,
@@ -112,33 +104,29 @@ fun SlimCollectionItem(
     onExportZip: () -> Unit = {},
     busyLabel: String? = null,
     isOwner: Boolean = true,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     var showMenu by remember { mutableStateOf(false) }
-    val colors = MaterialTheme.colorScheme
-    val dash = colors.outlineVariant
+    val colors = MiuixTheme.colorScheme
+    val dash = colors.dividerLine
 
-    // Expressive press: the ticket's corners tighten and it gives a little under the finger,
-    // springing back on release.
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
-    val motion = MaterialTheme.motionScheme
-    val corner by animateDpAsState(if (pressed) 12.dp else 24.dp, motion.fastSpatialSpec(), label = "corner")
-    val scale by animateFloatAsState(if (pressed) 0.97f else 1f, motion.fastSpatialSpec(), label = "scale")
+    val corner by animateDpAsState(if (pressed) 14.dp else 22.dp, label = "ticketCorner")
+    val scale by animateFloatAsState(if (pressed) 0.98f else 1f, label = "ticketScale")
+
     Surface(
         shape = RoundedCornerShape(corner),
-        color = colors.surfaceContainerLowest,
-        border = BorderStroke(1.dp, colors.outlineVariant),
+        color = colors.surfaceContainer,
+        contentColor = colors.onSurfaceContainer,
+        border = BorderStroke(1.dp, colors.dividerLine.copy(alpha = 0.6f)),
         modifier = modifier
             .fillMaxWidth()
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
-            }
+            },
     ) {
-        // The photo and the tear line fill the ticket's height whatever the text makes it: they sit
-        // in a layer matched to the card's size. (An intrinsic-height Row asked the placeholder,
-        // built on BoxWithConstraints, for an intrinsic size it cannot give.)
         Box(
             Modifier
                 .heightIn(min = 120.dp)
@@ -147,7 +135,7 @@ fun SlimCollectionItem(
                     indication = LocalIndication.current,
                     onClick = onClick,
                     onLongClick = { showMenu = true },
-                )
+                ),
         ) {
             Box(Modifier.matchParentSize()) {
                 CollectionPhoto(collection, Modifier.width(PhotoWidth).fillMaxHeight())
@@ -158,71 +146,76 @@ fun SlimCollectionItem(
                         .width(2.dp)
                         .drawBehind {
                             drawLine(
-                                dash, Offset(size.width / 2, 0f), Offset(size.width / 2, size.height),
+                                dash,
+                                Offset(size.width / 2, 0f),
+                                Offset(size.width / 2, size.height),
                                 strokeWidth = 2.dp.toPx(),
-                                pathEffect = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx()))
+                                pathEffect = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx())),
                             )
-                        }
+                        },
                 )
             }
             Column(
                 modifier = Modifier
                     .padding(start = PhotoWidth + 2.dp + 16.dp, top = 12.dp, bottom = 12.dp)
                     .heightIn(min = 96.dp),
-                verticalArrangement = Arrangement.SpaceBetween
+                verticalArrangement = Arrangement.SpaceBetween,
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    // The badge sits at the end of the name's line, or under the name when there is
-                    // no room for both: beside a list on a tablet it left the name so narrow that it
-                    // broke inside a word ("Lisbo / n &…").
                     FlowRow(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalArrangement = Arrangement.spacedBy(4.dp),
                         itemVerticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f),
                     ) {
                         Text(
                             text = collection.name,
                             style = AdventureType.display(26.sp).copy(lineHeight = 34.sp),
+                            color = colors.onSurfaceContainer,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(end = 8.dp)
+                            modifier = Modifier.padding(end = 8.dp),
                         )
-                        collectionBadge(collection)?.let { Badge(it, highlighted = it != "已归档") }
+                        collectionBadge(collection)?.let { TicketBadge(it, highlighted = it != "已归档") }
                     }
                     IconButton(onClick = { showMenu = true }) {
-                        Icon(Icons.Default.MoreVert, contentDescription = "更多选项", tint = colors.onSurfaceVariant)
+                        Icon(
+                            imageVector = ChinaIcons.More,
+                            contentDescription = "更多选项",
+                            tint = colors.onSurfaceVariantActions,
+                            modifier = Modifier.size(20.dp),
+                        )
                     }
                 }
-                // Dates are the wide stub; a gap keeps "10–22 OCT" from running into the count
-                // when the list is a narrow pane (measured on a tablet: "10–22 OCT3").
-                Row(Modifier.padding(top = 8.dp, end = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(
+                    modifier = Modifier.padding(top = 8.dp, end = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
                     ticketDateRange(collection.startDate, collection.endDate)?.let { dates ->
-                        Stub("日期", dates, Modifier.weight(1.6f))
+                        TicketStubField("日期", dates, Modifier.weight(1.6f))
                     }
-                    Stub("地点", collection.adventureCount.toString(), Modifier.weight(1f))
+                    TicketStubField("地点", collection.adventureCount.toString(), Modifier.weight(1f))
                 }
             }
         }
     }
 
-    if (showMenu) {
-        CollectionActionsSheet(
-            collection = collection,
-            busyLabel = busyLabel,
-            isOwner = isOwner,
-            onDismiss = { showMenu = false },
-            onOpen = { showMenu = false; onClick() },
-            onEdit = { showMenu = false; onEditCollection() },
-            onShare = { showMenu = false; onShareCollection() },
-            onShareWithPeople = { showMenu = false; onShareWithPeople() },
-            onArchive = { showMenu = false; onArchiveCollection() },
-            onDownloadPdf = { showMenu = false; onDownloadPdf() },
-            onExportZip = { showMenu = false; onExportZip() },
-            onDuplicate = { showMenu = false; onDuplicateCollection() },
-            onDelete = { showMenu = false; onDeleteCollection() }
-        )
-    }
+    CollectionActionsSheet(
+        show = showMenu,
+        collection = collection,
+        busyLabel = busyLabel,
+        isOwner = isOwner,
+        onDismiss = { showMenu = false },
+        onOpen = { showMenu = false; onClick() },
+        onEdit = { showMenu = false; onEditCollection() },
+        onShare = { showMenu = false; onShareCollection() },
+        onShareWithPeople = { showMenu = false; onShareWithPeople() },
+        onArchive = { showMenu = false; onArchiveCollection() },
+        onDownloadPdf = { showMenu = false; onDownloadPdf() },
+        onExportZip = { showMenu = false; onExportZip() },
+        onDuplicate = { showMenu = false; onDuplicateCollection() },
+        onDelete = { showMenu = false; onDeleteCollection() },
+    )
 }
 
 @Composable
@@ -234,46 +227,51 @@ private fun CollectionPhoto(collection: UltraSlimCollection, modifier: Modifier)
                 painter = rememberAsyncImagePainter(model = image, imageLoader = LocalImageLoader.current),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize()
+                modifier = Modifier.fillMaxSize(),
             )
         } else {
-            LocationPlaceholder(icon = null, modifier = Modifier.fillMaxSize())
+            CollectionsLocationPlaceholder(icon = null, modifier = Modifier.fillMaxSize())
         }
     }
 }
 
 @Composable
-private fun Badge(text: String, highlighted: Boolean) {
-    val colors = MaterialTheme.colorScheme
+private fun TicketBadge(text: String, highlighted: Boolean) {
+    val colors = MiuixTheme.colorScheme
     Text(
         text = text,
-        color = if (highlighted) colors.onPrimaryContainer else colors.onSurfaceVariant,
+        color = if (highlighted) colors.onPrimaryContainer else colors.onSurfaceVariantSummary,
         fontSize = 11.sp,
         lineHeight = 14.sp,
         fontWeight = FontWeight.ExtraBold,
         letterSpacing = 0.8.sp,
         maxLines = 1,
         modifier = Modifier
-            .clip(RoundedCornerShape(8.dp))
-            .background(if (highlighted) colors.primaryContainer else colors.surfaceContainerHighest)
-            .padding(horizontal = 8.dp, vertical = 5.dp)
+            .squircleClip(8.dp)
+            .squircleBackground(
+                color = if (highlighted) colors.primaryContainer else colors.surfaceContainerHigh,
+                cornerRadius = 8.dp,
+            )
+            .padding(horizontal = 8.dp, vertical = 4.dp),
     )
 }
 
 @Composable
-private fun Stub(label: String, value: String, modifier: Modifier = Modifier) {
+private fun TicketStubField(label: String, value: String, modifier: Modifier = Modifier) {
+    val colors = MiuixTheme.colorScheme
     Column(modifier) {
         Text(
-            label,
+            text = label,
             fontSize = 10.sp,
             lineHeight = 13.sp,
             fontWeight = FontWeight.Bold,
             letterSpacing = 1.2.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = colors.onSurfaceVariantSummary,
         )
         Text(
-            value,
+            text = value,
             style = AdventureType.display(18.sp).copy(lineHeight = 23.sp),
+            color = colors.onSurfaceContainer,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )

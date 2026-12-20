@@ -1,64 +1,50 @@
 package com.desarrollodroide.adventurelog.feature.collections.ui.components
 
-import com.desarrollodroide.adventurelog.feature.ui.components.CookieBadge
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.outlined.Group
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.LoadingIndicator
-import androidx.compose.material3.MaterialShapes
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
-import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.desarrollodroide.adventurelog.core.model.PublicUser
-import com.desarrollodroide.adventurelog.feature.ui.components.SegmentedListDefaults
-import com.desarrollodroide.adventurelog.feature.ui.theme.AdventureType
+import com.desarrollodroide.adventurelog.feature.collections.localizeCollectionMessage
+import com.desarrollodroide.adventurelog.feature.ui.icons.ChinaIcons
+import top.yukonga.miuix.kmp.basic.Button
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.CardDefaults
+import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
+import top.yukonga.miuix.kmp.basic.HorizontalDivider
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.Surface
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.overlay.OverlayBottomSheet
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
- * Who a collection is shared with, and who else it could be.
- *
- * The three endpoints behind this - share, unshare, revoke-invite - have existed the whole time
- * with nothing calling them: the app could answer an invitation but never send one.
- *
- * Only a public profile can be invited; the server refuses everyone else. So the list of people
- * is the list of people with public profiles, and when it is empty the sheet says why rather than
- * leaving someone to wonder what they did wrong.
+ * 分享行程给旅伴底部弹窗（纯 Miuix 0.9.4 [OverlayBottomSheet]）。
  */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ShareCollectionSheet(
     collectionName: String,
@@ -67,91 +53,106 @@ fun ShareCollectionSheet(
     onRevoke: (PublicUser) -> Unit,
     onUnshare: (PublicUser) -> Unit,
     onRetry: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    show: Boolean = true,
 ) {
-    ModalBottomSheet(
+    val colors = MiuixTheme.colorScheme
+    OverlayBottomSheet(
+        show = show,
+        title = "分享给旅伴",
         onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        insideMargin = DpSize(16.dp, 0.dp),
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
                 .navigationBarsPadding()
-                .padding(start = 24.dp, end = 24.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+                .padding(bottom = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(text = "分享", style = AdventureType.display(34.sp))
+            if (collectionName.isNotBlank()) {
                 Text(
                     text = collectionName,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MiuixTheme.textStyles.body2,
+                    color = colors.onSurfaceVariantSummary,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
 
-            // A modal sheet is a window of its own: a snackbar raised by the screen underneath is
-            // drawn behind it, so the sheet says what happened itself.
             state.message?.let { message ->
-                Surface(
-                    shape = RoundedCornerShape(20.dp),
-                    color = if (message.isError) {
-                        MaterialTheme.colorScheme.errorContainer
-                    } else {
-                        MaterialTheme.colorScheme.secondaryContainer
-                    },
+                Card(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .semantics { liveRegion = LiveRegionMode.Polite }
+                        .semantics { liveRegion = LiveRegionMode.Polite },
+                    cornerRadius = 14.dp,
+                    colors = CardDefaults.defaultColors(
+                        color = if (message.isError) colors.errorContainer else colors.secondaryContainer,
+                        contentColor = if (message.isError) colors.onErrorContainer else colors.onSecondaryContainer,
+                    ),
+                    insideMargin = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
                 ) {
                     Text(
-                        text = message.text,
-                        style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
+                        text = localizeCollectionMessage(message.text),
+                        style = MiuixTheme.textStyles.body2,
+                        color = if (message.isError) colors.onErrorContainer else colors.onSecondaryContainer,
                     )
                 }
             }
 
             when {
                 state.isLoading -> Box(
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 160.dp),
-                    contentAlignment = Alignment.Center
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 160.dp),
+                    contentAlignment = Alignment.Center,
                 ) {
-                    LoadingIndicator()
+                    CircularProgressIndicator(size = 28.dp)
                 }
 
                 state.error != null -> Column(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 16.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     Text(
-                        text = state.error,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.error,
-                        textAlign = TextAlign.Center
+                        text = localizeCollectionMessage(state.error),
+                        style = MiuixTheme.textStyles.body2,
+                        color = colors.error,
+                        textAlign = TextAlign.Center,
                     )
-                    OutlinedButton(onClick = onRetry, shapes = ButtonDefaults.shapes()) {
-                        Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Text("重试", modifier = Modifier.padding(start = 8.dp))
+                    Button(onClick = onRetry) {
+                        Icon(
+                            imageVector = ChinaIcons.Refresh,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(text = "重试", style = MiuixTheme.textStyles.button)
                     }
                 }
 
                 state.people.isEmpty() -> Column(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 18.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    CookieBadge(icon = Icons.Outlined.Group, container = MaterialTheme.colorScheme.secondaryContainer, content = MaterialTheme.colorScheme.onSecondaryContainer, size = 72.dp)
+                    CollectionsIconBadge(
+                        icon = ChinaIcons.Community,
+                        size = 56.dp,
+                        iconSize = 28.dp,
+                        cornerRadius = 18.dp,
+                    )
                     Text(
-                        text = "此服务器上暂无其他公开主页的用户，因此暂时无人" +
-                            "可分享。用户可以在各自的" +
-                            "设置中将个人主页设为公开。",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center
+                        text = "此服务器上暂无其他公开主页的用户，因此暂时无人可分享。用户可以在各自的设置中将个人主页设为公开。",
+                        style = MiuixTheme.textStyles.body2,
+                        color = colors.onSurfaceVariantSummary,
+                        textAlign = TextAlign.Center,
                     )
                 }
 
@@ -167,8 +168,6 @@ fun ShareCollectionSheet(
                     }
 
                     if (invited.isNotEmpty()) {
-                        // Only the invitations sent in this sitting: the server offers no way to
-                        // list what is already pending, so claiming to know would be a guess.
                         PeopleGroup("刚刚已邀请", invited, "撤销邀请", state.busyUuid, onRevoke)
                     }
 
@@ -178,7 +177,7 @@ fun ShareCollectionSheet(
                             people = rest,
                             actionLabel = "邀请",
                             busyUuid = state.busyUuid,
-                            onAction = onInvite
+                            onAction = onInvite,
                         )
                     }
                 }
@@ -187,92 +186,108 @@ fun ShareCollectionSheet(
     }
 }
 
-/** A heading in the label voice, then its people as one segmented block. */
 @Composable
 private fun PeopleGroup(
     title: String,
     people: List<PublicUser>,
     actionLabel: String,
     busyUuid: String?,
-    onAction: (PublicUser) -> Unit
+    onAction: (PublicUser) -> Unit,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    val colors = MiuixTheme.colorScheme
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
             text = title,
-            style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.primary
+            style = MiuixTheme.textStyles.footnote1,
+            fontWeight = FontWeight.SemiBold,
+            color = colors.primary,
         )
-        Column(verticalArrangement = Arrangement.spacedBy(SegmentedListDefaults.Gap)) {
-            people.forEachIndexed { index, person ->
-                PersonRow(
-                    person = person,
-                    shape = SegmentedListDefaults.shapeFor(index, people.size),
-                    actionLabel = actionLabel,
-                    busy = busyUuid == person.uuid,
-                    onAction = { onAction(person) }
-                )
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            cornerRadius = 16.dp,
+            insideMargin = PaddingValues(0.dp),
+        ) {
+            Column {
+                people.forEachIndexed { index, person ->
+                    if (index > 0) {
+                        HorizontalDivider(color = colors.dividerLine.copy(alpha = 0.4f))
+                    }
+                    PersonRow(
+                        person = person,
+                        actionLabel = actionLabel,
+                        busy = busyUuid == person.uuid,
+                        onAction = { onAction(person) },
+                    )
+                }
             }
         }
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun PersonRow(
     person: PublicUser,
-    shape: Shape,
     actionLabel: String,
     busy: Boolean,
-    onAction: () -> Unit
+    onAction: () -> Unit,
 ) {
-    val colors = MaterialTheme.colorScheme
-    Surface(shape = shape, color = colors.surfaceContainerHigh, modifier = Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier
-                .heightIn(min = 64.dp)
-                .padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp)
+    val colors = MiuixTheme.colorScheme
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 60.dp)
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Surface(
+            shape = CircleShape,
+            color = colors.secondaryContainer,
+            contentColor = colors.onSecondaryContainer,
+            modifier = Modifier.size(40.dp),
         ) {
-            // A person is a round avatar, as on the People screen; squares are for things.
-            Surface(
-                shape = androidx.compose.foundation.shape.CircleShape,
-                color = colors.secondaryContainer,
-                contentColor = colors.onSecondaryContainer,
-                modifier = Modifier.size(40.dp)
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Text(
-                        text = person.displayName.trim().firstOrNull()?.uppercase() ?: "?",
-                        style = MaterialTheme.typography.titleMedium
-                    )
-                }
-            }
-            Column(modifier = Modifier.weight(1f)) {
+            Box(contentAlignment = Alignment.Center) {
                 Text(
-                    text = person.displayName,
-                    style = MaterialTheme.typography.titleMedium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = "@${person.username}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = colors.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    text = person.displayName.trim().firstOrNull()?.uppercase() ?: "?",
+                    style = MiuixTheme.textStyles.body1,
+                    fontWeight = FontWeight.SemiBold,
+                    color = colors.onSecondaryContainer,
                 )
             }
-            if (busy) {
-                Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-                    LoadingIndicator(modifier = Modifier.size(32.dp))
-                }
-            } else if (actionLabel == "邀请") {
-                Button(onClick = onAction, shapes = ButtonDefaults.shapes()) { Text(actionLabel) }
-            } else {
-                // Remove and Revoke undo something: tonal, not the loud fill an invitation gets.
-                FilledTonalButton(onClick = onAction, shapes = ButtonDefaults.shapes()) { Text(actionLabel) }
+        }
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = person.displayName,
+                style = MiuixTheme.textStyles.body1,
+                fontWeight = FontWeight.Medium,
+                color = colors.onSurfaceContainer,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = "@${person.username}",
+                style = MiuixTheme.textStyles.footnote1,
+                color = colors.onSurfaceVariantSummary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        if (busy) {
+            Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(size = 24.dp)
             }
+        } else {
+            TextButton(
+                text = actionLabel,
+                onClick = onAction,
+                minHeight = 36.dp,
+                insideMargin = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                colors = if (actionLabel == "邀请") {
+                    ButtonDefaults.textButtonColorsPrimary()
+                } else {
+                    ButtonDefaults.textButtonColors()
+                },
+            )
         }
     }
 }
