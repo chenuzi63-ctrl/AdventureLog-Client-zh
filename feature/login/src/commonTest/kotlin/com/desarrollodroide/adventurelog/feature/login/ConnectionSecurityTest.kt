@@ -25,4 +25,10 @@ class ConnectionSecurityTest {
         assertFalse(isUnencrypted("http"))
         assertFalse(isUnencrypted("example.com"))
     }
+
+    @Test
+    fun unencryptedWarningIsInSimplifiedChinese() {
+        assertTrue(UNENCRYPTED_CONNECTION.contains("未加密"))
+        assertTrue(UNENCRYPTED_CONNECTION.contains("https"))
+    }
 }

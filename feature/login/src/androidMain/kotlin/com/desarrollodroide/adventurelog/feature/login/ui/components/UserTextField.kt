@@ -4,17 +4,16 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Person
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.desarrollodroide.adventurelog.feature.ui.icons.ChinaIcons
+import com.desarrollodroide.adventurelog.feature.ui.theme.ChinaMiuixTheme
 import org.jetbrains.compose.ui.tooling.preview.Preview
+import top.yukonga.miuix.kmp.basic.Surface
+import top.yukonga.miuix.kmp.theme.ColorSchemeMode
 
 @Composable
 fun UserTextField(
@@ -26,21 +25,24 @@ fun UserTextField(
         value = user,
         onValueChange = onUserChange,
         label = "用户名",
-        icon = Icons.Outlined.Person,
+        icon = ChinaIcons.Contacts,
         isError = userError,
-        errorText = "用户名无效",
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
+        errorText = "请输入用户名",
+        keyboardOptions = KeyboardOptions(
+            keyboardType = KeyboardType.Email,
+            imeAction = ImeAction.Next,
+        ),
     )
 }
 
 @Preview
 @Composable
 private fun UserTextFieldPreview() {
-    MaterialTheme(colorScheme = lightColorScheme()) {
-        Surface(color = MaterialTheme.colorScheme.background) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                UserTextField(user = "user@example.com", userError = false, onUserChange = {})
-                UserTextField(user = "invalid", userError = true, onUserChange = {})
+    ChinaMiuixTheme(colorSchemeMode = ColorSchemeMode.Light) {
+        Surface {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                UserTextField(user = "traveler@example.com", userError = false, onUserChange = {})
+                UserTextField(user = "", userError = true, onUserChange = {})
             }
         }
     }

@@ -360,7 +360,12 @@ class LoginViewModel(
                 }
             } catch (e: Exception) {
                 logger.e(e) { "Unexpected error during login" }
-                _uiState.update { LoginUiState.Error("Unexpected error occurred: ${e.message}") }
+                val detail = e.message?.takeIf { it.isNotBlank() }
+                _uiState.update {
+                    LoginUiState.Error(
+                        if (detail != null) "登录时发生未知错误：$detail" else "登录时发生未知错误，请稍后重试。"
+                    )
+                }
             }
         }
     }
@@ -450,7 +455,7 @@ class LoginViewModel(
 
     private companion object {
         const val PROVIDERS_DEBOUNCE_MS = 600L
-        const val NO_BROWSER = "There's no browser on this phone to sign in with."
+        const val NO_BROWSER = "当前设备未找到可用浏览器，无法进行第三方登录。"
         const val KEY_SSO_SERVER = "provider_sign_in_server"
         const val KEY_SSO_STATE = "provider_sign_in_state"
         const val KEY_SSO_VERIFIER = "provider_sign_in_verifier"

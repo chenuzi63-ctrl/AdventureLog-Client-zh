@@ -14,13 +14,18 @@ import com.desarrollodroide.adventurelog.feature.login.ui.screen.LoginScreen
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** Sign-in as the canvas draws it: the headline, three labelled fields, one big button. */
+/** Miuix 0.9.4 登录页核心表单、密码显隐与第三方登录入口测试。 */
 @OptIn(ExperimentalTestApi::class)
 class LoginScreenTest {
 
     private fun form(urlError: Boolean = false, passwordError: Boolean = false) = LoginFormState(
-        userName = "claude", password = "secret", serverUrl = "https://example.test",
-        rememberSession = false, userNameError = false, passwordError = passwordError, urlError = urlError,
+        userName = "claude",
+        password = "secret",
+        serverUrl = "https://example.test",
+        rememberSession = false,
+        userNameError = false,
+        passwordError = passwordError,
+        urlError = urlError,
     )
 
     @Test
@@ -28,48 +33,66 @@ class LoginScreenTest {
         var signIns = 0
         setContent {
             LoginScreen(
-                loginUiState = LoginUiState.Empty, loginFormState = form(),
-                onNavigateToHome = {}, onUserNameChange = {}, onPasswordChange = {}, onServerUrlChange = {},
-                onCheckedRememberSessionChange = {}, onClickLoginButton = { signIns++ }, clearErrors = {},
+                loginUiState = LoginUiState.Empty,
+                loginFormState = form(),
+                onNavigateToHome = {},
+                onUserNameChange = {},
+                onPasswordChange = {},
+                onServerUrlChange = {},
+                onCheckedRememberSessionChange = {},
+                onClickLoginButton = { signIns++ },
+                clearErrors = {},
             )
         }
 
-        onNodeWithText("on your server", substring = true).assertIsDisplayed()
-        onNodeWithText("Server").assertIsDisplayed()
-        onNodeWithText("Username").assertIsDisplayed()
-        onNodeWithText("Password").assertIsDisplayed()
-        onNodeWithText("Sign in").performScrollTo().performClick()
+        onNodeWithText("你的服务器", substring = true).assertIsDisplayed()
+        onNodeWithText("服务器地址").assertIsDisplayed()
+        onNodeWithText("用户名").assertIsDisplayed()
+        onNodeWithText("密码").assertIsDisplayed()
+        onNodeWithText("登录").performScrollTo().performClick()
         assertEquals(1, signIns)
-        onNodeWithText("How do I set up a server?").performScrollTo().assertIsDisplayed()
+        onNodeWithText("如何搭建服务器？").performScrollTo().assertIsDisplayed()
     }
 
     @Test
     fun thePasswordCanBeShown() = runComposeUiTest {
         setContent {
             LoginScreen(
-                loginUiState = LoginUiState.Empty, loginFormState = form(),
-                onNavigateToHome = {}, onUserNameChange = {}, onPasswordChange = {}, onServerUrlChange = {},
-                onCheckedRememberSessionChange = {}, onClickLoginButton = {}, clearErrors = {},
+                loginUiState = LoginUiState.Empty,
+                loginFormState = form(),
+                onNavigateToHome = {},
+                onUserNameChange = {},
+                onPasswordChange = {},
+                onServerUrlChange = {},
+                onCheckedRememberSessionChange = {},
+                onClickLoginButton = {},
+                clearErrors = {},
             )
         }
 
-        onNodeWithContentDescription("Show password").performScrollTo().performClick()
+        onNodeWithContentDescription("显示密码").performScrollTo().performClick()
         onNodeWithText("secret").assertIsDisplayed()
-        onNodeWithContentDescription("Hide password").assertIsDisplayed()
+        onNodeWithContentDescription("隐藏密码").assertIsDisplayed()
     }
 
     @Test
     fun anErrorIsSaidUnderItsField() = runComposeUiTest {
         setContent {
             LoginScreen(
-                loginUiState = LoginUiState.Empty, loginFormState = form(urlError = true, passwordError = true),
-                onNavigateToHome = {}, onUserNameChange = {}, onPasswordChange = {}, onServerUrlChange = {},
-                onCheckedRememberSessionChange = {}, onClickLoginButton = {}, clearErrors = {},
+                loginUiState = LoginUiState.Empty,
+                loginFormState = form(urlError = true, passwordError = true),
+                onNavigateToHome = {},
+                onUserNameChange = {},
+                onPasswordChange = {},
+                onServerUrlChange = {},
+                onCheckedRememberSessionChange = {},
+                onClickLoginButton = {},
+                clearErrors = {},
             )
         }
 
-        onNodeWithText("Invalid server url").assertIsDisplayed()
-        onNodeWithText("Required").performScrollTo().assertIsDisplayed()
+        onNodeWithText("服务器地址格式无效").assertIsDisplayed()
+        onNodeWithText("请输入密码").performScrollTo().assertIsDisplayed()
     }
 
     @Test
@@ -79,15 +102,21 @@ class LoginScreenTest {
         val authelia = SignInProvider("oidc/authelia", "Authelia")
         setContent {
             LoginScreen(
-                loginUiState = LoginUiState.Empty, loginFormState = form().copy(providers = listOf(github, authelia)),
-                onNavigateToHome = {}, onUserNameChange = {}, onPasswordChange = {}, onServerUrlChange = {},
-                onCheckedRememberSessionChange = {}, onClickLoginButton = {}, clearErrors = {},
+                loginUiState = LoginUiState.Empty,
+                loginFormState = form().copy(providers = listOf(github, authelia)),
+                onNavigateToHome = {},
+                onUserNameChange = {},
+                onPasswordChange = {},
+                onServerUrlChange = {},
+                onCheckedRememberSessionChange = {},
+                onClickLoginButton = {},
+                clearErrors = {},
                 onProviderClick = { chosen += it },
             )
         }
 
-        onNodeWithText("Continue with GitHub").performScrollTo().assertIsDisplayed()
-        onNodeWithText("Continue with Authelia").performScrollTo().performClick()
+        onNodeWithText("使用 GitHub 继续").performScrollTo().assertIsDisplayed()
+        onNodeWithText("使用 Authelia 继续").performScrollTo().performClick()
         assertEquals(listOf(authelia), chosen)
     }
 
@@ -95,13 +124,19 @@ class LoginScreenTest {
     fun aServerWithoutProvidersOffersOnlyThePassword() = runComposeUiTest {
         setContent {
             LoginScreen(
-                loginUiState = LoginUiState.Empty, loginFormState = form(),
-                onNavigateToHome = {}, onUserNameChange = {}, onPasswordChange = {}, onServerUrlChange = {},
-                onCheckedRememberSessionChange = {}, onClickLoginButton = {}, clearErrors = {},
+                loginUiState = LoginUiState.Empty,
+                loginFormState = form(),
+                onNavigateToHome = {},
+                onUserNameChange = {},
+                onPasswordChange = {},
+                onServerUrlChange = {},
+                onCheckedRememberSessionChange = {},
+                onClickLoginButton = {},
+                clearErrors = {},
             )
         }
 
-        onNodeWithText("Continue with", substring = true).assertDoesNotExist()
-        onNodeWithText("or").assertDoesNotExist()
+        onNodeWithText("使用 ", substring = true).assertDoesNotExist()
+        onNodeWithText("或").assertDoesNotExist()
     }
 }
