@@ -9,47 +9,49 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import com.desarrollodroide.adventurelog.core.model.Category
 import com.desarrollodroide.adventurelog.feature.locations.ui.components.categories.ManageCategoriesDialog
 import com.desarrollodroide.adventurelog.feature.locations.viewmodel.LocationsViewModel.CategoriesState
+import com.desarrollodroide.adventurelog.feature.ui.theme.ChinaMiuixTheme
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import top.yukonga.miuix.kmp.basic.Scaffold
 
-/**
- * Deleting a category cannot be undone, so the trash only asks: nothing reaches the server until
- * the question is answered, and the question says how many places use it.
- */
 @OptIn(ExperimentalTestApi::class)
 class ManageCategoriesTest {
 
     private val categories = CategoriesState.Success(
         listOf(
-            Category(id = "1", name = "nature", displayName = "Nature", icon = "🏔️", numAdventures = "7"),
-            Category(id = "2", name = "qa", displayName = "QA", icon = "🌍", numAdventures = "0"),
-        )
+            Category(id = "1", name = "nature", displayName = "自然风光", icon = "🏔️", numAdventures = "7"),
+            Category(id = "2", name = "qa", displayName = "测试分类", icon = "🌍", numAdventures = "0"),
+        ),
     )
 
     @Test
     fun theTrashAsksBeforeDeletingAndCancelKeepsIt() = runComposeUiTest {
         val deleted = mutableListOf<String>()
         setContent {
-            ManageCategoriesDialog(
-                categoriesState = categories,
-                onDismiss = {},
-                onAddCategory = { _, _ -> },
-                onEditCategory = { _, _, _ -> },
-                onDeleteCategory = { deleted += it },
-                onRetryLoadCategories = {},
-            )
+            ChinaMiuixTheme {
+                Scaffold {
+                    ManageCategoriesDialog(
+                        categoriesState = categories,
+                        onDismiss = {},
+                        onAddCategory = { _, _ -> },
+                        onEditCategory = { _, _, _ -> },
+                        onDeleteCategory = { deleted += it },
+                        onRetryLoadCategories = {},
+                    )
+                }
+            }
         }
 
-        onNodeWithContentDescription("Delete Nature").performClick()
-        onNodeWithText("7 places use it. This can't be undone.").assertIsDisplayed()
+        onNodeWithContentDescription("删除自然风光").performClick()
+        onNodeWithText("有 7 个地点正在使用此分类，删除后无法撤销。").assertIsDisplayed()
         assertEquals(emptyList<String>(), deleted)
 
-        onNodeWithText("Cancel").performClick()
+        onNodeWithText("取消").performClick()
         waitForIdle()
         assertEquals(emptyList<String>(), deleted)
 
-        onNodeWithContentDescription("Delete QA").performClick()
-        onNodeWithText("Delete").performClick()
+        onNodeWithContentDescription("删除测试分类").performClick()
+        onNodeWithText("删除").performClick()
         waitForIdle()
         assertEquals(listOf("2"), deleted)
     }

@@ -14,91 +14,160 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
-import androidx.compose.ui.test.onNodeWithContentDescription
-import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
 import coil3.ImageLoader
 import com.desarrollodroide.adventurelog.core.model.UserStats
 import com.desarrollodroide.adventurelog.core.testing.testLocation
-import com.desarrollodroide.adventurelog.feature.locations.model.VisitedFilter
-import com.desarrollodroide.adventurelog.feature.locations.ui.screens.locationsList.VisitedFilterGroup
-import com.desarrollodroide.adventurelog.feature.locations.ui.screens.locationsList.PlacesView
-import com.desarrollodroide.adventurelog.feature.locations.ui.screens.locationsList.PlacesFilterChips
 import com.desarrollodroide.adventurelog.feature.locations.model.LocationSortField
+import com.desarrollodroide.adventurelog.feature.locations.model.VisitedFilter
+import com.desarrollodroide.adventurelog.feature.locations.ui.components.LocationListCard
+import com.desarrollodroide.adventurelog.feature.locations.ui.screens.locationsList.PlacesFilterChips
+import com.desarrollodroide.adventurelog.feature.locations.ui.screens.locationsList.PlacesView
 import com.desarrollodroide.adventurelog.feature.locations.ui.screens.locationsList.PlacesViewToggle
+import com.desarrollodroide.adventurelog.feature.locations.ui.screens.locationsList.VisitedFilterGroup
 import com.desarrollodroide.adventurelog.feature.locations.ui.screens.locationsList.rememberPlacesView
-import com.desarrollodroide.adventurelog.feature.ui.components.PlaceRow
-import com.desarrollodroide.adventurelog.feature.ui.components.SegmentedListDefaults
 import com.desarrollodroide.adventurelog.feature.ui.di.LocalImageLoader
+import com.desarrollodroide.adventurelog.feature.ui.theme.ChinaMiuixTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import top.yukonga.miuix.kmp.basic.Scaffold
 
-/** The Places list as the canvas draws it: compact rows, and All / Visited / Planned. */
 @OptIn(ExperimentalTestApi::class)
 class PlacesListTest {
 
     @Composable
-    private fun WithImages(content: @Composable () -> Unit) {
+    private fun WithMiuixImages(content: @Composable () -> Unit) {
         val context = LocalContext.current
-        CompositionLocalProvider(LocalImageLoader provides ImageLoader(context)) { content() }
+        ChinaMiuixTheme {
+            CompositionLocalProvider(LocalImageLoader provides ImageLoader(context)) {
+                Scaffold { content() }
+            }
+        }
     }
 
-    private val trolltunga = testLocation("Trolltunga", region = "Vestland", category = "Hiking")
+    private val trolltunga = testLocation("故宫博物院", region = "北京市", category = "博物馆")
         .copy(rating = 5.0)
 
     @Test
     fun aRowSaysWhereWhatAndHowGood() = runComposeUiTest {
-        setContent { WithImages { PlaceRow(trolltunga, SegmentedListDefaults.single, onClick = {}) } }
+        setContent {
+            WithMiuixImages {
+                LocationListCard(
+                    location = trolltunga,
+                    onClick = {},
+                    onEdit = {},
+                    onAddPhoto = {},
+                    onDuplicate = {},
+                    onShare = {},
+                    onManageCollections = {},
+                    onDelete = {},
+                )
+            }
+        }
 
-        onNodeWithText("Trolltunga").assertIsDisplayed()
-        onNodeWithText("Vestland · Hiking", useUnmergedTree = true).assertIsDisplayed()
-        onNodeWithContentDescription("Rated 5 out of 5", useUnmergedTree = true).assertIsDisplayed()
+        onNodeWithText("故宫博物院").assertIsDisplayed()
+        onNodeWithText("北京市 · 博物馆", useUnmergedTree = true).assertIsDisplayed()
+        onNodeWithContentDescription("评分 5 / 5", useUnmergedTree = true).assertIsDisplayed()
     }
 
     @Test
     fun anUnratedPlaceHasNoRating() = runComposeUiTest {
-        setContent { WithImages { PlaceRow(trolltunga.copy(rating = null), SegmentedListDefaults.single, onClick = {}) } }
+        setContent {
+            WithMiuixImages {
+                LocationListCard(
+                    location = trolltunga.copy(rating = null),
+                    onClick = {},
+                    onEdit = {},
+                    onAddPhoto = {},
+                    onDuplicate = {},
+                    onShare = {},
+                    onManageCollections = {},
+                    onDelete = {},
+                )
+            }
+        }
 
-        onNodeWithContentDescription("Rated", substring = true, useUnmergedTree = true).assertDoesNotExist()
+        onNodeWithContentDescription("评分", substring = true, useUnmergedTree = true).assertDoesNotExist()
     }
 
     @Test
     fun tappingOpensAndTheMenuOffersTheActions() = runComposeUiTest {
         var opened = 0
-        setContent { WithImages { PlaceRow(trolltunga, SegmentedListDefaults.single, onClick = { opened++ }) } }
+        setContent {
+            WithMiuixImages {
+                LocationListCard(
+                    location = trolltunga,
+                    onClick = { opened++ },
+                    onEdit = {},
+                    onAddPhoto = {},
+                    onDuplicate = {},
+                    onShare = {},
+                    onManageCollections = {},
+                    onDelete = {},
+                )
+            }
+        }
 
-        onNodeWithText("Trolltunga").performClick()
+        onNodeWithText("故宫博物院").performClick()
         assertEquals(1, opened)
 
-        onNodeWithContentDescription("More options").performClick()
-        // The sheet is its own window and slides in: wait for it rather than for one frame.
-        waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("Edit place").fetchSemanticsNodes().isNotEmpty() }
-        onAllNodesWithText("Edit place").onFirst().assertExists()
+        onNodeWithContentDescription("更多选项").performClick()
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("编辑地点").fetchSemanticsNodes().isNotEmpty() }
+        onAllNodesWithText("编辑地点").onFirst().assertExists()
     }
 
     @Test
     fun aLongPressOffersTheActionsToo() = runComposeUiTest {
-        setContent { WithImages { PlaceRow(trolltunga, SegmentedListDefaults.single, onClick = {}) } }
+        setContent {
+            WithMiuixImages {
+                LocationListCard(
+                    location = trolltunga,
+                    onClick = {},
+                    onEdit = {},
+                    onAddPhoto = {},
+                    onDuplicate = {},
+                    onShare = {},
+                    onManageCollections = {},
+                    onDelete = {},
+                )
+            }
+        }
 
-        onNodeWithText("Trolltunga").performTouchInput { longClick() }
-        // The sheet is its own window and slides in: wait for it rather than for one frame.
-        waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("Edit place").fetchSemanticsNodes().isNotEmpty() }
-        onAllNodesWithText("Edit place").onFirst().assertExists()
+        onNodeWithText("故宫博物院").performTouchInput { longClick() }
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("编辑地点").fetchSemanticsNodes().isNotEmpty() }
+        onAllNodesWithText("编辑地点").onFirst().assertExists()
     }
 
     @Test
     fun aLongNameStaysOnOneLine() = runComposeUiTest {
-        val long = trolltunga.copy(name = "A place whose name somebody typed out in full, every word of it")
-        setContent { WithImages { Box(Modifier.width(360.dp)) { PlaceRow(long, SegmentedListDefaults.single, onClick = {}) } } }
+        val long = trolltunga.copy(name = "一个非常非常非常非常非常长而且完整写出来的地点名称测试案例")
+        setContent {
+            WithMiuixImages {
+                Box(Modifier.width(360.dp)) {
+                    LocationListCard(
+                        location = long,
+                        onClick = {},
+                        onEdit = {},
+                        onAddPhoto = {},
+                        onDuplicate = {},
+                        onShare = {},
+                        onManageCollections = {},
+                        onDelete = {},
+                    )
+                }
+            }
+        }
 
         val layouts = mutableListOf<TextLayoutResult>()
         onNodeWithText(long.name, useUnmergedTree = true).fetchSemanticsNode()
@@ -110,50 +179,62 @@ class PlacesListTest {
     fun allVisitedPlannedCountTheWholeLibrary() = runComposeUiTest {
         var chosen: VisitedFilter? = null
         setContent {
-            VisitedFilterGroup(
-                counts = UserStats(locationCount = 22, visitedLocationCount = 17),
-                selected = VisitedFilter.ALL,
-                onSelect = { chosen = it },
-            )
+            ChinaMiuixTheme {
+                VisitedFilterGroup(
+                    counts = UserStats(locationCount = 22, visitedLocationCount = 17),
+                    selected = VisitedFilter.ALL,
+                    onSelect = { chosen = it },
+                )
+            }
         }
 
-        onNodeWithText("All 22", useUnmergedTree = true).assertIsDisplayed()
-        onNodeWithText("Visited 17", useUnmergedTree = true).assertIsDisplayed()
-        onNodeWithText("Planned 5", useUnmergedTree = true).assertIsDisplayed()
+        onNodeWithText("全部 22", useUnmergedTree = true).assertIsDisplayed()
+        onNodeWithText("已去过 17", useUnmergedTree = true).assertIsDisplayed()
+        onNodeWithText("计划去 5", useUnmergedTree = true).assertIsDisplayed()
 
-        onNodeWithText("Planned 5", useUnmergedTree = true).performClick()
+        onNodeWithText("计划去 5", useUnmergedTree = true).performClick()
         assertEquals(VisitedFilter.NOT_VISITED, chosen)
     }
 
     @Test
     fun theChosenFilterIsTheCheckedOne() = runComposeUiTest {
         setContent {
-            VisitedFilterGroup(
-                counts = UserStats(locationCount = 22, visitedLocationCount = 17),
-                selected = VisitedFilter.VISITED,
-                onSelect = {},
-            )
+            ChinaMiuixTheme {
+                VisitedFilterGroup(
+                    counts = UserStats(locationCount = 22, visitedLocationCount = 17),
+                    selected = VisitedFilter.VISITED,
+                    onSelect = {},
+                )
+            }
         }
 
-        onNodeWithContentDescription("Visited, 17 places").assertIsOn()
-        onNodeWithContentDescription("All, 22 places").assertIsOff()
+        onNodeWithContentDescription("已去过，17 个地点").assertIsOn()
+        onNodeWithContentDescription("全部，22 个地点").assertIsOff()
     }
 
     @Test
     fun withoutCountsTheFiltersStillWork() = runComposeUiTest {
         var chosen: VisitedFilter? = null
-        setContent { VisitedFilterGroup(counts = null, selected = VisitedFilter.ALL, onSelect = { chosen = it }) }
+        setContent {
+            ChinaMiuixTheme {
+                VisitedFilterGroup(counts = null, selected = VisitedFilter.ALL, onSelect = { chosen = it })
+            }
+        }
 
-        onNodeWithText("Visited", useUnmergedTree = true).performClick()
+        onNodeWithText("已去过", useUnmergedTree = true).performClick()
         assertTrue(chosen == VisitedFilter.VISITED)
     }
 
     @Test
     fun theViewToggleSwitchesBetweenRowsAndPhotos() = runComposeUiTest {
         var chosen: PlacesView? = null
-        setContent { PlacesViewToggle(PlacesView.ROWS, onChange = { chosen = it }) }
+        setContent {
+            ChinaMiuixTheme {
+                PlacesViewToggle(PlacesView.ROWS, onChange = { chosen = it })
+            }
+        }
 
-        onNodeWithContentDescription("Show photos").performClick()
+        onNodeWithContentDescription("网格视图").performClick()
         assertEquals(PlacesView.PHOTOS, chosen)
     }
 
@@ -161,53 +242,57 @@ class PlacesListTest {
     fun theChosenViewIsRememberedNextTime() = runComposeUiTest {
         var shown by mutableStateOf(true)
         setContent {
-            WithImages {
+            WithMiuixImages {
                 if (shown) {
                     val (view, onChange) = rememberPlacesView()
                     PlacesViewToggle(view, onChange)
                 }
             }
         }
-        // Start from the rows, whatever an earlier run left.
-        if (onAllNodesWithContentDescription("Show as a list").fetchSemanticsNodes().isNotEmpty()) {
-            onNodeWithContentDescription("Show as a list").performClick()
+        if (onAllNodesWithContentDescription("列表视图").fetchSemanticsNodes().isNotEmpty()) {
+            onNodeWithContentDescription("列表视图").performClick()
         }
-        onNodeWithContentDescription("Show photos").performClick()
-        onNodeWithContentDescription("Show as a list").assertIsDisplayed()
+        onNodeWithContentDescription("网格视图").performClick()
+        onNodeWithContentDescription("列表视图").assertIsDisplayed()
 
-        // Gone and back, as on leaving Places and coming back to it.
         shown = false
         waitForIdle()
         shown = true
-        onNodeWithContentDescription("Show as a list").assertIsDisplayed()
+        onNodeWithContentDescription("列表视图").assertIsDisplayed()
 
-        onNodeWithContentDescription("Show as a list").performClick()
+        onNodeWithContentDescription("列表视图").performClick()
     }
 
     @Test
     fun theFilterChipsSayWhatIsOnAndOpenTheSheet() = runComposeUiTest {
         var opened = 0
         setContent {
-            PlacesFilterChips(
-                sheetFilterCount = 2,
-                categoryNames = listOf("Hiking", "City"),
-                sortField = LocationSortField.RATING,
-                onOpen = { opened++ },
-            )
+            ChinaMiuixTheme {
+                PlacesFilterChips(
+                    sheetFilterCount = 2,
+                    categoryNames = listOf("徒步", "城市"),
+                    sortField = LocationSortField.RATING,
+                    onOpen = { opened++ },
+                )
+            }
         }
 
-        onNodeWithText("Filters · 2").assertIsDisplayed()
-        onNodeWithText("Hiking +1").assertIsDisplayed()
-        onNodeWithText("Sort: Rating").performClick()
+        onNodeWithText("筛选 · 2").assertIsDisplayed()
+        onNodeWithText("徒步 +1").assertIsDisplayed()
+        onNodeWithText("排序：评分 ↓").performClick()
         assertEquals(1, opened)
     }
 
     @Test
     fun withNothingChosenTheChipsReadPlain() = runComposeUiTest {
-        setContent { PlacesFilterChips(0, emptyList(), LocationSortField.UPDATED_AT, onOpen = {}) }
+        setContent {
+            ChinaMiuixTheme {
+                PlacesFilterChips(0, emptyList(), LocationSortField.UPDATED_AT, onOpen = {})
+            }
+        }
 
-        onNodeWithText("Filters").assertIsDisplayed()
-        onNodeWithText("Category").assertIsDisplayed()
-        onNodeWithText("Sort: Updated").assertIsDisplayed()
+        onNodeWithText("筛选").assertIsDisplayed()
+        onNodeWithText("分类").assertIsDisplayed()
+        onNodeWithText("排序：最近更新 ↓").assertIsDisplayed()
     }
 }

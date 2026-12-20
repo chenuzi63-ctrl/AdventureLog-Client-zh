@@ -1,45 +1,56 @@
 package com.desarrollodroide.adventurelog.feature.locations.ui.screens.addEdit.components
 
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.outlined.CalendarToday
-import androidx.compose.material.icons.outlined.EditNote
-import androidx.compose.material.icons.outlined.WbSunny
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.desarrollodroide.adventurelog.core.common.data.TimezoneData
+import com.desarrollodroide.adventurelog.core.common.utils.formatDateForDisplay
 import com.desarrollodroide.adventurelog.core.model.VisitFormData
+import com.desarrollodroide.adventurelog.feature.locations.ui.components.LocationsDatePickerSheet
+import com.desarrollodroide.adventurelog.feature.locations.ui.components.LocationsIconBadge
+import com.desarrollodroide.adventurelog.feature.locations.ui.components.LocationsSectionCard
+import com.desarrollodroide.adventurelog.feature.locations.ui.components.LocationsTextField
+import com.desarrollodroide.adventurelog.feature.locations.ui.components.LocationsTimePickerSheet
 import com.desarrollodroide.adventurelog.feature.locations.ui.components.filters.FilterSection
 import com.desarrollodroide.adventurelog.feature.locations.ui.screens.addEdit.data.LocationFormData
-import com.desarrollodroide.adventurelog.feature.ui.components.PrimaryButton
-import com.desarrollodroide.adventurelog.feature.ui.components.SectionCard
-import com.desarrollodroide.adventurelog.feature.ui.components.SegmentedListDefaults
-import com.desarrollodroide.adventurelog.feature.ui.components.date.DateTimeField
-import com.desarrollodroide.adventurelog.feature.ui.components.date.TimePickerDialog
-import com.desarrollodroide.adventurelog.feature.ui.components.date.TimezoneDropdown
-import kotlin.time.Instant
-import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.toLocalDateTime
-import kotlin.time.ExperimentalTime
+import com.desarrollodroide.adventurelog.feature.ui.icons.ChinaIcons
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.CardDefaults
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.Switch
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.squircle.squircleBorder
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class, ExperimentalTime::class)
 @Composable
 fun DateSection(
     formData: LocationFormData,
     onFormDataChange: (LocationFormData) -> Unit,
-    /** Open from the start, for a form reached by the place page's "Visit". */
-    initiallyExpanded: Boolean = false
+    initiallyExpanded: Boolean = false,
 ) {
     var expanded by remember { mutableStateOf(initiallyExpanded) }
     var showStartDatePicker by remember { mutableStateOf(false) }
@@ -47,149 +58,88 @@ fun DateSection(
     var showStartTimePicker by remember { mutableStateOf(false) }
     var showEndTimePicker by remember { mutableStateOf(false) }
     var editingVisitIndex by remember { mutableStateOf<Int?>(null) }
-    var tempVisitData by remember { mutableStateOf(
-        VisitFormData(
-            timezone = TimezoneData.DEFAULT_TIMEZONE
-        )
-    ) }
+    var tempVisitData by remember {
+        mutableStateOf(VisitFormData(timezone = TimezoneData.DEFAULT_TIMEZONE))
+    }
 
-    SectionCard(
+    LocationsSectionCard(
         title = "日期信息",
-        icon = Icons.Outlined.CalendarToday,
+        icon = ChinaIcons.Calendar,
         expanded = expanded,
-        onExpandedChange = { expanded = it }
+        onExpandedChange = { expanded = it },
     ) {
-        Column(
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            // Settings: whether the visit is all day (timezone is locked to Asia/Shanghai by default).
+        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
             FilterSection("设置") {
                 AllDayRow(
                     checked = tempVisitData.isAllDay,
                     onCheckedChange = { isAllDay ->
                         tempVisitData = tempVisitData.copy(isAllDay = isAllDay)
-                    }
-                )
-            }
-
-            // Start date
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    text = "开始日期",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-
-                DateTimeField(
-                    date = tempVisitData.startDate,
-                    time = if (tempVisitData.isAllDay) null else tempVisitData.startTime,
-                    isAllDay = tempVisitData.isAllDay,
-                    onDateClick = { showStartDatePicker = true },
-                    onTimeClick = { showStartTimePicker = true }
-                )
-            }
-
-            // End date
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    text = "结束日期",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-
-                DateTimeField(
-                    date = tempVisitData.endDate ?: tempVisitData.startDate,
-                    time = if (tempVisitData.isAllDay) null else tempVisitData.endTime,
-                    isAllDay = tempVisitData.isAllDay,
-                    onDateClick = { showEndDatePicker = true },
-                    onTimeClick = { showEndTimePicker = true }
-                )
-            }
-
-            // Add notes - using the same style as DescriptionSection
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.EditNote,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Text(
-                        text = "添加备注",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-
-                OutlinedTextField(
-                    value = tempVisitData.notes,
-                    onValueChange = { notes ->
-                        tempVisitData = tempVisitData.copy(notes = notes)
                     },
-                    placeholder = {
-                        Text(
-                            text = "添加本次到访备注",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(120.dp),
-                    keyboardOptions = KeyboardOptions(
-                        imeAction = ImeAction.Default
-                    ),
-                    // The form's own field: outlined on the card, as StyledTextField draws them.
-                    shape = RoundedCornerShape(14.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedContainerColor = Color.Transparent,
-                        unfocusedContainerColor = Color.Transparent,
-                        focusedBorderColor = MaterialTheme.colorScheme.primary,
-                        unfocusedBorderColor = MaterialTheme.colorScheme.outline
-                    )
                 )
             }
 
-            // Add/Update button
+            VisitDateTimeRow(
+                label = "开始日期",
+                date = tempVisitData.startDate,
+                time = if (tempVisitData.isAllDay) null else tempVisitData.startTime,
+                isAllDay = tempVisitData.isAllDay,
+                onDateClick = { showStartDatePicker = true },
+                onTimeClick = { showStartTimePicker = true },
+            )
+
+            VisitDateTimeRow(
+                label = "结束日期",
+                date = tempVisitData.endDate ?: tempVisitData.startDate,
+                time = if (tempVisitData.isAllDay) null else tempVisitData.endTime,
+                isAllDay = tempVisitData.isAllDay,
+                onDateClick = { showEndDatePicker = true },
+                onTimeClick = { showEndTimePicker = true },
+            )
+
+            LocationsTextField(
+                value = tempVisitData.notes,
+                onValueChange = { notes ->
+                    tempVisitData = tempVisitData.copy(notes = notes)
+                },
+                label = "添加本次到访备注",
+                leadingIcon = ChinaIcons.Notes,
+                singleLine = false,
+                minLines = 3,
+                maxLines = 5,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Default),
+            )
+
             val isFormValid = tempVisitData.startDate.isNotEmpty() &&
-                    (tempVisitData.isAllDay || (!tempVisitData.startTime.isNullOrEmpty() && !tempVisitData.endTime.isNullOrEmpty()))
+                (tempVisitData.isAllDay || (!tempVisitData.startTime.isNullOrEmpty() && !tempVisitData.endTime.isNullOrEmpty()))
 
-            PrimaryButton(
+            TextButton(
+                text = if (editingVisitIndex != null) "更新到访记录" else "添加到访记录",
                 onClick = {
                     if (isFormValid) {
                         onFormDataChange(
-                            formData.copy(visits = formData.visits.withVisitSaved(editingVisitIndex, tempVisitData))
+                            formData.copy(visits = formData.visits.withVisitSaved(editingVisitIndex, tempVisitData)),
                         )
-
-                        // Reset form
-                        tempVisitData = VisitFormData(
-                            timezone = TimezoneData.DEFAULT_TIMEZONE
-                        )
+                        tempVisitData = VisitFormData(timezone = TimezoneData.DEFAULT_TIMEZONE)
                         editingVisitIndex = null
                     }
                 },
-                text = if (editingVisitIndex != null) "更新" else "添加",
-                enabled = isFormValid
+                enabled = isFormValid,
+                colors = ButtonDefaults.textButtonColorsPrimary(),
+                modifier = Modifier.fillMaxWidth(),
             )
 
-            // Visits section
-            FilterSection("到访") {
+            FilterSection("到访记录 (${formData.visits.size})") {
                 if (formData.visits.isEmpty()) {
                     Text(
                         text = "暂无到访记录",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        style = MiuixTheme.textStyles.body2,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     )
                 } else {
-                    Column(verticalArrangement = Arrangement.spacedBy(SegmentedListDefaults.Gap)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         formData.visits.forEachIndexed { index, visit ->
                             VisitItem(
                                 visit = visit,
-                                shape = SegmentedListDefaults.shapeFor(index, formData.visits.size),
                                 onEdit = {
                                     tempVisitData = visit
                                     editingVisitIndex = index
@@ -200,12 +150,11 @@ fun DateSection(
                                     }
                                     val stillEditing = editingVisitIndex?.let { editingIndexAfterDelete(it, index) }
                                     if (editingVisitIndex != null && stillEditing == null) {
-                                        // The visit open above is gone: Update would bring it back.
                                         tempVisitData = VisitFormData(timezone = TimezoneData.DEFAULT_TIMEZONE)
                                     }
                                     editingVisitIndex = stillEditing
                                     onFormDataChange(formData.copy(visits = updatedVisits))
-                                }
+                                },
                             )
                         }
                     }
@@ -213,235 +162,196 @@ fun DateSection(
             }
         }
     }
-    
-    // Date picker dialogs
-    if (showStartDatePicker) {
-        val initialDateMillis = if (tempVisitData.startDate.isNotEmpty()) {
-            try {
-                val date = LocalDate.parse(tempVisitData.startDate)
-                date.toEpochDays() * 24 * 60 * 60 * 1000L
-            } catch (e: Exception) {
-                null
-            }
-        } else null
-        
-        val datePickerState = rememberDatePickerState(
-            initialSelectedDateMillis = initialDateMillis,
-            selectableDates = object : SelectableDates {
-                override fun isSelectableDate(utcTimeMillis: Long): Boolean {
-                    // Only allow dates that are on or before the end date
-                    return if (!tempVisitData.endDate.isNullOrEmpty()) {
-                        try {
-                            val endDate = LocalDate.parse(tempVisitData.endDate!!)
-                            val endMillis = endDate.toEpochDays() * 24 * 60 * 60 * 1000L
-                            utcTimeMillis <= endMillis
-                        } catch (e: Exception) {
-                            true
-                        }
-                    } else {
-                        true
-                    }
-                }
-            }
-        )
-        
-        DatePickerDialog(
-            onDismissRequest = { showStartDatePicker = false },
-            confirmButton = {
-                Button(
-                    shapes = ButtonDefaults.shapes(),
-                    onClick = {
-                        datePickerState.selectedDateMillis?.let { millis ->
-                            val instant = Instant.fromEpochMilliseconds(millis)
-                            val localDate = instant.toLocalDateTime(TimeZone.currentSystemDefault()).date
-                            tempVisitData = tempVisitData.copy(
-                                startDate = localDate.toString(),
-                                endDate = if (tempVisitData.endDate.isNullOrEmpty()) localDate.toString() else tempVisitData.endDate
-                            )
-                        }
-                        showStartDatePicker = false
-                    }
-                ) {
-                    Text("确定")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showStartDatePicker = false }, shapes = ButtonDefaults.shapes()) {
-                    Text("取消")
-                }
-            }
-        ) {
-            DatePicker(state = datePickerState)
-        }
-    }
-    
-    if (showEndDatePicker) {
-        val initialDateMillis = if (!tempVisitData.endDate.isNullOrEmpty()) {
-            try {
-                val date = LocalDate.parse(tempVisitData.endDate!!)
-                date.toEpochDays() * 24 * 60 * 60 * 1000L
-            } catch (e: Exception) {
-                if (tempVisitData.startDate.isNotEmpty()) {
-                    try {
-                        val startDate = LocalDate.parse(tempVisitData.startDate)
-                        startDate.toEpochDays() * 24 * 60 * 60 * 1000L
-                    } catch (e: Exception) {
-                        null
-                    }
-                } else null
-            }
-        } else if (tempVisitData.startDate.isNotEmpty()) {
-            try {
-                val startDate = LocalDate.parse(tempVisitData.startDate)
-                startDate.toEpochDays() * 24 * 60 * 60 * 1000L
-            } catch (e: Exception) {
-                null
-            }
-        } else null
-        
-        val datePickerState = rememberDatePickerState(
-            initialSelectedDateMillis = initialDateMillis,
-            selectableDates = object : SelectableDates {
-                override fun isSelectableDate(utcTimeMillis: Long): Boolean {
-                    // Only allow dates that are on or after the start date
-                    return if (tempVisitData.startDate.isNotEmpty()) {
-                        try {
-                            val startDate = LocalDate.parse(tempVisitData.startDate)
-                            val startMillis = startDate.toEpochDays() * 24 * 60 * 60 * 1000L
-                            utcTimeMillis >= startMillis
-                        } catch (e: Exception) {
-                            true
-                        }
-                    } else {
-                        true
-                    }
-                }
-            }
-        )
-        
-        DatePickerDialog(
-            onDismissRequest = { showEndDatePicker = false },
-            confirmButton = {
-                Button(
-                    shapes = ButtonDefaults.shapes(),
-                    onClick = {
-                        datePickerState.selectedDateMillis?.let { millis ->
-                            val instant = Instant.fromEpochMilliseconds(millis)
-                            val selectedDate = instant.toLocalDateTime(TimeZone.currentSystemDefault()).date
-                            tempVisitData = tempVisitData.copy(
-                                endDate = selectedDate.toString()
-                            )
-                        }
-                        showEndDatePicker = false
-                    }
-                ) {
-                    Text("确定")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showEndDatePicker = false }, shapes = ButtonDefaults.shapes()) {
-                    Text("取消")
-                }
-            }
-        ) {
-            DatePicker(state = datePickerState)
-        }
-    }
-    
-    // Time picker dialogs
-    if (showStartTimePicker) {
-        val (initialHour, initialMinute) = if (!tempVisitData.startTime.isNullOrEmpty()) {
-            try {
-                val parts = tempVisitData.startTime!!.split(":")
-                parts[0].toInt() to parts[1].toInt()
-            } catch (e: Exception) {
-                0 to 0
-            }
-        } else {
-            0 to 0
-        }
 
-        TimePickerDialog(
-            onDismiss = { showStartTimePicker = false },
-            onConfirm = { hour, minute ->
-                tempVisitData = tempVisitData.copy(
-                    startTime = "${hour.toString().padStart(2, '0')}:${
-                        minute.toString().padStart(2, '0')
-                    }"
-                )
-                showStartTimePicker = false
-            },
-            initialHour = initialHour,
-            initialMinute = initialMinute
-        )
-    }
-    
-    if (showEndTimePicker) {
-        val (initialHour, initialMinute) = if (!tempVisitData.endTime.isNullOrEmpty()) {
-            try {
-                val parts = tempVisitData.endTime!!.split(":")
-                parts[0].toInt() to parts[1].toInt()
-            } catch (e: Exception) {
-                0 to 0
-            }
-        } else {
-            0 to 0
-        }
+    LocationsDatePickerSheet(
+        show = showStartDatePicker,
+        title = "选择开始日期",
+        initialDate = tempVisitData.startDate.ifBlank { null },
+        latestDate = tempVisitData.endDate?.takeIf { it.isNotBlank() },
+        onDismiss = { showStartDatePicker = false },
+        onConfirm = { picked ->
+            tempVisitData = tempVisitData.copy(
+                startDate = picked,
+                endDate = if (tempVisitData.endDate.isNullOrEmpty()) picked else tempVisitData.endDate,
+            )
+            showStartDatePicker = false
+        },
+    )
 
-        TimePickerDialog(
-            onDismiss = { showEndTimePicker = false },
-            onConfirm = { hour, minute ->
-                tempVisitData = tempVisitData.copy(
-                    endTime = "${hour.toString().padStart(2, '0')}:${
-                        minute.toString().padStart(2, '0')
-                    }"
-                )
-                showEndTimePicker = false
-            },
-            initialHour = initialHour,
-            initialMinute = initialMinute
+    LocationsDatePickerSheet(
+        show = showEndDatePicker,
+        title = "选择结束日期",
+        initialDate = (tempVisitData.endDate ?: tempVisitData.startDate).ifBlank { null },
+        earliestDate = tempVisitData.startDate.takeIf { it.isNotBlank() },
+        onDismiss = { showEndDatePicker = false },
+        onConfirm = { picked ->
+            tempVisitData = tempVisitData.copy(endDate = picked)
+            showEndDatePicker = false
+        },
+    )
+
+    val (startHour, startMinute) = parseHourMinute(tempVisitData.startTime)
+    LocationsTimePickerSheet(
+        show = showStartTimePicker,
+        title = "选择开始时间（24 小时制）",
+        initialHour = startHour,
+        initialMinute = startMinute,
+        onDismiss = { showStartTimePicker = false },
+        onConfirm = { h, m ->
+            tempVisitData = tempVisitData.copy(
+                startTime = "${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}",
+            )
+            showStartTimePicker = false
+        },
+    )
+
+    val (endHour, endMinute) = parseHourMinute(tempVisitData.endTime)
+    LocationsTimePickerSheet(
+        show = showEndTimePicker,
+        title = "选择结束时间（24 小时制）",
+        initialHour = endHour,
+        initialMinute = endMinute,
+        onDismiss = { showEndTimePicker = false },
+        onConfirm = { h, m ->
+            tempVisitData = tempVisitData.copy(
+                endTime = "${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}",
+            )
+            showEndTimePicker = false
+        },
+    )
+}
+
+@Composable
+private fun VisitDateTimeRow(
+    label: String,
+    date: String,
+    time: String?,
+    isAllDay: Boolean,
+    onDateClick: () -> Unit,
+    onTimeClick: () -> Unit,
+) {
+    val colors = MiuixTheme.colorScheme
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(
+            text = label,
+            style = MiuixTheme.textStyles.footnote1,
+            fontWeight = FontWeight.Medium,
+            color = colors.onSurfaceVariantSummary,
+            modifier = Modifier.padding(start = 4.dp),
         )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            DateTimeSelectCard(
+                icon = ChinaIcons.Calendar,
+                text = if (date.isBlank()) "选择日期" else formatDateForDisplay(date),
+                placeholder = date.isBlank(),
+                onClick = onDateClick,
+                modifier = Modifier.weight(1.3f),
+            )
+            if (!isAllDay) {
+                DateTimeSelectCard(
+                    icon = ChinaIcons.Timer,
+                    text = time?.takeIf { it.isNotBlank() } ?: "选择时间",
+                    placeholder = time.isNullOrBlank(),
+                    onClick = onTimeClick,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
     }
 }
 
-/** "All day" as a settings row on the card; the whole row toggles it. */
 @Composable
-private fun AllDayRow(checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
-    Surface(
-        shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        modifier = Modifier.fillMaxWidth()
+private fun DateTimeSelectCard(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    text: String,
+    placeholder: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = MiuixTheme.colorScheme
+    Card(
+        modifier = modifier.squircleBorder(
+            width = 1.dp,
+            color = colors.dividerLine.copy(alpha = 0.65f),
+            cornerRadius = 14.dp,
+        ),
+        cornerRadius = 14.dp,
+        colors = CardDefaults.defaultColors(
+            color = colors.surfaceContainerHigh,
+            contentColor = colors.onSurfaceContainer,
+        ),
+        insideMargin = PaddingValues(0.dp),
     ) {
         Row(
             modifier = Modifier
-                .toggleable(value = checked, onValueChange = onCheckedChange, role = Role.Switch)
-                .heightIn(min = 64.dp)
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .clickable(role = Role.Button, onClick = onClick)
                 .padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = MaterialTheme.colorScheme.tertiaryContainer,
-                contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
-                modifier = Modifier.size(40.dp)
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(Icons.Outlined.WbSunny, contentDescription = null, modifier = Modifier.size(22.dp))
-                }
-            }
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = colors.onSurfaceVariantActions,
+                modifier = Modifier.size(18.dp),
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text = text,
+                style = MiuixTheme.textStyles.body2,
+                color = if (placeholder) colors.onSurfaceVariantSummary else colors.onSurfaceContainer,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+@Composable
+private fun AllDayRow(checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    val colors = MiuixTheme.colorScheme
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        cornerRadius = 14.dp,
+        colors = CardDefaults.defaultColors(
+            color = colors.surfaceContainerHigh,
+            contentColor = colors.onSurfaceContainer,
+        ),
+        insideMargin = PaddingValues(0.dp),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .toggleable(value = checked, onValueChange = onCheckedChange, role = Role.Switch)
+                .heightIn(min = 58.dp)
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            LocationsIconBadge(icon = ChinaIcons.Calendar)
             Text(
                 text = "全天",
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.weight(1f)
+                style = MiuixTheme.textStyles.body1,
+                fontWeight = FontWeight.Medium,
+                color = colors.onSurfaceContainer,
+                modifier = Modifier.weight(1f),
             )
             Switch(
                 checked = checked,
                 onCheckedChange = null,
-                thumbContent = if (checked) {
-                    { Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(SwitchDefaults.IconSize)) }
-                } else null
             )
         }
     }
+}
+
+private fun parseHourMinute(raw: String?): Pair<Int, Int> {
+    if (raw.isNullOrBlank()) return 9 to 0
+    val parts = raw.split(":")
+    val hour = parts.getOrNull(0)?.toIntOrNull()?.coerceIn(0, 23) ?: 9
+    val minute = parts.getOrNull(1)?.toIntOrNull()?.coerceIn(0, 59) ?: 0
+    return hour to minute
 }

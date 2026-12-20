@@ -4,46 +4,43 @@ import android.view.ContextThemeWrapper
 import android.view.MotionEvent
 import android.view.ViewGroup
 import android.widget.FrameLayout
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.emoji2.emojipicker.EmojiPickerView
 import com.desarrollodroide.adventurelog.feature.locations.R
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.CardDefaults
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
- * Emoji picker for a category, backed by the AndroidX `EmojiPickerView`.
+ * 分类表情选择器，基于 AndroidX `EmojiPickerView` 与纯 Miuix 0.9.4 `Card` 容器。
  */
 @Composable
 fun EmojiPicker(
     modifier: Modifier = Modifier,
     onEmojiSelected: (String) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
 ) {
-    val context = LocalContext.current
-
     Card(
         modifier = modifier
             .fillMaxWidth()
-            .height(300.dp),
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHighest
+            .height(280.dp),
+        cornerRadius = 18.dp,
+        insideMargin = PaddingValues(0.dp),
+        colors = CardDefaults.defaultColors(
+            color = MiuixTheme.colorScheme.surfaceContainerHigh,
+            contentColor = MiuixTheme.colorScheme.onSurfaceContainer,
         ),
     ) {
         AndroidView(
             modifier = Modifier.fillMaxWidth(),
             factory = { ctx ->
-                // Use the style from this module's resources
                 val themedContext = ContextThemeWrapper(ctx, R.style.EmojiPickerStyle)
-                
                 object : FrameLayout(themedContext) {
                     val emojiPicker = EmojiPickerView(themedContext).apply {
                         emojiGridColumns = 9
@@ -58,8 +55,8 @@ fun EmojiPicker(
                             emojiPicker,
                             LayoutParams(
                                 ViewGroup.LayoutParams.MATCH_PARENT,
-                                ViewGroup.LayoutParams.MATCH_PARENT
-                            )
+                                ViewGroup.LayoutParams.MATCH_PARENT,
+                            ),
                         )
                     }
 
@@ -73,7 +70,7 @@ fun EmojiPicker(
                         return super.onTouchEvent(event)
                     }
                 }
-            }
+            },
         )
     }
 }

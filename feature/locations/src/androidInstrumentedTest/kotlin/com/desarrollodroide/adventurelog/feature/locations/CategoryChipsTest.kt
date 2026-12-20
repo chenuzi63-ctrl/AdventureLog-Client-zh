@@ -4,23 +4,21 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.test.hasClickAction
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.v2.runComposeUiTest
 import com.desarrollodroide.adventurelog.core.model.Category
 import com.desarrollodroide.adventurelog.feature.locations.ui.screens.addEdit.components.CategoryChips
+import com.desarrollodroide.adventurelog.feature.ui.theme.ChinaMiuixTheme
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import top.yukonga.miuix.kmp.basic.Scaffold
 
-/**
- * A category made from the place form is made for that place: once the server has it, it is the
- * one chosen, without a second tap on a chip that has just appeared.
- */
 @OptIn(ExperimentalTestApi::class)
 class CategoryChipsTest {
 
@@ -33,25 +31,28 @@ class CategoryChipsTest {
         var chosen: Category? = null
         var created: String? = null
         setContent {
-            CategoryChips(
-                categories = categories,
-                selectedCategory = chosen,
-                onCategorySelected = { chosen = it },
-                onAddCategory = { name, _ -> created = name },
-            )
+            ChinaMiuixTheme {
+                Scaffold {
+                    CategoryChips(
+                        categories = categories,
+                        selectedCategory = chosen,
+                        onCategorySelected = { chosen = it },
+                        onAddCategory = { name, _ -> created = name },
+                    )
+                }
+            }
         }
 
-        // "Category" is also the row's label; the dashed chip is the one that can be clicked.
-        onNode(hasText("Category") and hasClickAction()).performClick()
-        onNodeWithText("Category name").performTextInput("Ruins")
+        onNodeWithText("🌍 通用").assertIsDisplayed()
+        onNode(hasText("分类") and hasClickAction()).performClick()
+        onNodeWithText("分类名称").performTextInput("古迹")
         waitForIdle()
-        onNodeWithText("Create").assertIsEnabled().assertIsDisplayed().performClick()
+        onNodeWithText("创建").assertIsEnabled().assertIsDisplayed().performClick()
         waitForIdle()
-        assertEquals("Ruins", created)
+        assertEquals("古迹", created)
         assertEquals(null, chosen)
 
-        // The server answers and the list reloads with the new category in it.
-        categories = categories + category("2", "Ruins")
+        categories = categories + category("2", "古迹")
         waitForIdle()
 
         assertEquals("2", chosen?.id)

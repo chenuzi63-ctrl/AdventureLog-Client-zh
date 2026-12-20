@@ -3,30 +3,14 @@ package com.desarrollodroide.adventurelog.feature.locations.ui.components
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.RestartAlt
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalIconButton
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -34,8 +18,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.desarrollodroide.adventurelog.core.model.SortDirection
 import com.desarrollodroide.adventurelog.feature.locations.model.LocationFilters
 import com.desarrollodroide.adventurelog.feature.locations.model.LocationSortField
@@ -45,16 +29,29 @@ import com.desarrollodroide.adventurelog.feature.locations.ui.components.filters
 import com.desarrollodroide.adventurelog.feature.locations.ui.components.filters.CollectionsSwitchRow
 import com.desarrollodroide.adventurelog.feature.locations.ui.components.filters.FilterSection
 import com.desarrollodroide.adventurelog.feature.locations.ui.components.filters.ManageCategoriesButton
-import com.desarrollodroide.adventurelog.feature.locations.ui.components.filters.SortChoice
 import com.desarrollodroide.adventurelog.feature.locations.ui.components.filters.TagFilterChips
-import com.desarrollodroide.adventurelog.feature.locations.ui.components.filters.VisitChoice
-import com.desarrollodroide.adventurelog.feature.locations.ui.components.filters.naturalDirection
 import com.desarrollodroide.adventurelog.feature.locations.viewmodel.LocationsViewModel.CategoriesState
 import com.desarrollodroide.adventurelog.feature.locations.viewmodel.LocationsViewModel.TagsState
-import com.desarrollodroide.adventurelog.feature.ui.theme.AdventureType
+import com.desarrollodroide.adventurelog.feature.ui.icons.ChinaIcons
+import com.desarrollodroide.adventurelog.feature.ui.theme.ChinaMiuixTheme
 import org.jetbrains.compose.ui.tooling.preview.Preview
+import top.yukonga.miuix.kmp.basic.Button
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.basic.HorizontalDivider
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.basic.Surface
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.extended.Reset
+import top.yukonga.miuix.kmp.overlay.OverlayBottomSheet
+import top.yukonga.miuix.kmp.theme.ColorSchemeMode
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-@OptIn(ExperimentalMaterial3Api::class)
+/**
+ * 地点筛选底部面板（纯 Miuix 0.9.4 `OverlayBottomSheet`）。
+ */
 @Composable
 fun LocationsFilterBottomSheet(
     filters: LocationFilters,
@@ -67,16 +64,17 @@ fun LocationsFilterBottomSheet(
     onRetryLoadCategories: () -> Unit = {},
     onAddCategory: ((String, String) -> Unit)? = null,
     onUpdateCategory: ((String, String, String) -> Unit)? = null,
-    onDeleteCategory: ((String) -> Unit)? = null
+    onDeleteCategory: ((String) -> Unit)? = null,
+    show: Boolean = true,
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    var localFilters by remember(filters) { mutableStateOf(filters) }
+    var localFilters by remember(filters, show) { mutableStateOf(filters) }
     var showManageCategoriesDialog by remember { mutableStateOf(false) }
 
-    ModalBottomSheet(
-        sheetState = sheetState,
+    OverlayBottomSheet(
+        show = show,
+        title = "筛选",
         onDismissRequest = onDismiss,
-        contentWindowInsets = { androidx.compose.foundation.layout.WindowInsets(0) }
+        insideMargin = DpSize(0.dp, 0.dp),
     ) {
         LocationsFilterContent(
             filters = localFilters,
@@ -90,39 +88,33 @@ fun LocationsFilterBottomSheet(
             },
             onCancel = onDismiss,
             onManageCategoriesClick = { showManageCategoriesDialog = true },
-            onRetryLoadCategories = onRetryLoadCategories
+            onRetryLoadCategories = onRetryLoadCategories,
         )
     }
-    
-    // Manage Categories Dialog
-    if (showManageCategoriesDialog) {
-        ManageCategoriesDialog(
-            categoriesState = categoriesState,
-            onDismiss = { showManageCategoriesDialog = false },
-            onAddCategory = { name, icon ->
-                onAddCategory?.invoke(name, icon)
-                onManageCategoriesClick()
-            },
-            onEditCategory = { categoryId, name, icon ->
-                onUpdateCategory?.invoke(categoryId, name, icon)
-                onManageCategoriesClick()
-            },
-            onDeleteCategory = { categoryId ->
-                onDeleteCategory?.invoke(categoryId)
-                onManageCategoriesClick()
-            },
-            onRetryLoadCategories = onRetryLoadCategories
-        )
-    }
+
+    ManageCategoriesDialog(
+        show = showManageCategoriesDialog,
+        categoriesState = categoriesState,
+        onDismiss = { showManageCategoriesDialog = false },
+        onAddCategory = { name, icon ->
+            onAddCategory?.invoke(name, icon)
+            onManageCategoriesClick()
+        },
+        onEditCategory = { categoryId, name, icon ->
+            onUpdateCategory?.invoke(categoryId, name, icon)
+            onManageCategoriesClick()
+        },
+        onDeleteCategory = { categoryId ->
+            onDeleteCategory?.invoke(categoryId)
+            onManageCategoriesClick()
+        },
+        onRetryLoadCategories = onRetryLoadCategories,
+    )
 }
 
 /**
- * The place list's filters: a display title with how many are on and a reset, the categories, the
- * tags and whether places in collections show, with Apply pinned under them. Visited/Planned and the order
- * are not here: the screen has its own button group and Sort sheet for those, and asking twice
- * read as two different settings.
+ * 筛选面板主体内容：支持分类、标签和行程地点开关，保留重置、取消、应用操作。
  */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun LocationsFilterContent(
     filters: LocationFilters,
@@ -133,48 +125,54 @@ internal fun LocationsFilterContent(
     onRetryLoadTags: () -> Unit = {},
     onCancel: () -> Unit,
     onManageCategoriesClick: () -> Unit = {},
-    onRetryLoadCategories: () -> Unit = {}
+    onRetryLoadCategories: () -> Unit = {},
 ) {
     val active = getActiveFiltersCount(filters)
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .navigationBarsPadding()
-    ) {
+    val colors = MiuixTheme.colorScheme
+    Column(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 24.dp, end = 16.dp, bottom = 8.dp),
+                .padding(start = 20.dp, end = 16.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text("筛选", style = AdventureType.display(34.sp))
-                Text(
-                    text = activeFiltersLabel(active),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = if (active > 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            FilledTonalIconButton(
-                // Only what this sheet holds: the visited group and the sort keep their settings.
+            Text(
+                text = activeFiltersLabel(active),
+                style = MiuixTheme.textStyles.footnote1,
+                color = if (active > 0) colors.primary else colors.onSurfaceVariantSummary,
+                modifier = Modifier.weight(1f),
+            )
+            IconButton(
                 onClick = {
                     val defaults = LocationFilters()
-                    onFiltersChanged(filters.copy(categoryNames = defaults.categoryNames, tags = defaults.tags, includeCollections = defaults.includeCollections))
+                    onFiltersChanged(
+                        filters.copy(
+                            categoryNames = defaults.categoryNames,
+                            tags = defaults.tags,
+                            includeCollections = defaults.includeCollections,
+                        ),
+                    )
                 },
                 enabled = active > 0,
-                shapes = IconButtonDefaults.shapes(),
+                backgroundColor = if (active > 0) colors.surfaceContainerHigh else colors.surfaceContainer,
+                cornerRadius = 12.dp,
             ) {
-                Icon(Icons.Default.RestartAlt, contentDescription = "重置筛选")
+                Icon(
+                    imageVector = MiuixIcons.Reset,
+                    contentDescription = "重置筛选",
+                    tint = if (active > 0) colors.onSurfaceContainer else colors.disabledOnSurface,
+                    modifier = Modifier.size(18.dp),
+                )
             }
         }
 
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .weight(1f, fill = false)
+                .heightIn(max = 420.dp)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 24.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(24.dp),
+                .padding(horizontal = 20.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
             FilterSection(
                 title = if (filters.categoryNames.isEmpty()) "分类" else "分类 · 已选 ${filters.categoryNames.size} 项",
@@ -199,32 +197,40 @@ internal fun LocationsFilterContent(
                     onRetry = onRetryLoadTags,
                 )
             }
-            CollectionsSwitchRow(filters.includeCollections) { onFiltersChanged(filters.copy(includeCollections = it)) }
+            CollectionsSwitchRow(filters.includeCollections) {
+                onFiltersChanged(filters.copy(includeCollections = it))
+            }
         }
 
-        Surface(color = MaterialTheme.colorScheme.surfaceContainerLow) {
-            Column {
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 24.dp, vertical = 12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    OutlinedButton(
-                        onClick = onCancel,
-                        shapes = ButtonDefaults.shapes(),
-                        modifier = Modifier.weight(1f).height(56.dp),
-                    ) { Text("取消") }
-                    Button(
-                        onClick = onApply,
-                        shapes = ButtonDefaults.shapes(),
-                        modifier = Modifier.weight(1f).height(56.dp),
-                    ) {
-                        Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Text("应用", modifier = Modifier.padding(start = 8.dp))
-                    }
-                }
+        HorizontalDivider(color = colors.dividerLine.copy(alpha = 0.45f))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 14.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            TextButton(
+                text = "取消",
+                onClick = onCancel,
+                modifier = Modifier.weight(1f),
+            )
+            Button(
+                onClick = onApply,
+                colors = ButtonDefaults.buttonColorsPrimary(),
+                modifier = Modifier.weight(1f),
+            ) {
+                Icon(
+                    imageVector = ChinaIcons.Check,
+                    contentDescription = null,
+                    tint = colors.onPrimary,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    text = "应用",
+                    style = MiuixTheme.textStyles.button,
+                    color = colors.onPrimary,
+                )
             }
         }
     }
@@ -240,9 +246,6 @@ private fun getActiveFiltersCount(filters: LocationFilters): Int {
     var count = 0
     if (filters.categoryNames.isNotEmpty()) count++
     if (filters.tags.isNotEmpty()) count++
-    // Counting this when it is *on* was right while off was the default. It is on by default
-    // now, so an untouched sheet announced one active filter, and the reset button could not
-    // clear it.
     if (!filters.includeCollections) count++
     return count
 }
@@ -255,10 +258,10 @@ fun LocationsFilterBottomSheetPreview() {
         sortField = LocationSortField.NAME,
         sortDirection = SortDirection.ASCENDING,
         visitedFilter = VisitedFilter.VISITED,
-        includeCollections = true
+        includeCollections = true,
     )
 
-    MaterialTheme {
+    ChinaMiuixTheme(colorSchemeMode = ColorSchemeMode.Light) {
         Surface {
             LocationsFilterContent(
                 filters = mockFilters,
@@ -267,7 +270,7 @@ fun LocationsFilterBottomSheetPreview() {
                 onApply = {},
                 onCancel = {},
                 onManageCategoriesClick = {},
-                onRetryLoadCategories = {}
+                onRetryLoadCategories = {},
             )
         }
     }

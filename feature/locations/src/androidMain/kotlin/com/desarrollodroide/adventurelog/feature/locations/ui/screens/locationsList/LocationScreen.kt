@@ -1,44 +1,23 @@
-@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
-
 package com.desarrollodroide.adventurelog.feature.locations.ui.screens.locationsList
 
-import androidx.compose.material3.LoadingIndicator
-import com.desarrollodroide.adventurelog.feature.ui.components.shellAppBarExpanded
-import com.desarrollodroide.adventurelog.feature.locations.viewmodel.LocationsViewModel.CategoriesState
-import com.desarrollodroide.adventurelog.feature.locations.ui.components.categories.ManageCategoriesDialog
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Explore
-import androidx.compose.material.icons.filled.FilterList
-import androidx.compose.material3.Badge
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButton
-import com.desarrollodroide.adventurelog.feature.ui.components.rememberShellAction
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Text
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
-import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -48,7 +27,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.cash.paging.LoadStateError
@@ -58,26 +41,41 @@ import app.cash.paging.compose.LazyPagingItems
 import app.cash.paging.compose.collectAsLazyPagingItems
 import app.cash.paging.compose.itemKey
 import com.desarrollodroide.adventurelog.core.model.Location
-import com.desarrollodroide.adventurelog.core.model.UserStats
-import com.desarrollodroide.adventurelog.core.model.UltraSlimCollection
-import com.desarrollodroide.adventurelog.feature.locations.ui.components.LocationsFilterBottomSheet
-import com.desarrollodroide.adventurelog.feature.locations.viewmodel.LocationsViewModel
-import com.desarrollodroide.adventurelog.feature.ui.components.PlaceRow
-import com.desarrollodroide.adventurelog.feature.ui.components.AdventureItem
-import com.desarrollodroide.adventurelog.feature.ui.components.SegmentedListDefaults
-import androidx.compose.foundation.lazy.LazyColumn
-import com.desarrollodroide.adventurelog.feature.locations.model.VisitedFilter
 import com.desarrollodroide.adventurelog.core.model.SortDirection
+import com.desarrollodroide.adventurelog.core.model.UltraSlimCollection
+import com.desarrollodroide.adventurelog.core.model.UserStats
+import com.desarrollodroide.adventurelog.feature.locations.localizeLocationMessage
+import com.desarrollodroide.adventurelog.feature.locations.localizedCategoryDisplayName
 import com.desarrollodroide.adventurelog.feature.locations.model.LocationSortField
-import com.desarrollodroide.adventurelog.feature.ui.components.ErrorState
-import com.desarrollodroide.adventurelog.feature.ui.components.LoadingCard
-import com.desarrollodroide.adventurelog.feature.ui.components.ManageCollectionsDialog
-import com.desarrollodroide.adventurelog.feature.ui.components.SearchBarAction
-import com.desarrollodroide.adventurelog.feature.ui.components.SimpleSearchBar
-import org.koin.compose.viewmodel.koinViewModel
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.Spacer
+import com.desarrollodroide.adventurelog.feature.locations.model.VisitedFilter
+import com.desarrollodroide.adventurelog.feature.locations.ui.components.LocationListCard
+import com.desarrollodroide.adventurelog.feature.locations.ui.components.LocationManageCollectionsSheet
+import com.desarrollodroide.adventurelog.feature.locations.ui.components.LocationPhotoCard
+import com.desarrollodroide.adventurelog.feature.locations.ui.components.LocationsErrorCard
+import com.desarrollodroide.adventurelog.feature.locations.ui.components.LocationsFilterBottomSheet
+import com.desarrollodroide.adventurelog.feature.locations.ui.components.LocationsIconBadge
+import com.desarrollodroide.adventurelog.feature.locations.ui.components.LocationsLoadingBox
+import com.desarrollodroide.adventurelog.feature.locations.ui.components.LocationsTextField
+import com.desarrollodroide.adventurelog.feature.locations.ui.components.LocationsThemeHost
+import com.desarrollodroide.adventurelog.feature.locations.ui.components.categories.ManageCategoriesDialog
+import com.desarrollodroide.adventurelog.feature.locations.viewmodel.LocationsViewModel
+import com.desarrollodroide.adventurelog.feature.locations.viewmodel.LocationsViewModel.CategoriesState
 import com.desarrollodroide.adventurelog.feature.ui.components.ContentColumn
+import com.desarrollodroide.adventurelog.feature.ui.components.rememberShellAction
+import com.desarrollodroide.adventurelog.feature.ui.icons.ChinaIcons
+import org.koin.compose.viewmodel.koinViewModel
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
+import top.yukonga.miuix.kmp.basic.FloatingActionButton
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.basic.PullToRefresh
+import top.yukonga.miuix.kmp.basic.Scaffold
+import top.yukonga.miuix.kmp.basic.SnackbarHost
+import top.yukonga.miuix.kmp.basic.SnackbarHostState
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.rememberPullToRefreshState
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 fun LocationListScreen(
@@ -96,7 +94,7 @@ fun LocationListScreen(
      */
     onPlaceDeleted: (String) -> Unit = { },
     modifier: Modifier = Modifier,
-    viewModel: LocationsViewModel = koinViewModel()
+    viewModel: LocationsViewModel = koinViewModel(),
 ) {
     val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
     val actualSearchQuery by viewModel.actualSearchQuery.collectAsStateWithLifecycle()
@@ -134,117 +132,23 @@ fun LocationListScreen(
 
     LaunchedEffect(actionMessage) {
         actionMessage?.let {
-            snackbarHostState.showSnackbar(it)
+            snackbarHostState.showSnackbar(localizeLocationMessage(it))
             viewModel.clearActionMessage()
         }
     }
 
-        // The sheet's tags come from the whole library, read the first time it opens.
-        LaunchedEffect(showFilters) { if (showFilters) viewModel.loadTags() }
-        if (showFilters) {
-            LocationsFilterBottomSheet(
-                filters = filters,
-                categoriesState = categoriesState,
-                tagsState = tagsState,
-                onRetryLoadTags = viewModel::loadTags,
-                onFiltersChanged = viewModel::onFiltersChanged,
-                onDismiss = viewModel::hideFilters,
-                onManageCategoriesClick = {
-                    viewModel.retryLoadCategories()
-                },
-                onRetryLoadCategories = viewModel::retryLoadCategories,
-                onAddCategory = viewModel::createCategory,
-                onUpdateCategory = viewModel::updateCategory,
-                onDeleteCategory = viewModel::deleteCategory
-            )
-        }
-
-        if (showCategories) {
-            PlacesCategorySheet(
-                categoriesState = categoriesState,
-                selected = filters.categoryNames,
-                onChange = { viewModel.onFiltersChanged(filters.copy(categoryNames = it)) },
-                onManage = { showManageCategories = true },
-                onRetry = viewModel::retryLoadCategories,
-                onDismiss = { showCategories = false },
-            )
-        }
-        if (showManageCategories) {
-            ManageCategoriesDialog(
-                categoriesState = categoriesState,
-                onDismiss = { showManageCategories = false },
-                onAddCategory = viewModel::createCategory,
-                onEditCategory = viewModel::updateCategory,
-                onDeleteCategory = viewModel::deleteCategory,
-                onRetryLoadCategories = viewModel::retryLoadCategories,
-            )
-        }
-        if (showSort) {
-            PlacesSortSheet(
-                sortField = filters.sortField,
-                sortDirection = filters.sortDirection,
-                onChange = { field, direction ->
-                    viewModel.onFiltersChanged(filters.copy(sortField = field, sortDirection = direction))
-                },
-                onDismiss = { showSort = false },
-                fields = if (countrySortAvailable) LocationSortField.entries else LocationSortField.entries - LocationSortField.COUNTRY,
-            )
-        }
-
-    AdventureListContent(
-        pagingItems = pagingItems,
-        searchQuery = searchQuery,
-        actualSearchQuery = actualSearchQuery,
-        activeFilterCount = viewModel.activeFilterCount(),
-        collections = collections,
-        isRefreshing = isRefreshing,
-        snackbarHostState = snackbarHostState,
-        onAdventureClick = { adventure ->
-            viewModel.selectLocation(adventure)
-            onAdventureClick(adventure)
-        },
-        onAddAdventureClick = onAddAdventureClick,
-        onSearchQueryChange = viewModel::onSearchQueryChange,
-        onSearchSubmit = viewModel::executeSearch,
-        onShowFilters = viewModel::showFilters,
-        onEditAdventure = onEditAdventure,
-        onAddPhoto = onAddPhoto,
-        onDuplicateAdventure = viewModel::duplicateLocation,
-        onShareAdventure = viewModel::shareLocation,
-        onDeleteAdventure = { adventure -> 
-            viewModel.deleteAdventure(adventure.id)
-        },
-        libraryCounts = libraryCounts,
-        visitedFilter = filters.visitedFilter,
-        onVisitedFilterChange = { viewModel.onFiltersChanged(filters.copy(visitedFilter = it)) },
-        // The chip reads the names people gave them ("Hiking"), not the server's slugs ("hiking").
-        categoryNames = filters.categoryNames.map { name ->
-            (categoriesState as? CategoriesState.Success)?.categories?.firstOrNull { it.name == name }?.displayName ?: name
-        },
-        sortField = filters.sortField,
-        sortDirection = filters.sortDirection,
-        onShowSort = { showSort = true },
-        countryGroups = countryGroups,
-        onShowCategories = { showCategories = true },
-        onManageCollections = { adventure -> locationToManageCollections = adventure },
-        onRefresh = {
-            viewModel.refresh()
-            pagingItems.refresh()
-        },
-        modifier = modifier
-    )
+    LaunchedEffect(showFilters) {
+        if (showFilters) viewModel.loadTags()
+    }
 
     LaunchedEffect(pagingItems.loadState.refresh) {
         val refresh = pagingItems.loadState.refresh
         if (refreshHasEnded(refresh)) viewModel.onRefreshComplete()
         if (refresh is LoadStateNotLoading) {
-            // Adding or removing a place reloads the list; the header counts come from a
-            // different call and would otherwise still be reporting the number from before.
             viewModel.loadLibraryCounts()
         }
         if (refresh is LoadStateError && pagingItems.itemCount > 0) {
-            // The places already shown stay; say why they weren't refreshed.
-            snackbarHostState.showSnackbar(placesLoadErrorMessage(refresh.error))
+            snackbarHostState.showSnackbar(localizeLocationMessage(placesLoadErrorMessage(refresh.error)))
         }
     }
 
@@ -258,31 +162,31 @@ fun LocationListScreen(
             }
 
             is LocationsViewModel.DeleteState.Error -> {
-                snackbarHostState.showSnackbar("错误：${state.message}")
+                snackbarHostState.showSnackbar("删除失败：${localizeLocationMessage(state.message)}")
                 viewModel.clearDeleteState()
             }
 
-            else -> {}
+            else -> Unit
         }
     }
-    
+
     LaunchedEffect(updateCollectionsState) {
         when (val state = updateCollectionsState) {
             is LocationsViewModel.UpdateCollectionsState.Success -> {
                 pagingItems.refresh()
-                snackbarHostState.showSnackbar("行程已更新")
+                snackbarHostState.showSnackbar("所属行程已更新")
                 viewModel.clearUpdateCollectionsState()
             }
 
             is LocationsViewModel.UpdateCollectionsState.Error -> {
-                snackbarHostState.showSnackbar("更新行程失败：${state.message}")
+                snackbarHostState.showSnackbar("更新行程失败：${localizeLocationMessage(state.message)}")
                 viewModel.clearUpdateCollectionsState()
             }
 
-            else -> {}
+            else -> Unit
         }
     }
-    
+
     LaunchedEffect(categoryOperationState) {
         when (val state = categoryOperationState) {
             is LocationsViewModel.CategoryOperationState.Success -> {
@@ -291,33 +195,126 @@ fun LocationListScreen(
             }
 
             is LocationsViewModel.CategoryOperationState.Error -> {
-                snackbarHostState.showSnackbar("错误：${state.message}")
+                snackbarHostState.showSnackbar("操作失败：${localizeLocationMessage(state.message)}")
                 viewModel.clearCategoryOperationState()
             }
 
-            else -> {}
+            else -> Unit
         }
     }
 
-    // Manage Collections dialog
-    locationToManageCollections?.let { adventure ->
-        ManageCollectionsDialog(
-            location = adventure,
-            allCollections = collections,
-            isLoadingCollections = collectionsLoading,
-            onUpdateCollections = { adventureId, collectionIds ->
-                viewModel.updateAdventureCollections(adventureId, collectionIds)
-                locationToManageCollections = null
+    LocationsThemeHost {
+        AdventureListContent(
+            pagingItems = pagingItems,
+            searchQuery = searchQuery,
+            actualSearchQuery = actualSearchQuery,
+            activeFilterCount = viewModel.activeFilterCount(),
+            collections = collections,
+            isRefreshing = isRefreshing,
+            snackbarHostState = snackbarHostState,
+            onAdventureClick = { adventure ->
+                viewModel.selectLocation(adventure)
+                onAdventureClick(adventure)
             },
-            onRefreshCollections = {
-                viewModel.refreshCollections()
+            onAddAdventureClick = onAddAdventureClick,
+            onSearchQueryChange = viewModel::onSearchQueryChange,
+            onSearchSubmit = viewModel::executeSearch,
+            onShowFilters = viewModel::showFilters,
+            onEditAdventure = onEditAdventure,
+            onAddPhoto = onAddPhoto,
+            onDuplicateAdventure = viewModel::duplicateLocation,
+            onShareAdventure = viewModel::shareLocation,
+            onDeleteAdventure = { adventure ->
+                viewModel.deleteAdventure(adventure.id)
             },
-            onDismiss = { locationToManageCollections = null }
+            libraryCounts = libraryCounts,
+            visitedFilter = filters.visitedFilter,
+            onVisitedFilterChange = { viewModel.onFiltersChanged(filters.copy(visitedFilter = it)) },
+            categoryNames = filters.categoryNames.map { name ->
+                val display = (categoriesState as? CategoriesState.Success)
+                    ?.categories
+                    ?.firstOrNull { it.name == name }
+                    ?.displayName ?: name
+                localizedCategoryDisplayName(display)
+            },
+            sortField = filters.sortField,
+            sortDirection = filters.sortDirection,
+            onShowSort = { showSort = true },
+            countryGroups = countryGroups,
+            onShowCategories = { showCategories = true },
+            onManageCollections = { adventure -> locationToManageCollections = adventure },
+            onRefresh = {
+                viewModel.refresh()
+                pagingItems.refresh()
+            },
+            overlays = {
+                LocationsFilterBottomSheet(
+                    show = showFilters,
+                    filters = filters,
+                    categoriesState = categoriesState,
+                    tagsState = tagsState,
+                    onRetryLoadTags = viewModel::loadTags,
+                    onFiltersChanged = viewModel::onFiltersChanged,
+                    onDismiss = viewModel::hideFilters,
+                    onManageCategoriesClick = { viewModel.retryLoadCategories() },
+                    onRetryLoadCategories = viewModel::retryLoadCategories,
+                    onAddCategory = viewModel::createCategory,
+                    onUpdateCategory = viewModel::updateCategory,
+                    onDeleteCategory = viewModel::deleteCategory,
+                )
+
+                PlacesCategorySheet(
+                    show = showCategories,
+                    categoriesState = categoriesState,
+                    selected = filters.categoryNames,
+                    onChange = { viewModel.onFiltersChanged(filters.copy(categoryNames = it)) },
+                    onManage = { showManageCategories = true },
+                    onRetry = viewModel::retryLoadCategories,
+                    onDismiss = { showCategories = false },
+                )
+
+                ManageCategoriesDialog(
+                    show = showManageCategories,
+                    categoriesState = categoriesState,
+                    onDismiss = { showManageCategories = false },
+                    onAddCategory = viewModel::createCategory,
+                    onEditCategory = viewModel::updateCategory,
+                    onDeleteCategory = viewModel::deleteCategory,
+                    onRetryLoadCategories = viewModel::retryLoadCategories,
+                )
+
+                PlacesSortSheet(
+                    show = showSort,
+                    sortField = filters.sortField,
+                    sortDirection = filters.sortDirection,
+                    onChange = { field, direction ->
+                        viewModel.onFiltersChanged(filters.copy(sortField = field, sortDirection = direction))
+                    },
+                    onDismiss = { showSort = false },
+                    fields = if (countrySortAvailable) {
+                        LocationSortField.entries
+                    } else {
+                        LocationSortField.entries - LocationSortField.COUNTRY
+                    },
+                )
+
+                LocationManageCollectionsSheet(
+                    location = locationToManageCollections,
+                    allCollections = collections,
+                    isLoadingCollections = collectionsLoading,
+                    onUpdateCollections = { adventureId, collectionIds ->
+                        viewModel.updateAdventureCollections(adventureId, collectionIds)
+                        locationToManageCollections = null
+                    },
+                    onRefreshCollections = { viewModel.refreshCollections() },
+                    onDismiss = { locationToManageCollections = null },
+                )
+            },
+            modifier = modifier,
         )
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun AdventureListContent(
     pagingItems: LazyPagingItems<Location>,
@@ -346,115 +343,120 @@ private fun AdventureListContent(
     sortField: LocationSortField = LocationSortField.UPDATED_AT,
     sortDirection: SortDirection = SortDirection.DESCENDING,
     onShowSort: () -> Unit = onShowFilters,
-    /** Non-null while "Country" is the order: the list is grouped instead of paged. */
     countryGroups: LocationsViewModel.CountryGroupsState? = null,
     onShowCategories: () -> Unit = onShowFilters,
-    modifier: Modifier = Modifier
+    overlays: @Composable () -> Unit = {},
+    modifier: Modifier = Modifier,
 ) {
     val pullToRefreshState = rememberPullToRefreshState()
-
-    val handedToShell = rememberShellAction(Icons.Default.Add, "添加地点", onAddAdventureClick)
+    val handedToShell = rememberShellAction(ChinaIcons.Add, "添加地点", onAddAdventureClick)
     val (view, onViewChange) = rememberPlacesView()
+    val colors = MiuixTheme.colorScheme
+
     Scaffold(
         modifier = modifier,
         topBar = {
-          Column {
-            // The whole library, not the page on screen - see LocationsViewModel.libraryCounts.
-            libraryCounts?.let { counts ->
-                // Places and countries; the visited count is on the Visited button just below.
-                Text(
-                    text = buildString {
-                        append(counts.locationCount)
-                        append(" 个地点")
-                        if (counts.visitedCountryCount > 0) {
-                            append(" · ")
-                            append(counts.visitedCountryCount)
-                            append(if (counts.visitedCountryCount == 1) " 个已访国家" else " 个已访国家")
-                        }
-                    },
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(start = 20.dp, top = 4.dp)
+            Column(modifier = Modifier.fillMaxWidth()) {
+                libraryCounts?.let { counts ->
+                    Text(
+                        text = buildString {
+                            append(counts.locationCount)
+                            append(" 个地点")
+                            if (counts.visitedCountryCount > 0) {
+                                append(" · ")
+                                append(counts.visitedCountryCount)
+                                append(" 个已访国家")
+                            }
+                        },
+                        style = MiuixTheme.textStyles.footnote1,
+                        fontWeight = FontWeight.Medium,
+                        color = colors.onSurfaceVariantSummary,
+                        modifier = Modifier.padding(start = 20.dp, top = 4.dp),
+                    )
+                }
+
+                val sortChanged = sortField != LocationSortField.UPDATED_AT || sortDirection != SortDirection.DESCENDING
+                val sheetFilterCount = activeFilterCount -
+                    (if (visitedFilter != VisitedFilter.ALL) 1 else 0) -
+                    (if (sortChanged) 1 else 0)
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    LocationsSearchBar(
+                        searchQuery = searchQuery,
+                        onSearchQueryChange = onSearchQueryChange,
+                        onSearchSubmit = onSearchSubmit,
+                        appliedQuery = actualSearchQuery,
+                        placeholder = "搜索地点",
+                        modifier = Modifier.weight(1f),
+                    )
+                    Spacer(Modifier.width(10.dp))
+                    PlacesViewToggle(view, onViewChange)
+                }
+
+                VisitedFilterGroup(
+                    counts = libraryCounts,
+                    selected = visitedFilter,
+                    onSelect = onVisitedFilterChange,
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
+                )
+
+                PlacesFilterChips(
+                    sheetFilterCount = sheetFilterCount,
+                    categoryNames = categoryNames,
+                    sortField = sortField,
+                    sortDirection = sortDirection,
+                    onOpen = onShowFilters,
+                    onOpenSort = onShowSort,
+                    onOpenCategories = onShowCategories,
+                    modifier = Modifier.padding(bottom = 8.dp),
                 )
             }
-            // The Filters chip counts what its sheet holds; visited and the order show on their own controls.
-            val sortChanged = sortField != LocationSortField.UPDATED_AT || sortDirection != SortDirection.DESCENDING
-            val sheetFilterCount = activeFilterCount -
-                (if (visitedFilter != VisitedFilter.ALL) 1 else 0) -
-                (if (sortChanged) 1 else 0)
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                SimpleSearchBar(
-                    searchQuery = searchQuery,
-                    onSearchQueryChange = onSearchQueryChange,
-                    onSearchSubmit = onSearchSubmit,
-                    appliedQuery = actualSearchQuery,
-                    placeholder = "搜索地点",
-                    modifier = Modifier.weight(1f)
-                )
-                Spacer(Modifier.width(10.dp))
-                PlacesViewToggle(view, onViewChange)
-            }
-            VisitedFilterGroup(
-                counts = libraryCounts,
-                selected = visitedFilter,
-                onSelect = onVisitedFilterChange,
-                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp)
-            )
-            // The filters the sheet holds, said as chips, as the canvas draws them: what is on
-            // reads at a glance, and each one opens the sheet.
-            PlacesFilterChips(
-                sheetFilterCount = sheetFilterCount,
-                categoryNames = categoryNames,
-                sortField = sortField,
-                sortDirection = sortDirection,
-                onOpen = onShowFilters,
-                onOpenSort = onShowSort,
-                onOpenCategories = onShowCategories,
-                modifier = Modifier.padding(bottom = 8.dp)
-            )
-          }
         },
         floatingActionButton = {
-            // On a phone the shell draws this beside its floating toolbar, as the canvas does.
-            if (!handedToShell) FloatingActionButton(
-                onClick = onAddAdventureClick,
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Add,
-                    contentDescription = "添加地点"
-                )
+            if (!handedToShell) {
+                FloatingActionButton(
+                    onClick = onAddAdventureClick,
+                    containerColor = colors.primary,
+                ) {
+                    Icon(
+                        imageVector = ChinaIcons.Add,
+                        contentDescription = "添加地点",
+                        tint = colors.onPrimary,
+                    )
+                }
             }
         },
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        snackbarHost = { SnackbarHost(state = snackbarHostState) },
         containerColor = Color.Transparent,
-        contentColor = MaterialTheme.colorScheme.onSurface,
-        // The bottom bar's Scaffold has already inset this content, but plain padding does not
-        // consume a window inset - so asking for systemBars here counted the gesture bar a second
-        // time and floated the button a finger's width clear of where it belongs.
-        contentWindowInsets = WindowInsets(0)
+        contentWindowInsets = WindowInsets(0),
     ) { paddingValues ->
-        PullToRefreshBox(
+        PullToRefresh(
             isRefreshing = isRefreshing,
             onRefresh = onRefresh,
-            state = pullToRefreshState,
-            enabled = shellAppBarExpanded(),
+            pullToRefreshState = pullToRefreshState,
+            refreshTexts = listOf("下拉刷新", "松开刷新", "正在刷新…", "刷新成功"),
             modifier = Modifier
                 .fillMaxSize()
-                .padding(top = paddingValues.calculateTopPadding())
+                .padding(top = paddingValues.calculateTopPadding()),
         ) {
             when {
                 countryGroups != null -> when (countryGroups) {
                     is LocationsViewModel.CountryGroupsState.Loading -> CountryGroupsLoading()
-                    is LocationsViewModel.CountryGroupsState.Error -> ErrorState(message = countryGroups.message, onRetry = onRefresh)
+                    is LocationsViewModel.CountryGroupsState.Error -> LocationsErrorCard(
+                        message = countryGroups.message,
+                        onRetry = onRefresh,
+                        modifier = Modifier.fillMaxSize(),
+                    )
                     is LocationsViewModel.CountryGroupsState.Ready -> if (countryGroups.groups.isEmpty()) {
-                        NoSearchResultsState(searchQuery = actualSearchQuery, hasFilters = activeFilterCount > 0)
+                        NoSearchResultsState(
+                            searchQuery = actualSearchQuery,
+                            hasFilters = activeFilterCount > 0,
+                        )
                     } else {
                         CountryGroupedList(
                             groups = countryGroups.groups,
@@ -469,7 +471,6 @@ private fun AdventureListContent(
                     }
                 }
 
-                // Show existing content during pull to refresh
                 isRefreshing && pagingItems.itemCount > 0 -> {
                     AdventuresPagingList(
                         pagingItems = pagingItems,
@@ -481,23 +482,17 @@ private fun AdventureListContent(
                         onDuplicateAdventure = onDuplicateAdventure,
                         onShareAdventure = onShareAdventure,
                         onDeleteAdventure = onDeleteAdventure,
-                        onManageCollections = onManageCollections
+                        onManageCollections = onManageCollections,
                     )
                 }
 
                 pagingItems.loadState.refresh is LoadStateLoading -> {
-                    Box(
+                    LocationsLoadingBox(
+                        message = "正在加载地点…",
                         modifier = Modifier.fillMaxSize(),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        LoadingCard(
-                            message = "正在加载地点...",
-                            showOverlay = false
-                        )
-                    }
+                    )
                 }
 
-                // A failed refresh over places already shown keeps them on screen.
                 pagingItems.loadState.refresh is LoadStateError && pagingItems.itemCount > 0 -> {
                     AdventuresPagingList(
                         pagingItems = pagingItems,
@@ -509,23 +504,21 @@ private fun AdventureListContent(
                         onDuplicateAdventure = onDuplicateAdventure,
                         onShareAdventure = onShareAdventure,
                         onDeleteAdventure = onDeleteAdventure,
-                        onManageCollections = onManageCollections
+                        onManageCollections = onManageCollections,
                     )
                 }
 
                 pagingItems.loadState.refresh is LoadStateError -> {
                     val error = pagingItems.loadState.refresh as LoadStateError
-                    ErrorState(
+                    LocationsErrorCard(
                         message = placesLoadErrorMessage(error.error),
-                        onRetry = { pagingItems.retry() }
+                        onRetry = { pagingItems.retry() },
+                        modifier = Modifier.fillMaxSize(),
                     )
                 }
 
                 pagingItems.loadState.refresh is LoadStateNotLoading -> {
                     when {
-                        // The search that is actually in effect, not the text still in the box -
-                        // submitting clears the box, which used to make an empty result read as
-                        // "no locations yet, create your first one".
                         pagingItems.itemCount == 0 && actualSearchQuery.isEmpty() && activeFilterCount == 0 -> {
                             EmptyState()
                         }
@@ -533,7 +526,7 @@ private fun AdventureListContent(
                         pagingItems.itemCount == 0 -> {
                             NoSearchResultsState(
                                 searchQuery = actualSearchQuery,
-                                hasFilters = activeFilterCount > 0
+                                hasFilters = activeFilterCount > 0,
                             )
                         }
 
@@ -548,14 +541,66 @@ private fun AdventureListContent(
                                 onDuplicateAdventure = onDuplicateAdventure,
                                 onShareAdventure = onShareAdventure,
                                 onDeleteAdventure = onDeleteAdventure,
-                                onManageCollections = onManageCollections
+                                onManageCollections = onManageCollections,
                             )
                         }
                     }
                 }
             }
         }
+
+        // 所有 OverlayBottomSheet / OverlayDialog 渲染在 Miuix Scaffold 内部，确保 MiuixPopupHost 完整接管
+        overlays()
     }
+}
+
+@Composable
+private fun LocationsSearchBar(
+    searchQuery: String,
+    onSearchQueryChange: (String) -> Unit,
+    onSearchSubmit: () -> Unit,
+    appliedQuery: String,
+    placeholder: String,
+    modifier: Modifier = Modifier,
+) {
+    val focusManager = LocalFocusManager.current
+    val hasActiveText = searchQuery.isNotEmpty() || appliedQuery.isNotEmpty()
+    LocationsTextField(
+        value = searchQuery,
+        onValueChange = onSearchQueryChange,
+        label = placeholder,
+        useLabelAsPlaceholder = true,
+        singleLine = true,
+        leadingIcon = ChinaIcons.Search,
+        trailingIcon = if (hasActiveText) {
+            {
+                IconButton(
+                    onClick = {
+                        onSearchQueryChange("")
+                        onSearchSubmit()
+                        focusManager.clearFocus()
+                    },
+                ) {
+                    Icon(
+                        imageVector = ChinaIcons.Clear,
+                        contentDescription = "清除搜索",
+                        tint = MiuixTheme.colorScheme.onSurfaceVariantActions,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            }
+        } else null,
+        cornerRadius = 15.dp,
+        insideMargin = DpSize(12.dp, 12.dp),
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        keyboardActions = KeyboardActions(
+            onSearch = {
+                onSearchSubmit()
+                focusManager.clearFocus()
+            },
+        ),
+        modifier = modifier,
+    )
 }
 
 @Composable
@@ -569,11 +614,12 @@ private fun AdventuresPagingList(
     onDuplicateAdventure: (Location) -> Unit,
     onShareAdventure: (Location) -> Unit,
     onDeleteAdventure: (Location) -> Unit,
-    onManageCollections: (Location) -> Unit
+    onManageCollections: (Location) -> Unit,
 ) {
     if (view == PlacesView.PHOTOS) {
         PlacesPhotoGrid(
             pagingItems = pagingItems,
+            collections = collections,
             onAdventureClick = onAdventureClick,
             onEditAdventure = onEditAdventure,
             onAddPhoto = onAddPhoto,
@@ -584,33 +630,27 @@ private fun AdventuresPagingList(
         )
         return
     }
-    // Rows, as the canvas draws Places: a photograph is a thumbnail here and the place's own page
-    // is where it is shown large. One column at every width, capped like every other screen; in the
-    // two-pane layout the list side is narrower than the cap anyway.
     ContentColumn {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 120.dp),
-            verticalArrangement = Arrangement.spacedBy(SegmentedListDefaults.Gap)
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             items(
                 count = pagingItems.itemCount,
-                key = pagingItems.itemKey { it.id }
+                key = pagingItems.itemKey { it.id },
             ) { index ->
                 val adventure = pagingItems[index]
                 if (adventure != null) {
-                    PlaceRow(
+                    LocationListCard(
                         location = adventure,
-                        // One group: the outer corners round, the inner ones barely. A page loaded
-                        // below turns the last row into a middle one, which is what it then is.
-                        shape = SegmentedListDefaults.shapeFor(index, pagingItems.itemCount),
                         onClick = { onAdventureClick(adventure) },
                         onEdit = { onEditAdventure(adventure) },
                         onAddPhoto = { onAddPhoto(adventure) },
                         onDuplicate = { onDuplicateAdventure(adventure) },
                         onShare = { onShareAdventure(adventure) },
                         onDelete = { onDeleteAdventure(adventure) },
-                        onManageCollections = { onManageCollections(adventure) }
+                        onManageCollections = { onManageCollections(adventure) },
                     )
                 }
             }
@@ -618,39 +658,40 @@ private fun AdventuresPagingList(
             when (val append = pagingItems.loadState.append) {
                 is LoadStateLoading -> item {
                     Box(
-                        modifier = Modifier.fillMaxWidth().padding(16.dp),
-                        contentAlignment = Alignment.Center
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        contentAlignment = Alignment.Center,
                     ) {
-                        LoadingIndicator(modifier = Modifier.size(40.dp))
+                        CircularProgressIndicator(size = 24.dp)
                     }
                 }
 
                 is LoadStateError -> item {
                     Box(
-                        modifier = Modifier.fillMaxWidth().padding(16.dp),
-                        contentAlignment = Alignment.Center
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        contentAlignment = Alignment.Center,
                     ) {
                         Text(
-                            text = placesLoadErrorMessage(append.error),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.error
+                            text = localizeLocationMessage(placesLoadErrorMessage(append.error)),
+                            style = MiuixTheme.textStyles.body2,
+                            color = MiuixTheme.colorScheme.error,
                         )
                     }
                 }
 
-                else -> {}
+                else -> Unit
             }
         }
     }
 }
 
-/**
- * The photographs view: each place as the card the list used before the redesign, its photograph
- * across the whole width. One column on a phone; the window decides how many fit on a tablet.
- */
 @Composable
 private fun PlacesPhotoGrid(
     pagingItems: LazyPagingItems<Location>,
+    collections: List<UltraSlimCollection>,
     onAdventureClick: (Location) -> Unit,
     onEditAdventure: (Location) -> Unit,
     onAddPhoto: (Location) -> Unit,
@@ -664,14 +705,15 @@ private fun PlacesPhotoGrid(
             columns = GridCells.Adaptive(minSize = 300.dp),
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 120.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             items(count = pagingItems.itemCount, key = pagingItems.itemKey { it.id }) { index ->
                 val adventure = pagingItems[index]
                 if (adventure != null) {
-                    AdventureItem(
+                    LocationPhotoCard(
                         location = adventure,
+                        collections = collections,
                         onClick = { onAdventureClick(adventure) },
                         onEdit = { onEditAdventure(adventure) },
                         onAddPhoto = { onAddPhoto(adventure) },
@@ -684,20 +726,32 @@ private fun PlacesPhotoGrid(
             }
             when (val append = pagingItems.loadState.append) {
                 is LoadStateLoading -> item(span = { GridItemSpan(maxLineSpan) }) {
-                    Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
-                        LoadingIndicator(modifier = Modifier.size(40.dp))
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        CircularProgressIndicator(size = 24.dp)
                     }
                 }
+
                 is LoadStateError -> item(span = { GridItemSpan(maxLineSpan) }) {
-                    Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
                         Text(
-                            text = placesLoadErrorMessage(append.error),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.error
+                            text = localizeLocationMessage(placesLoadErrorMessage(append.error)),
+                            style = MiuixTheme.textStyles.body2,
+                            color = MiuixTheme.colorScheme.error,
                         )
                     }
                 }
-                else -> {}
+
+                else -> Unit
             }
         }
     }
@@ -705,33 +759,42 @@ private fun PlacesPhotoGrid(
 
 @Composable
 private fun EmptyState() {
+    val colors = MiuixTheme.colorScheme
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .padding(32.dp),
-        contentAlignment = Alignment.Center
+            .padding(28.dp),
+        contentAlignment = Alignment.Center,
     ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            cornerRadius = 22.dp,
+            insideMargin = PaddingValues(24.dp),
         ) {
-            Icon(
-                imageVector = Icons.Default.Explore,
-                contentDescription = null,
-                modifier = Modifier.size(64.dp),
-                tint = MaterialTheme.colorScheme.primary
-            )
-            Text(
-                text = "暂无地点",
-                style = MaterialTheme.typography.headlineSmall,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            Text(
-                text = "点击 + 添加第一个地点——去过的地方，或计划要去的地方。",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center
-            )
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                LocationsIconBadge(
+                    icon = ChinaIcons.Location,
+                    size = 56.dp,
+                    iconSize = 28.dp,
+                    cornerRadius = 16.dp,
+                )
+                Text(
+                    text = "暂无地点",
+                    style = MiuixTheme.textStyles.title3,
+                    fontWeight = FontWeight.SemiBold,
+                    color = colors.onSurfaceContainer,
+                )
+                Text(
+                    text = "点击 + 添加第一个地点——去过的地方，或计划要去的地方。",
+                    style = MiuixTheme.textStyles.body2,
+                    color = colors.onSurfaceVariantSummary,
+                    textAlign = TextAlign.Center,
+                )
+            }
         }
     }
 }
@@ -739,37 +802,49 @@ private fun EmptyState() {
 @Composable
 private fun NoSearchResultsState(
     searchQuery: String,
-    hasFilters: Boolean
+    hasFilters: Boolean,
 ) {
+    val colors = MiuixTheme.colorScheme
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .padding(32.dp),
-        contentAlignment = Alignment.Center
+            .padding(28.dp),
+        contentAlignment = Alignment.Center,
     ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            cornerRadius = 22.dp,
+            insideMargin = PaddingValues(24.dp),
         ) {
-            Text(
-                text = when {
-                    searchQuery.isNotEmpty() && hasFilters -> "当前筛选条件下未找到“$searchQuery”的相关结果"
-                    searchQuery.isNotEmpty() -> "未找到“$searchQuery”的相关结果"
-                    else -> "当前筛选条件下暂无结果"
-                },
-                style = MaterialTheme.typography.headlineSmall,
-                color = MaterialTheme.colorScheme.onSurface,
-                textAlign = TextAlign.Center
-            )
-            Text(
-                text = when {
-                    hasFilters -> "试试调整筛选条件或搜索词"
-                    else -> "试试换个关键词搜索"
-                },
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center
-            )
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                LocationsIconBadge(
+                    icon = ChinaIcons.Search,
+                    size = 52.dp,
+                    iconSize = 24.dp,
+                    cornerRadius = 15.dp,
+                )
+                Text(
+                    text = when {
+                        searchQuery.isNotEmpty() && hasFilters -> "当前筛选条件下未找到“$searchQuery”的相关结果"
+                        searchQuery.isNotEmpty() -> "未找到“$searchQuery”的相关结果"
+                        else -> "当前筛选条件下暂无结果"
+                    },
+                    style = MiuixTheme.textStyles.title4,
+                    fontWeight = FontWeight.SemiBold,
+                    color = colors.onSurfaceContainer,
+                    textAlign = TextAlign.Center,
+                )
+                Text(
+                    text = if (hasFilters) "试试调整筛选条件或搜索词" else "试试换个关键词搜索",
+                    style = MiuixTheme.textStyles.body2,
+                    color = colors.onSurfaceVariantSummary,
+                    textAlign = TextAlign.Center,
+                )
+            }
         }
     }
 }

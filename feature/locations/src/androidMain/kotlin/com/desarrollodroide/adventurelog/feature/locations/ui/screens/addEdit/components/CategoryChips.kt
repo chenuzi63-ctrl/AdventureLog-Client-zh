@@ -8,20 +8,10 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -36,16 +26,19 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.desarrollodroide.adventurelog.core.model.Category
+import com.desarrollodroide.adventurelog.feature.locations.localizedCategoryDisplayName
+import com.desarrollodroide.adventurelog.feature.locations.ui.components.LocationsFilterPill
 import com.desarrollodroide.adventurelog.feature.locations.ui.components.categories.AddEditCategorySheet
+import com.desarrollodroide.adventurelog.feature.ui.icons.ChinaIcons
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
- * The place's category as the canvas draws it: every category a chip, the chosen one tonal with a
- * check, and a dashed "+ Category" at the end that creates one. One tap instead of a dropdown.
+ * 地点表单分类单选芯片组（纯 Miuix 0.9.4，保留 `General` → 「通用」映射与快捷新建分类）。
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -57,8 +50,8 @@ fun CategoryChips(
     modifier: Modifier = Modifier,
 ) {
     var adding by remember { mutableStateOf(false) }
-    // A category made here is made for this place: once the reloaded list has it, choose it.
     var justCreated by remember { mutableStateOf<String?>(null) }
+
     LaunchedEffect(categories, justCreated) {
         val name = justCreated ?: return@LaunchedEffect
         categories.firstOrNull { it.displayName == name }?.let {
@@ -66,82 +59,83 @@ fun CategoryChips(
             justCreated = null
         }
     }
+
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
             text = "分类",
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MiuixTheme.textStyles.footnote1,
+            fontWeight = FontWeight.Medium,
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
         )
-        // Pills, as the filter chips are; no row spacing on top of the chips' own touch margin.
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
             categories.forEach { category ->
                 val chosen = category.id == selectedCategory?.id
-                val displayName = category.displayName.takeUnless { it.equals("General", ignoreCase = true) } ?: "通用"
-                FilterChip(
+                val displayName = localizedCategoryDisplayName(category.displayName)
+                LocationsFilterPill(
+                    label = "${category.icon} $displayName".trim(),
                     selected = chosen,
+                    leadingIcon = if (chosen) ChinaIcons.Check else null,
                     onClick = { onCategorySelected(category) },
-                    label = { Text("${category.icon} $displayName".trim()) },
-                    leadingIcon = if (chosen) {
-                        { Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(FilterChipDefaults.IconSize)) }
-                    } else null,
-                    shape = CircleShape,
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
-                        selectedLabelColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                        selectedLeadingIconColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                    ),
-                    modifier = Modifier.semantics { role = Role.RadioButton },
+                    role = Role.RadioButton,
                 )
             }
             AddCategoryChip(onClick = { adding = true })
         }
     }
 
-    if (adding) {
-        AddEditCategorySheet(
-            category = null,
-            onDismiss = { adding = false },
-            onSave = { name, icon ->
-                justCreated = name
-                onAddCategory(name, icon)
-                adding = false
-            }
-        )
-    }
+    AddEditCategorySheet(
+        show = adding,
+        category = null,
+        onDismiss = { adding = false },
+        onSave = { name, icon ->
+            justCreated = name
+            onAddCategory(name, icon)
+            adding = false
+        },
+    )
 }
 
-/** "+ Category" on a dashed outline: something to make, not something to pick. */
+/** 虚线轮廓「+ 分类」按钮。 */
 @Composable
 private fun AddCategoryChip(onClick: () -> Unit) {
-    val outline = MaterialTheme.colorScheme.outline
+    val colors = MiuixTheme.colorScheme
+    val outline = colors.outline
     Box(
-        Modifier
-            // The same 48dp row the FilterChips take, so it sits on their line, not above it.
-            .minimumInteractiveComponentSize()
-            .height(32.dp)
+        modifier = Modifier
+            .heightIn(min = 36.dp)
             .clip(CircleShape)
             .drawBehind {
                 drawRoundRect(
                     color = outline,
                     cornerRadius = CornerRadius(size.height / 2),
                     style = Stroke(
-                        width = 1.5.dp.toPx(),
-                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx()))
-                    )
+                        width = 1.4.dp.toPx(),
+                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx())),
+                    ),
                 )
             }
             .clickable(onClickLabel = "创建分类", onClick = onClick)
-            .padding(horizontal = 12.dp),
+            .padding(horizontal = 13.dp, vertical = 7.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Icon(
+                imageVector = ChinaIcons.Add,
+                contentDescription = null,
+                tint = colors.onSurfaceVariantSummary,
+                modifier = Modifier.size(16.dp),
+            )
             Text(
-                "分类",
-                style = MaterialTheme.typography.labelLarge,
+                text = "分类",
+                style = MiuixTheme.textStyles.body2,
                 fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 4.dp),
+                color = colors.onSurfaceVariantSummary,
             )
         }
     }

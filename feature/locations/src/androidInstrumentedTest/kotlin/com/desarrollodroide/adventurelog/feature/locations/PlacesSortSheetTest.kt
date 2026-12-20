@@ -11,13 +11,11 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import com.desarrollodroide.adventurelog.core.model.SortDirection
 import com.desarrollodroide.adventurelog.feature.locations.model.LocationSortField
 import com.desarrollodroide.adventurelog.feature.locations.ui.screens.locationsList.PlacesSortSheet
+import com.desarrollodroide.adventurelog.feature.ui.theme.ChinaMiuixTheme
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import top.yukonga.miuix.kmp.basic.Scaffold
 
-/**
- * The sort sheet applies as it is tapped, and a new order starts the way it is read: picking Name
- * out of "newest first" gives A → Z, not Z → A.
- */
 @OptIn(ExperimentalTestApi::class)
 class PlacesSortSheetTest {
 
@@ -26,21 +24,25 @@ class PlacesSortSheetTest {
         var field by mutableStateOf(LocationSortField.UPDATED_AT)
         var direction by mutableStateOf(SortDirection.DESCENDING)
         setContent {
-            PlacesSortSheet(
-                sortField = field,
-                sortDirection = direction,
-                onChange = { f, d -> field = f; direction = d },
-                onDismiss = {},
-            )
+            ChinaMiuixTheme {
+                Scaffold {
+                    PlacesSortSheet(
+                        sortField = field,
+                        sortDirection = direction,
+                        onChange = { f, d -> field = f; direction = d },
+                        onDismiss = {},
+                    )
+                }
+            }
         }
 
-        onNodeWithText("Recently updated · Newest first").assertIsDisplayed()
+        onNodeWithText("最近更新 · 从新到旧").assertIsDisplayed()
 
-        onNodeWithText("Name").performClick()
+        onNodeWithText("名称").performClick()
         waitForIdle()
         assertEquals(LocationSortField.NAME, field)
         assertEquals(SortDirection.ASCENDING, direction)
-        onNodeWithText("Name · A → Z").assertIsDisplayed()
+        onNodeWithText("名称 · A → Z").assertIsDisplayed()
 
         onNodeWithText("Z → A").performClick()
         waitForIdle()

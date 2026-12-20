@@ -200,7 +200,7 @@ class AddEditAdventureViewModel(
                 if (category == null) {
                     _uiState.value = _uiState.value.copy(
                         isLoading = false,
-                        errorMessage = "Please select a category"
+                        errorMessage = "请选择分类"
                     )
                     return
                 }
@@ -343,7 +343,7 @@ class AddEditAdventureViewModel(
             if (imageBytes == null) {
                 _uiState.value = _uiState.value.copy(
                     isLoading = false,
-                    errorMessage = "Failed to read image file"
+                    errorMessage = "读取图片文件失败"
                 )
                 hasError = true
                 break
@@ -363,7 +363,7 @@ class AddEditAdventureViewModel(
                 is Either.Left -> {
                     _uiState.value = _uiState.value.copy(
                         isLoading = false,
-                        errorMessage = "Failed to upload image: $fileName"
+                        errorMessage = "上传图片失败：$fileName"
                     )
                     hasError = true
                 }
@@ -390,7 +390,7 @@ class AddEditAdventureViewModel(
     
     /** The server saves every new photo as an ordinary one, so the one badged "Primary" is asked for. */
     private suspend fun makePrimary(saved: ContentImage?) {
-        val result = if (saved == null) Either.Left("The place was saved, but the primary photo could not be changed.")
+        val result = if (saved == null) Either.Left("地点已保存，但设置封面图片失败。")
         else syncLocationImagesUseCase(existing = listOf(saved), keptIds = listOf(saved.id), primaryId = saved.id)
         // The place and the photo are saved: a warning, as for the visits.
         if (result is Either.Left) _uiState.value = _uiState.value.copy(errorMessage = result.value)
@@ -572,7 +572,7 @@ class AddEditAdventureViewModel(
             )) {
                 is Either.Left -> {
                     _uiState.value = _uiState.value.copy(
-                        errorMessage = "Failed to create category: ${result.value}"
+                        errorMessage = "创建分类失败：${result.value}"
                     )
                 }
                 is Either.Right -> {
