@@ -1,23 +1,36 @@
 package com.desarrollodroide.adventurelog.feature.map.ui.components
 
-import com.desarrollodroide.adventurelog.feature.ui.map.GeoBounds
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.material3.Button
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.*
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.desarrollodroide.adventurelog.core.model.Location
 import com.desarrollodroide.adventurelog.core.model.VisitedCity
 import com.desarrollodroide.adventurelog.core.model.VisitedRegion
+import com.desarrollodroide.adventurelog.feature.map.localizeMapMessage
+import com.desarrollodroide.adventurelog.feature.ui.icons.ChinaIcons
+import com.desarrollodroide.adventurelog.feature.ui.map.AppMapCamera
+import com.desarrollodroide.adventurelog.feature.ui.map.GeoBounds
+import com.desarrollodroide.adventurelog.feature.ui.map.MapMarker
+import com.desarrollodroide.adventurelog.feature.ui.map.rememberAppMapCamera
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun MapContent(
     locations: List<Location>,
@@ -33,45 +46,80 @@ fun MapContent(
     selectedId: String? = null,
     contentPadding: PaddingValues = PaddingValues(),
     onVisibleBoundsChanged: ((GeoBounds) -> Unit)? = null,
+    camera: AppMapCamera = rememberAppMapCamera(center = DefaultChinaCenter, zoom = DefaultChinaZoom),
+    extraMarkers: List<MapMarker> = emptyList(),
+    onBoundsComputed: ((GeoBounds?) -> Unit)? = null,
 ) {
+    val colors = MiuixTheme.colorScheme
     Box(
         modifier = modifier.fillMaxSize()
     ) {
         when {
             isLoading -> {
-                LoadingIndicator(
-                    modifier = Modifier.align(Alignment.Center).size(64.dp)
-                )
-            }
-            
-            error != null -> {
-                Column(
-                    modifier = Modifier
-                        .align(Alignment.Center)
-                        .padding(32.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
+                Card(
+                    modifier = Modifier.align(Alignment.Center),
+                    cornerRadius = 20.dp,
+                    insideMargin = PaddingValues(horizontal = 24.dp, vertical = 20.dp),
                 ) {
-                    Text(
-                        text = "加载地图数据失败",
-                        style = MaterialTheme.typography.headlineSmall,
-                        textAlign = TextAlign.Center
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        text = error,
-                        style = MaterialTheme.typography.bodyMedium,
-                        textAlign = TextAlign.Center,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(modifier = Modifier.height(16.dp))
-                    // Without this the map was a dead screen for the rest of the session: nothing
-                    // reloaded it, not even leaving the tab and coming back (measured).
-                    Button(onClick = onRetry) {
-                        Text("重试")
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        CircularProgressIndicator(size = 36.dp)
+                        Text(
+                            text = "正在加载地图数据...",
+                            style = MiuixTheme.textStyles.footnote1,
+                            color = colors.onSurfaceVariantSummary,
+                        )
                     }
                 }
             }
-            
+
+            error != null -> {
+                Card(
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .padding(horizontal = 24.dp)
+                        .widthIn(max = 360.dp),
+                    cornerRadius = 22.dp,
+                    insideMargin = PaddingValues(horizontal = 24.dp, vertical = 24.dp),
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        MapIconBadge(
+                            icon = ChinaIcons.Map,
+                            size = 48.dp,
+                            iconSize = 24.dp,
+                            cornerRadius = 14.dp,
+                            tint = colors.error,
+                            containerColor = colors.errorContainer.copy(alpha = 0.5f),
+                        )
+                        Spacer(modifier = Modifier.height(14.dp))
+                        Text(
+                            text = "加载地图数据失败",
+                            style = MiuixTheme.textStyles.title4,
+                            fontWeight = FontWeight.Bold,
+                            color = colors.onSurfaceContainer,
+                            textAlign = TextAlign.Center,
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = localizeMapMessage(error),
+                            style = MiuixTheme.textStyles.body2,
+                            textAlign = TextAlign.Center,
+                            color = colors.onSurfaceVariantSummary,
+                        )
+                        Spacer(modifier = Modifier.height(18.dp))
+                        TextButton(
+                            text = "重试",
+                            onClick = onRetry,
+                            colors = ButtonDefaults.textButtonColorsPrimary(),
+                        )
+                    }
+                }
+            }
+
             else -> {
                 // Edge to edge, as the canvas draws the Map tab: the controls float over it.
                 Box(Modifier.fillMaxSize()) {
@@ -87,6 +135,9 @@ fun MapContent(
                         contentPadding = contentPadding,
                         rounded = false,
                         onVisibleBoundsChanged = onVisibleBoundsChanged,
+                        camera = camera,
+                        extraMarkers = extraMarkers,
+                        onBoundsComputed = onBoundsComputed,
                     )
                 }
             }

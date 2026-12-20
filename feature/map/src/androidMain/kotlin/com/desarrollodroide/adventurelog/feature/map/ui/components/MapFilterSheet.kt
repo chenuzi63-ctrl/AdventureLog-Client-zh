@@ -1,39 +1,23 @@
 package com.desarrollodroide.adventurelog.feature.map.ui.components
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.LocationCity
-import androidx.compose.material.icons.filled.Map
-import androidx.compose.material.icons.filled.Schedule
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
-import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -41,17 +25,34 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import com.desarrollodroide.adventurelog.core.model.MapStyleOption
+import com.desarrollodroide.adventurelog.core.model.MapStyles
+import com.desarrollodroide.adventurelog.feature.map.localizedCategoryDisplayName
 import com.desarrollodroide.adventurelog.feature.map.ui.state.MapFilters
-import com.desarrollodroide.adventurelog.feature.ui.components.SegmentedListDefaults
-import com.desarrollodroide.adventurelog.feature.ui.theme.AdventureType
+import com.desarrollodroide.adventurelog.feature.ui.icons.ChinaIcons
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.CardDefaults
+import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
+import top.yukonga.miuix.kmp.basic.HorizontalDivider
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.Switch
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.overlay.OverlayBottomSheet
+import top.yukonga.miuix.kmp.squircle.squircleBackground
+import top.yukonga.miuix.kmp.squircle.squircleBorder
+import top.yukonga.miuix.kmp.squircle.squircleClip
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
- * What the map shows: categories as chips, then the four layers as one segmented block of
- * switches. Each flip applies at once, so the map behind already shows it.
+ * 地图视图、底图样式与图层筛选底部面板（纯 Miuix 0.9.4 `OverlayBottomSheet`）。
+ * 每次开关均实时作用于地图，同时支持一键切换高德标准图 / 高德卫星图 / OpenFreeMap 兜底底图。
  */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
 @Composable
 fun MapFilterSheet(
     filters: MapFilters,
@@ -62,134 +63,324 @@ fun MapFilterSheet(
     onToggleShowRegions: () -> Unit,
     onToggleShowCities: () -> Unit = {},
     onDismiss: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    show: Boolean = true,
+    activeMapStyleCode: String = MapStyles.DEFAULT,
+    isUpdatingMapStyle: Boolean = false,
+    onSelectMapStyle: ((String) -> Unit)? = null,
+    onClearFilters: (() -> Unit)? = null,
 ) {
-    val colors = MaterialTheme.colorScheme
-    ModalBottomSheet(
+    OverlayBottomSheet(
+        show = show,
+        title = "视图与图层",
         onDismissRequest = onDismiss,
+        insideMargin = DpSize(0.dp, 0.dp),
         modifier = modifier,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
     ) {
-        // No drag handle of its own: ModalBottomSheet draws one, and the sheet showed two
-        // stacked bars.
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 24.dp, end = 24.dp, bottom = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp)
-        ) {
-            // What is on, said under the title: it used to be a card of its own above the button.
-            val activeFilters = listOfNotNull(
-                "已去过".takeIf { filters.showVisited },
-                "计划去".takeIf { filters.showPlanned },
-                "地区".takeIf { filters.showRegions },
-                "城市".takeIf { filters.showCities },
-            )
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text("视图选项", style = AdventureType.display(34.sp))
-                Text(
-                    text = if (activeFilters.isEmpty()) "所有图层已关闭" else activeFilters.joinToString(" · "),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = if (activeFilters.isEmpty()) colors.onSurfaceVariant else colors.primary,
-                )
-            }
-
-            // Categories, as the web keeps them - with how many places each holds, so it is
-            // clear which are worth narrowing to.
-            if (categoryCounts.isNotEmpty()) {
-                SheetSection("分类") {
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        categoryCounts.forEach { (name, count) ->
-                            val on = name in filters.selectedCategories
-                            FilterChip(
-                                selected = on,
-                                onClick = { onToggleCategory(name) },
-                                label = { Text("$name ($count)") },
-                                leadingIcon = if (on) {
-                                    { Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(FilterChipDefaults.IconSize)) }
-                                } else null,
-                                shape = RoundedCornerShape(10.dp),
-                                colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = colors.secondaryContainer,
-                                    selectedLabelColor = colors.onSecondaryContainer,
-                                    selectedLeadingIconColor = colors.onSecondaryContainer,
-                                ),
-                            )
-                        }
-                    }
-                }
-            }
-
-            SheetSection("图层") {
-                Column(verticalArrangement = Arrangement.spacedBy(SegmentedListDefaults.Gap)) {
-                    LayerRow(
-                        icon = Icons.Default.CheckCircle,
-                        title = "已去过",
-                        count = filters.visitedCount,
-                        isSelected = filters.showVisited,
-                        onClick = onToggleVisited,
-                        accent = colors.primary,
-                        onAccent = colors.onPrimary,
-                        index = 0,
-                    )
-                    LayerRow(
-                        icon = Icons.Default.Schedule,
-                        title = "计划去",
-                        count = filters.plannedCount,
-                        isSelected = filters.showPlanned,
-                        onClick = onTogglePlanned,
-                        accent = colors.tertiary,
-                        onAccent = colors.onTertiary,
-                        index = 1,
-                    )
-                    LayerRow(
-                        icon = Icons.Default.Map,
-                        title = "已访地区",
-                        count = filters.regionCount,
-                        isSelected = filters.showRegions,
-                        onClick = onToggleShowRegions,
-                        accent = colors.secondary,
-                        onAccent = colors.onSecondary,
-                        index = 2,
-                    )
-                    LayerRow(
-                        icon = Icons.Default.LocationCity,
-                        title = "已访城市",
-                        count = filters.cityCount,
-                        isSelected = filters.showCities,
-                        onClick = onToggleShowCities,
-                        accent = colors.tertiary,
-                        onAccent = colors.onTertiary,
-                        index = 3,
-                    )
-                }
-            }
-
-            Button(
-                onClick = onDismiss,
-                shapes = ButtonDefaults.shapes(),
-                modifier = Modifier.fillMaxWidth().height(56.dp),
-            ) { Text("应用筛选") }
-        }
+        MapFilterSheetContent(
+            filters = filters,
+            categoryCounts = categoryCounts,
+            onToggleCategory = onToggleCategory,
+            onToggleVisited = onToggleVisited,
+            onTogglePlanned = onTogglePlanned,
+            onToggleShowRegions = onToggleShowRegions,
+            onToggleShowCities = onToggleShowCities,
+            onDismiss = onDismiss,
+            activeMapStyleCode = activeMapStyleCode,
+            isUpdatingMapStyle = isUpdatingMapStyle,
+            onSelectMapStyle = onSelectMapStyle,
+            onClearFilters = onClearFilters,
+        )
     }
 }
 
-/** A part of the sheet: its name in the label voice, then what it holds. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun SheetSection(title: String, content: @Composable () -> Unit) {
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+internal fun MapFilterSheetContent(
+    filters: MapFilters,
+    categoryCounts: List<Pair<String, Int>> = emptyList(),
+    onToggleCategory: (String) -> Unit = {},
+    onToggleVisited: () -> Unit,
+    onTogglePlanned: () -> Unit,
+    onToggleShowRegions: () -> Unit,
+    onToggleShowCities: () -> Unit = {},
+    onDismiss: () -> Unit,
+    activeMapStyleCode: String = MapStyles.DEFAULT,
+    isUpdatingMapStyle: Boolean = false,
+    onSelectMapStyle: ((String) -> Unit)? = null,
+    onClearFilters: (() -> Unit)? = null,
+) {
+    val colors = MiuixTheme.colorScheme
+    val activeFilters = listOfNotNull(
+        "已去过".takeIf { filters.showVisited },
+        "计划去".takeIf { filters.showPlanned },
+        "已访地区".takeIf { filters.showRegions },
+        "已访城市".takeIf { filters.showCities },
+    )
+    val canReset = filters.selectedCategories.isNotEmpty() ||
+        !filters.showVisited ||
+        !filters.showPlanned
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
+            .padding(start = 20.dp, end = 20.dp, bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(
+                text = if (activeFilters.isEmpty()) "所有图层已关闭" else "当前显示：${activeFilters.joinToString(" · ")}",
+                style = MiuixTheme.textStyles.footnote1,
+                color = if (activeFilters.isEmpty()) colors.onSurfaceVariantSummary else colors.primary,
+                modifier = Modifier.weight(1f),
+            )
+            if (onClearFilters != null && canReset) {
+                TextButton(
+                    text = "重置筛选",
+                    onClick = onClearFilters,
+                    colors = ButtonDefaults.textButtonColors(),
+                    insideMargin = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                    minHeight = 32.dp,
+                )
+            }
+        }
+
+        if (onSelectMapStyle != null) {
+            SheetSection(title = "底图样式") {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    MapStyles.options.forEach { option ->
+                        val selected = option.code == activeMapStyleCode
+                        BasemapOptionCard(
+                            option = option,
+                            selected = selected,
+                            loading = selected && isUpdatingMapStyle,
+                            onClick = { onSelectMapStyle(option.code) },
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+            }
+        }
+
+        if (categoryCounts.isNotEmpty()) {
+            SheetSection(title = "按分类筛选") {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    categoryCounts.forEach { (name, count) ->
+                        val selected = name in filters.selectedCategories
+                        CategoryChip(
+                            label = "${localizedCategoryDisplayName(name)} ($count)",
+                            selected = selected,
+                            onClick = { onToggleCategory(name) },
+                        )
+                    }
+                }
+            }
+        }
+
+        SheetSection(title = "地图图层") {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                cornerRadius = 18.dp,
+                insideMargin = PaddingValues(0.dp),
+                colors = CardDefaults.defaultColors(color = colors.surfaceContainerHigh),
+            ) {
+                LayerRow(
+                    icon = ChinaIcons.Ok,
+                    title = "已去过",
+                    count = filters.visitedCount,
+                    isSelected = filters.showVisited,
+                    onClick = onToggleVisited,
+                    accent = colors.primary,
+                )
+                HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
+                LayerRow(
+                    icon = ChinaIcons.Timer,
+                    title = "计划去",
+                    count = filters.plannedCount,
+                    isSelected = filters.showPlanned,
+                    onClick = onTogglePlanned,
+                    accent = Color(0xFFE8821A),
+                )
+                HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
+                LayerRow(
+                    icon = ChinaIcons.Map,
+                    title = "已访地区",
+                    count = filters.regionCount,
+                    isSelected = filters.showRegions,
+                    onClick = onToggleShowRegions,
+                    accent = Color(0xFF1FA85A),
+                )
+                HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
+                LayerRow(
+                    icon = ChinaIcons.Location,
+                    title = "已访城市",
+                    count = filters.cityCount,
+                    isSelected = filters.showCities,
+                    onClick = onToggleShowCities,
+                    accent = Color(0xFF7A5CFF),
+                )
+            }
+        }
+
+        TextButton(
+            text = "应用筛选",
+            onClick = onDismiss,
+            colors = ButtonDefaults.textButtonColorsPrimary(),
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+}
+
+@Composable
+private fun SheetSection(
+    title: String,
+    content: @Composable () -> Unit,
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Text(
+            text = title,
+            style = MiuixTheme.textStyles.footnote1,
+            fontWeight = FontWeight.SemiBold,
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+        )
         content()
     }
 }
 
-private const val LAYER_COUNT = 4
+@Composable
+private fun BasemapOptionCard(
+    option: MapStyleOption,
+    selected: Boolean,
+    loading: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = MiuixTheme.colorScheme
+    val bg by animateColorAsState(
+        targetValue = if (selected) colors.primaryContainer else colors.surfaceContainerHigh,
+        label = "basemapBg",
+    )
+    val borderColor by animateColorAsState(
+        targetValue = if (selected) colors.primary else Color.Transparent,
+        label = "basemapBorder",
+    )
+    Column(
+        modifier = modifier
+            .squircleClip(14.dp)
+            .squircleBackground(color = bg, cornerRadius = 14.dp)
+            .squircleBorder(width = if (selected) 1.5.dp else 0.dp, color = borderColor, cornerRadius = 14.dp)
+            .clickable(role = Role.RadioButton, onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalAlignment = Alignment.Start,
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Box(
+                modifier = Modifier
+                    .squircleBackground(
+                        color = if (selected) colors.primary.copy(alpha = 0.18f) else colors.secondaryContainer,
+                        cornerRadius = 6.dp,
+                    )
+                    .padding(horizontal = 6.dp, vertical = 2.dp),
+            ) {
+                Text(
+                    text = option.group,
+                    style = MiuixTheme.textStyles.footnote2,
+                    fontWeight = FontWeight.Medium,
+                    color = if (selected) colors.primary else colors.onSurfaceVariantSummary,
+                )
+            }
+            if (loading) {
+                CircularProgressIndicator(size = 14.dp)
+            } else if (selected) {
+                Icon(
+                    imageVector = ChinaIcons.Ok,
+                    contentDescription = "已选底图",
+                    tint = colors.primary,
+                    modifier = Modifier.size(16.dp),
+                )
+            }
+        }
+        Text(
+            text = option.label,
+            style = MiuixTheme.textStyles.body2,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+            color = if (selected) colors.onPrimaryContainer else colors.onSurfaceContainer,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun CategoryChip(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    val colors = MiuixTheme.colorScheme
+    val bg by animateColorAsState(
+        targetValue = if (selected) colors.primaryContainer else colors.surfaceContainerHigh,
+        label = "chipBg",
+    )
+    val fg by animateColorAsState(
+        targetValue = if (selected) colors.onPrimaryContainer else colors.onSurfaceContainer,
+        label = "chipFg",
+    )
+    Row(
+        modifier = Modifier
+            .squircleClip(12.dp)
+            .squircleBackground(color = bg, cornerRadius = 12.dp)
+            .then(
+                if (selected) {
+                    Modifier.squircleBorder(width = 1.dp, color = colors.primary.copy(alpha = 0.45f), cornerRadius = 12.dp)
+                } else {
+                    Modifier
+                },
+            )
+            .toggleable(value = selected, role = Role.Checkbox, onValueChange = { onClick() })
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (selected) {
+            Icon(
+                imageVector = ChinaIcons.Check,
+                contentDescription = null,
+                tint = colors.primary,
+                modifier = Modifier.size(15.dp),
+            )
+            Spacer(Modifier.width(5.dp))
+        }
+        Text(
+            text = label,
+            style = MiuixTheme.textStyles.body2,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+            color = fg,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
 @Composable
 private fun LayerRow(
     icon: ImageVector,
@@ -198,55 +389,49 @@ private fun LayerRow(
     isSelected: Boolean,
     onClick: () -> Unit,
     accent: Color,
-    onAccent: Color,
-    index: Int,
 ) {
-    val colors = MaterialTheme.colorScheme
-    val effects = MaterialTheme.motionScheme.fastEffectsSpec<Color>()
-    // The square takes the layer's own colour when it is on: the colour it has on the map.
-    val badge by animateColorAsState(if (isSelected) accent else colors.surfaceContainerHighest, effects, label = "badge")
-    val badgeContent by animateColorAsState(if (isSelected) onAccent else colors.onSurfaceVariant, effects, label = "badgeContent")
+    val colors = MiuixTheme.colorScheme
+    val badgeBg by animateColorAsState(
+        targetValue = if (isSelected) accent else colors.surfaceContainerHighest,
+        label = "layerBadgeBg",
+    )
+    val badgeFg by animateColorAsState(
+        targetValue = if (isSelected) Color.White else colors.onSurfaceVariantActions,
+        label = "layerBadgeFg",
+    )
 
-    Surface(
-        shape = SegmentedListDefaults.shapeFor(index, LAYER_COUNT),
-        color = colors.surfaceContainerHigh,
-        modifier = Modifier.fillMaxWidth(),
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .toggleable(value = isSelected, role = Role.Switch, onValueChange = { onClick() })
+            .heightIn(min = 60.dp)
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        // A layer is on or off, so the row is a switch: it says so to a screen reader, and the tick
-        // that used to lead the row no longer sits beside the Visited layer's own tick icon (QA 06,
-        // screenshot: "✓ ✓ Visited").
-        Row(
-            Modifier
-                .toggleable(value = isSelected, role = Role.Switch, onValueChange = { onClick() })
-                .heightIn(min = 64.dp)
-                .padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            Surface(shape = RoundedCornerShape(12.dp), color = badge, contentColor = badgeContent, modifier = Modifier.size(40.dp)) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(icon, contentDescription = null, modifier = Modifier.size(22.dp))
-                }
-            }
+        MapIconBadge(
+            icon = icon,
+            tint = badgeFg,
+            containerColor = badgeBg,
+        )
+        Text(
+            text = title,
+            style = MiuixTheme.textStyles.body1,
+            fontWeight = FontWeight.Medium,
+            color = colors.onSurfaceContainer,
+            modifier = Modifier.weight(1f),
+        )
+        if (count > 0) {
             Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.weight(1f)
-            )
-            if (count > 0) {
-                Text(
-                    text = count.toString(),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = colors.onSurfaceVariant
-                )
-            }
-            Switch(
-                checked = isSelected,
-                onCheckedChange = null,
-                thumbContent = if (isSelected) {
-                    { Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(SwitchDefaults.IconSize)) }
-                } else null,
+                text = count.toString(),
+                style = MiuixTheme.textStyles.footnote1,
+                fontWeight = FontWeight.Medium,
+                color = colors.onSurfaceVariantSummary,
             )
         }
+        Switch(
+            checked = isSelected,
+            onCheckedChange = null,
+        )
     }
 }

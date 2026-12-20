@@ -10,15 +10,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Place
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialShapes
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -26,15 +19,18 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.desarrollodroide.adventurelog.feature.ui.theme.AdventureType
+import com.desarrollodroide.adventurelog.feature.ui.icons.ChinaIcons
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
- * A place on the map as the canvas draws it: a rounded square on a short point, inked in the
- * primary colour once visited and outlined while only planned, with the category's emoji inside.
- * The one tapped grows into a dark label with its name.
+ * 地图地点标点（纯 Miuix 0.9.4 HyperOS 超椭圆标点风格）：
+ * 已去过使用主题强调色填充，计划去使用浅底描边；选中态展开为高对比度名称胶囊。
  */
 @Composable
 internal fun ExpressivePin(
@@ -44,14 +40,16 @@ internal fun ExpressivePin(
     selected: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    val colors = MaterialTheme.colorScheme
+    val colors = MiuixTheme.colorScheme
     if (selected) {
+        val capsuleBg = colors.onSurface
+        val capsuleFg = colors.surface
         Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
             Row(
                 Modifier
                     .shadow(6.dp, RoundedCornerShape(16.dp))
                     .clip(RoundedCornerShape(16.dp))
-                    .background(colors.inverseSurface)
+                    .background(capsuleBg)
                     .height(44.dp)
                     .padding(start = 7.dp, end = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -63,20 +61,23 @@ internal fun ExpressivePin(
                         .clip(RoundedCornerShape(10.dp))
                         .background(colors.primaryContainer),
                     contentAlignment = Alignment.Center,
-                ) { PinGlyph(emoji, colors.onPrimaryContainer, 16) }
+                ) {
+                    PinGlyph(emoji, colors.onPrimaryContainer, 16)
+                }
                 Text(
                     text = name,
-                    style = AdventureType.display(18.sp),
-                    color = colors.inverseOnSurface,
+                    style = MiuixTheme.textStyles.body1,
+                    fontWeight = FontWeight.Bold,
+                    color = capsuleFg,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            PinPoint(colors.inverseSurface)
+            PinPoint(capsuleBg)
         }
         return
     }
-    val fill = if (visited) colors.primary else colors.surfaceContainerLowest
+    val fill = if (visited) colors.primary else colors.surfaceContainer
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
             Modifier
@@ -86,7 +87,9 @@ internal fun ExpressivePin(
                 .background(fill)
                 .then(if (visited) Modifier else Modifier.border(2.dp, colors.primary, RoundedCornerShape(14.dp))),
             contentAlignment = Alignment.Center,
-        ) { PinGlyph(emoji, if (visited) colors.onPrimary else colors.primary, 18) }
+        ) {
+            PinGlyph(emoji, if (visited) colors.onPrimary else colors.primary, 18)
+        }
         PinPoint(if (visited) fill else colors.primary)
     }
 }
@@ -96,11 +99,16 @@ private fun PinGlyph(emoji: String?, tint: Color, sizeSp: Int) {
     if (!emoji.isNullOrBlank()) {
         Text(emoji, fontSize = sizeSp.sp)
     } else {
-        Icon(Icons.Default.Place, contentDescription = null, tint = tint, modifier = Modifier.size((sizeSp + 4).dp))
+        Icon(
+            imageVector = ChinaIcons.Location,
+            contentDescription = null,
+            tint = tint,
+            modifier = Modifier.size((sizeSp + 4).dp),
+        )
     }
 }
 
-/** The short point under a pin, where it touches the map. */
+/** 标点底部指示小尖角。 */
 @Composable
 private fun PinPoint(color: Color) {
     Box(
@@ -113,37 +121,37 @@ private fun PinPoint(color: Color) {
 }
 
 /**
- * How many places are stacked at this point: the count in the condensed display face, inside one
- * of Material's expressive shapes ringed in white so it stands off any map. Grows with the count.
+ * 地图聚合气泡（纯 Miuix 0.9.4 风格）：外层白边保证在标准图与卫星图上均清晰可辨。
  */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun ExpressiveClusterBubble(count: Int, modifier: Modifier = Modifier) {
-    val colors = MaterialTheme.colorScheme
+    val colors = MiuixTheme.colorScheme
     val size = when {
-        count >= 100 -> 64.dp
-        count >= 25 -> 56.dp
-        else -> 50.dp
+        count >= 100 -> 60.dp
+        count >= 25 -> 52.dp
+        else -> 46.dp
     }
-    val shape = MaterialShapes.Cookie9Sided.toShape()
     Box(
         modifier
+            .shadow(4.dp, CircleShape)
             .size(size + 6.dp)
-            .clip(shape)
+            .clip(CircleShape)
             .background(Color.White),
         contentAlignment = Alignment.Center,
     ) {
         Box(
             Modifier
                 .size(size)
-                .clip(shape)
-                .background(colors.primaryContainer),
+                .clip(CircleShape)
+                .background(colors.primary),
             contentAlignment = Alignment.Center,
         ) {
             Text(
                 text = count.toString(),
-                style = AdventureType.display(if (count >= 100) 20.sp else 24.sp),
-                color = colors.onPrimaryContainer,
+                style = MiuixTheme.textStyles.title4,
+                fontWeight = FontWeight.Bold,
+                fontSize = if (count >= 100) 16.sp else 19.sp,
+                color = colors.onPrimary,
             )
         }
     }

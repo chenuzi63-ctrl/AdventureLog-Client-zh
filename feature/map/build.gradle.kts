@@ -17,6 +17,7 @@ kotlin {
             implementation(libs.androidx.lifecycle.viewmodel)
             implementation(libs.androidx.lifecycle.viewmodel.savedstate)
             implementation(libs.kotlinx.datetime)
+            implementation(libs.kotlinx.serialization.json)
         }
         
         commonTest.dependencies {
@@ -40,6 +41,7 @@ kotlin {
             implementation(libs.compose.ui.test.manifest)
         }
         androidMain.dependencies {
+            implementation(libs.koin.compose)
             implementation(libs.koin.composeVM)
             implementation(libs.navigation.compose)
             implementation(libs.androidx.lifecycle.viewmodelCompose)
