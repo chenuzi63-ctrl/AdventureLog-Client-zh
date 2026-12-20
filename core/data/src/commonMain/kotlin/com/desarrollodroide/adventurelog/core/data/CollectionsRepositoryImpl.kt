@@ -6,6 +6,7 @@ import app.cash.paging.PagingConfig
 import app.cash.paging.PagingData
 import com.desarrollodroide.adventurelog.core.common.ApiResponse
 import com.desarrollodroide.adventurelog.core.common.Either
+import com.desarrollodroide.adventurelog.core.data.cache.OfflineSnapshotCache
 import com.desarrollodroide.adventurelog.core.data.paging.CollectionsPagingSource
 import com.desarrollodroide.adventurelog.core.domain.repository.CollectionsRepository
 import com.desarrollodroide.adventurelog.core.model.Collection
@@ -15,7 +16,9 @@ import com.desarrollodroide.adventurelog.core.model.UltraSlimCollection
 import com.desarrollodroide.adventurelog.core.model.toUltraSlimCollection
 import com.desarrollodroide.adventurelog.core.network.datasource.AdventureLogNetwork
 import com.desarrollodroide.adventurelog.core.network.ktor.HttpException
+import com.desarrollodroide.adventurelog.core.network.model.response.CollectionDTO
 import com.desarrollodroide.adventurelog.core.network.model.response.toDomainModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -33,7 +36,8 @@ import com.desarrollodroide.adventurelog.core.model.Lodging
 private val logger = Logger.withTag("CollectionsRepositoryImpl")
 
 class CollectionsRepositoryImpl(
-    private val networkDataSource: AdventureLogNetwork
+    private val networkDataSource: AdventureLogNetwork,
+    private val snapshotCache: OfflineSnapshotCache? = null,
 ) : CollectionsRepository, AccountDataCache {
 
     private val _collectionsFlow = MutableStateFlow<List<UltraSlimCollection>>(emptyList())
@@ -45,6 +49,7 @@ class CollectionsRepositoryImpl(
     override suspend fun clearAccountData() {
         _collectionsFlow.value = emptyList()
         _version.value++
+        snapshotCache?.clearAll()
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -141,9 +146,15 @@ class CollectionsRepositoryImpl(
     }
 
     override suspend fun getCollection(collectionId: String): Either<ApiResponse, Collection> {
-        return try {
-            val collection = networkDataSource.getCollectionDetail(collectionId).toDomainModel()
-            Either.Right(collection)
+        val cacheKey = tripDetailCacheKey(collectionId)
+        val result: Either<ApiResponse, Collection> = try {
+            val dto = networkDataSource.getCollectionDetail(collectionId)
+            if (cacheKey != null) {
+                snapshotCache?.put(cacheKey, dto, CollectionDTO.serializer())
+            }
+            Either.Right(dto.toDomainModel())
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: HttpException) {
             logger.e { "HTTP Error during getCollection: ${e.code}" }
             when (e.code) {
@@ -158,6 +169,19 @@ class CollectionsRepositoryImpl(
             logger.e { "Unexpected error during getCollection: ${e.message}" }
             Either.Left(ApiResponse.HttpError)
         }
+
+        if (
+            result is Either.Left &&
+            (result.value == ApiResponse.IOException || result.value == ApiResponse.HttpError) &&
+            cacheKey != null
+        ) {
+            val cached = snapshotCache?.get(cacheKey, CollectionDTO.serializer(), ttlMs = null)
+            if (cached != null) {
+                logger.w { "Falling back to offline trip detail snapshot for key=$cacheKey" }
+                return Either.Right(cached.toDomainModel())
+            }
+        }
+        return result
     }
 
     override suspend fun createCollection(
@@ -511,5 +535,10 @@ class CollectionsRepositoryImpl(
             logger.e { "Unexpected error on a note call: ${e.message}" }
             Either.Left(ApiResponse.HttpError)
         }
+    }
+
+    companion object {
+        fun tripDetailCacheKey(collectionId: String): String? =
+            collectionId.trim().takeIf { it.isNotEmpty() }?.let { "trip_detail_$it" }
     }
 }

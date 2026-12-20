@@ -31,6 +31,8 @@ import com.desarrollodroide.adventurelog.core.network.model.china.ChinaHomeDashb
 import com.desarrollodroide.adventurelog.core.network.model.china.ChinaPackingTemplatesResponseDTO
 import com.desarrollodroide.adventurelog.core.network.model.china.ChinaWeatherResponseDTO
 import com.desarrollodroide.adventurelog.core.network.model.china.FootprintSummaryDTO
+import com.desarrollodroide.adventurelog.core.network.model.china.TripBudgetSummaryDTO
+import com.desarrollodroide.adventurelog.core.network.model.china.TripExpenseListResponseDTO
 import com.desarrollodroide.adventurelog.core.network.model.china.toDomain
 import com.desarrollodroide.adventurelog.core.network.model.china.toDto
 import com.desarrollodroide.adventurelog.core.network.model.china.toJsonObject
@@ -184,9 +186,30 @@ class ChinaRepositoryImpl(
 
     override suspend fun getTripBudget(tripId: String): Either<ApiResponse, TripBudgetSummary> =
         withContext(ioDispatcher) {
-            safeCall("getTripBudget") {
-                chinaApi.getTripBudget(tripId).toDomain()
+            val cacheKey = tripBudgetCacheKey(tripId)
+            val result = safeCall("getTripBudget") {
+                val dto = chinaApi.getTripBudget(tripId)
+                if (cacheKey != null) {
+                    snapshotCache?.put(
+                        cacheKey,
+                        dto,
+                        TripBudgetSummaryDTO.serializer(),
+                    )
+                }
+                dto.toDomain()
             }
+            if (result is Either.Left && result.value.isDegradableToCache() && cacheKey != null) {
+                val cached = snapshotCache?.get(
+                    cacheKey,
+                    TripBudgetSummaryDTO.serializer(),
+                    ttlMs = null,
+                )
+                if (cached != null) {
+                    logger.w { "Falling back to offline trip budget snapshot for key=$cacheKey" }
+                    return@withContext Either.Right(cached.toDomain())
+                }
+            }
+            result
         }
 
     override suspend fun patchTripBudget(
@@ -200,9 +223,30 @@ class ChinaRepositoryImpl(
 
     override suspend fun getTripExpenses(tripId: String): Either<ApiResponse, List<TripExpense>> =
         withContext(ioDispatcher) {
-            safeCall("getTripExpenses") {
-                chinaApi.getTripExpenses(tripId).toDomain()
+            val cacheKey = tripExpensesCacheKey(tripId)
+            val result = safeCall("getTripExpenses") {
+                val dto = chinaApi.getTripExpenses(tripId)
+                if (cacheKey != null) {
+                    snapshotCache?.put(
+                        cacheKey,
+                        dto,
+                        TripExpenseListResponseDTO.serializer(),
+                    )
+                }
+                dto.toDomain()
             }
+            if (result is Either.Left && result.value.isDegradableToCache() && cacheKey != null) {
+                val cached = snapshotCache?.get(
+                    cacheKey,
+                    TripExpenseListResponseDTO.serializer(),
+                    ttlMs = null,
+                )
+                if (cached != null) {
+                    logger.w { "Falling back to offline trip expenses snapshot for key=$cacheKey" }
+                    return@withContext Either.Right(cached.toDomain())
+                }
+            }
+            result
         }
 
     override suspend fun createTripExpense(
@@ -343,6 +387,12 @@ class ChinaRepositoryImpl(
         const val FOOTPRINT_SUMMARY_KEY: String = "footprint_summary"
         const val WEATHER_CACHE_TTL_MS: Long = 30L * 60L * 1000L
         const val PACKING_TEMPLATES_TTL_MS: Long = 24L * 60L * 60L * 1000L
+
+        fun tripBudgetCacheKey(tripId: String): String? =
+            tripId.trim().takeIf { it.isNotEmpty() }?.let { "trip_budget_$it" }
+
+        fun tripExpensesCacheKey(tripId: String): String? =
+            tripId.trim().takeIf { it.isNotEmpty() }?.let { "trip_expenses_$it" }
 
         internal fun weatherCacheKey(adcode: String?, city: String?): String? {
             val cleanAdcode = adcode?.trim()?.takeIf { it.isNotEmpty() }

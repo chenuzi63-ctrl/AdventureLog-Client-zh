@@ -109,7 +109,10 @@ val dataModule = module {
         AdventuresRepositoryImpl(networkDataSource = get())
     } binds arrayOf(LocationsRepository::class, AccountDataCache::class)
     single {
-        CollectionsRepositoryImpl(networkDataSource = get())
+        CollectionsRepositoryImpl(
+            networkDataSource = get(),
+            snapshotCache = getOrNull(),
+        )
     } binds arrayOf(CollectionsRepository::class, AccountDataCache::class)
     single<CategoriesRepository> {
         CategoriesRepositoryImpl(networkDataSource = get())

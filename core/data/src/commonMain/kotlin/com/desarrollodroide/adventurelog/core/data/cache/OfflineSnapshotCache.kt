@@ -2,6 +2,8 @@ package com.desarrollodroide.adventurelog.core.data.cache
 
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
@@ -48,6 +50,16 @@ data class OfflineSnapshot<T>(
 }
 
 /**
+ * Point-in-time probe captured before a repository call so callers can deterministically detect
+ * whether an offline snapshot fallback was served without modifying repository return types.
+ */
+data class SnapshotProbe(
+    val safeKey: String?,
+    val hadSnapshot: Boolean,
+    val writeCount: Long,
+)
+
+/**
  * Lightweight local JSON snapshot cache for weak-network / offline resilience.
  *
  * Supports atomic write, read, TTL expiration checks, and key/global clearing for keys such as
@@ -61,6 +73,8 @@ class OfflineSnapshotCache(
     private val clock: () -> Long = { currentEpochMillis() },
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
+    private val writeCountsMutex = Mutex()
+    private val writeCounts = mutableMapOf<String, Long>()
 
     /**
      * Atomically persists [value] under [key] stamped with the current epoch time.
@@ -73,6 +87,9 @@ class OfflineSnapshotCache(
                 val snapshot = OfflineSnapshot(data = value, savedAtEpochMs = clock())
                 val encoded = json.encodeToString(OfflineSnapshot.serializer(serializer), snapshot)
                 store.writeTextAtomically(safeKey, encoded)
+                writeCountsMutex.withLock {
+                    writeCounts[safeKey] = (writeCounts[safeKey] ?: 0L) + 1L
+                }
                 true
             } catch (_: Exception) {
                 false
@@ -154,7 +171,11 @@ class OfflineSnapshotCache(
         val safeKey = sanitizeSnapshotKey(key) ?: return false
         return withContext(ioDispatcher) {
             try {
-                store.delete(safeKey)
+                val deleted = store.delete(safeKey)
+                writeCountsMutex.withLock {
+                    writeCounts.remove(safeKey)
+                }
+                deleted
             } catch (_: Exception) {
                 false
             }
@@ -175,6 +196,46 @@ class OfflineSnapshotCache(
                 store.deleteAll()
             } catch (_: Exception) {
                 // Swallow IO errors to keep offline cache teardown crash-free.
+            } finally {
+                writeCountsMutex.withLock {
+                    writeCounts.clear()
+                }
+            }
+        }
+    }
+
+    /**
+     * Captures whether [key] currently has a persisted snapshot and its monotonic write count
+     * before executing a network-first repository read.
+     */
+    suspend fun probe(key: String): SnapshotProbe {
+        val safeKey = sanitizeSnapshotKey(key)
+            ?: return SnapshotProbe(safeKey = null, hadSnapshot = false, writeCount = 0L)
+        return withContext(ioDispatcher) {
+            val exists = try {
+                store.readText(safeKey) != null
+            } catch (_: Exception) {
+                false
+            }
+            val count = writeCountsMutex.withLock { writeCounts[safeKey] ?: 0L }
+            SnapshotProbe(safeKey = safeKey, hadSnapshot = exists, writeCount = count)
+        }
+    }
+
+    /**
+     * Returns `true` if a network-first read succeeded without refreshing [before]'s snapshot
+     * (meaning the pre-existing offline snapshot was served as a fallback).
+     */
+    suspend fun didFallbackToSnapshot(before: SnapshotProbe): Boolean {
+        val safeKey = before.safeKey ?: return false
+        if (!before.hadSnapshot) return false
+        val currentCount = writeCountsMutex.withLock { writeCounts[safeKey] ?: 0L }
+        if (currentCount != before.writeCount) return false
+        return withContext(ioDispatcher) {
+            try {
+                store.readText(safeKey) != null
+            } catch (_: Exception) {
+                false
             }
         }
     }
