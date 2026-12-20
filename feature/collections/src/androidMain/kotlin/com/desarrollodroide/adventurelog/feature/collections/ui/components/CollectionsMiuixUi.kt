@@ -1472,12 +1472,12 @@ private fun List<MarkdownSpan>.toMiuixAnnotated(): AnnotatedString {
  */
 @Composable
 internal fun CollectionsRatingBar(
-    rating: Float,
-    onRatingChanged: (Float) -> Unit,
+    rating: Int,
+    onRatingChanged: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = MiuixTheme.colorScheme
-    val current = rating.toInt().coerceIn(0, 5)
+    val current = rating.coerceIn(0, 5)
     Column(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -1495,7 +1495,7 @@ internal fun CollectionsRatingBar(
             (1..5).forEach { star ->
                 val filled = star <= current
                 IconButton(
-                    onClick = { onRatingChanged(if (current == star) 0f else star.toFloat()) },
+                    onClick = { onRatingChanged(if (current == star) 0 else star) },
                     backgroundColor = if (filled) colors.primaryContainer else colors.surfaceContainerHigh,
                     cornerRadius = 12.dp,
                     minWidth = 42.dp,
