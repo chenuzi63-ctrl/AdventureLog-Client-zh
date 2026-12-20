@@ -1,135 +1,97 @@
 package com.desarrollodroide.adventurelog.feature.collections.ui.screens
 
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.runtime.rememberCoroutineScope
-import kotlinx.coroutines.launch
-import androidx.compose.foundation.clickable
-import androidx.compose.runtime.saveable.rememberSaveable
-import com.desarrollodroide.adventurelog.core.model.MarkdownBlock
-import com.desarrollodroide.adventurelog.core.model.parseMarkdown
-import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.*
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.DeleteOutline
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material3.*
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledIconButton
-import androidx.compose.material3.FilledTonalIconButton
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.LinearWavyProgressIndicator
-import androidx.compose.material3.Surface
-import androidx.compose.runtime.*
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import coil3.compose.rememberAsyncImagePainter
-import com.desarrollodroide.adventurelog.core.model.Checklist
-import com.desarrollodroide.adventurelog.core.model.Collection
-import com.desarrollodroide.adventurelog.core.model.Location
-import com.desarrollodroide.adventurelog.core.model.Lodging
-import com.desarrollodroide.adventurelog.core.model.Note
-import com.desarrollodroide.adventurelog.core.model.Recommendation
-import com.desarrollodroide.adventurelog.core.model.RecommendationCategory
-import com.desarrollodroide.adventurelog.core.model.Transportation
-import com.desarrollodroide.adventurelog.core.model.ownedBy
-import com.desarrollodroide.adventurelog.feature.collections.ui.components.AddToCollectionMenu
-import com.desarrollodroide.adventurelog.feature.collections.ui.components.CollectionTab
-import com.desarrollodroide.adventurelog.feature.collections.ui.components.CollectionView
-import com.desarrollodroide.adventurelog.feature.collections.ui.components.CollectionViewSwitcher
-import com.desarrollodroide.adventurelog.feature.collections.ui.components.CollectionsTabs
-import com.desarrollodroide.adventurelog.feature.collections.ui.components.ItineraryItemPicker
-import com.desarrollodroide.adventurelog.feature.collections.ui.state.plannedByDays
-import com.desarrollodroide.adventurelog.feature.collections.ui.components.arrowDates
-import com.desarrollodroide.adventurelog.feature.collections.ui.components.collectionMoment
-import com.desarrollodroide.adventurelog.feature.collections.ui.components.ticketDateRange
-import com.desarrollodroide.adventurelog.feature.collections.ui.components.ticketStub
-import com.desarrollodroide.adventurelog.feature.collections.ui.state.agenda
-import com.desarrollodroide.adventurelog.feature.collections.ui.state.itinerary
-import com.desarrollodroide.adventurelog.feature.collections.ui.state.stats
-import com.desarrollodroide.adventurelog.feature.collections.ui.state.summary
-import com.desarrollodroide.adventurelog.feature.collections.ui.views.CollectionCalendarView
-import com.desarrollodroide.adventurelog.feature.collections.ui.views.CollectionItineraryView
-import com.desarrollodroide.adventurelog.feature.collections.ui.views.TripDayActions
-import com.desarrollodroide.adventurelog.feature.collections.ui.views.addLabel
-import com.desarrollodroide.adventurelog.feature.collections.ui.state.firstDay
-import com.desarrollodroide.adventurelog.feature.collections.ui.views.CollectionMapView
-import com.desarrollodroide.adventurelog.feature.collections.ui.views.CollectionRecommendationsView
-import com.desarrollodroide.adventurelog.feature.collections.ui.views.CollectionStatsView
-import com.desarrollodroide.adventurelog.feature.collections.viewmodel.CollectionDetailViewModel
-import com.desarrollodroide.adventurelog.feature.collections.viewmodel.DeleteState
-import com.desarrollodroide.adventurelog.feature.collections.viewmodel.RecommendationsUiState
-import com.desarrollodroide.adventurelog.feature.collections.viewmodel.RecommendationsViewModel
-import com.desarrollodroide.adventurelog.feature.collections.viewmodel.UpdateCollectionsState
-import com.desarrollodroide.adventurelog.feature.ui.components.ChipTone
-import com.desarrollodroide.adventurelog.feature.ui.components.HideShellChrome
-import com.desarrollodroide.adventurelog.feature.ui.components.LoadingDialog
-import com.desarrollodroide.adventurelog.feature.ui.components.LocalShellActionHost
-import com.desarrollodroide.adventurelog.feature.ui.components.ManageCollectionsDialog
-import com.desarrollodroide.adventurelog.feature.ui.components.MarkdownText
-import com.desarrollodroide.adventurelog.feature.ui.components.MetaChip
-import com.desarrollodroide.adventurelog.feature.ui.components.PlaceRow
-import com.desarrollodroide.adventurelog.feature.ui.components.SegmentedListDefaults
-import com.desarrollodroide.adventurelog.feature.ui.di.LocalImageLoader
-import com.desarrollodroide.adventurelog.feature.ui.session.rememberCurrentUserId
-import com.desarrollodroide.adventurelog.feature.ui.theme.AdventureType
-import kotlin.time.ExperimentalTime
-import kotlinx.coroutines.delay
-import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.toLocalDateTime
-import androidx.compose.runtime.saveable.rememberSaveable
-import com.desarrollodroide.adventurelog.core.model.ItineraryItemKind
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.content.Context
-import android.content.Intent
-import android.net.Uri
-import androidx.compose.ui.platform.LocalContext
 import com.adventurelog.china.ui.components.BoardingTransportCard
 import com.adventurelog.china.ui.components.DestinationWeatherCard
 import com.adventurelog.china.ui.components.LodgingScenicExtCard
 import com.adventurelog.china.ui.components.PackingTemplatePickerContent
 import com.adventurelog.china.ui.components.TripBudgetSummaryCard
+import com.desarrollodroide.adventurelog.core.model.Checklist
+import com.desarrollodroide.adventurelog.core.model.ChinaTripExtData
+import com.desarrollodroide.adventurelog.core.model.Collection
+import com.desarrollodroide.adventurelog.core.model.ItineraryItemKind
+import com.desarrollodroide.adventurelog.core.model.Location
+import com.desarrollodroide.adventurelog.core.model.Lodging
+import com.desarrollodroide.adventurelog.core.model.MarkdownBlock
+import com.desarrollodroide.adventurelog.core.model.Note
+import com.desarrollodroide.adventurelog.core.model.Recommendation
+import com.desarrollodroide.adventurelog.core.model.RecommendationCategory
+import com.desarrollodroide.adventurelog.core.model.Transportation
+import com.desarrollodroide.adventurelog.core.model.ownedBy
+import com.desarrollodroide.adventurelog.core.model.parseMarkdown
+import com.desarrollodroide.adventurelog.feature.collections.localizeCollectionMessage
+import com.desarrollodroide.adventurelog.feature.collections.ui.components.AddToCollectionMenu
+import com.desarrollodroide.adventurelog.feature.collections.ui.components.CollectionTab
+import com.desarrollodroide.adventurelog.feature.collections.ui.components.CollectionView
+import com.desarrollodroide.adventurelog.feature.collections.ui.components.CollectionViewSwitcher
+import com.desarrollodroide.adventurelog.feature.collections.ui.components.CollectionsChipTone
+import com.desarrollodroide.adventurelog.feature.collections.ui.components.CollectionsErrorCard
+import com.desarrollodroide.adventurelog.feature.collections.ui.components.CollectionsIconBadge
+import com.desarrollodroide.adventurelog.feature.collections.ui.components.CollectionsLoadingBox
+import com.desarrollodroide.adventurelog.feature.collections.ui.components.CollectionsManageCollectionsSheet
+import com.desarrollodroide.adventurelog.feature.collections.ui.components.CollectionsMarkdownText
+import com.desarrollodroide.adventurelog.feature.collections.ui.components.CollectionsMetaChip
+import com.desarrollodroide.adventurelog.feature.collections.ui.components.CollectionsPlaceRow
+import com.desarrollodroide.adventurelog.feature.collections.ui.components.CollectionsTabs
+import com.desarrollodroide.adventurelog.feature.collections.ui.components.CollectionsThemeHost
+import com.desarrollodroide.adventurelog.feature.collections.ui.components.ItineraryItemPicker
+import com.desarrollodroide.adventurelog.feature.collections.ui.components.arrowDates
+import com.desarrollodroide.adventurelog.feature.collections.ui.components.collectionMoment
+import com.desarrollodroide.adventurelog.feature.collections.ui.components.ticketStub
 import com.desarrollodroide.adventurelog.feature.collections.ui.components.toBoardingCardUiModel
 import com.desarrollodroide.adventurelog.feature.collections.ui.components.toBudgetSummaryUiModel
 import com.desarrollodroide.adventurelog.feature.collections.ui.components.toCollectionWeatherCardUiModel
@@ -140,21 +102,56 @@ import com.desarrollodroide.adventurelog.feature.collections.ui.state.Collection
 import com.desarrollodroide.adventurelog.feature.collections.ui.state.CollectionChinaExtMap
 import com.desarrollodroide.adventurelog.feature.collections.ui.state.CollectionWeatherUiState
 import com.desarrollodroide.adventurelog.feature.collections.ui.state.PackingTemplateSheetUiState
+import com.desarrollodroide.adventurelog.feature.collections.ui.state.agenda
+import com.desarrollodroide.adventurelog.feature.collections.ui.state.firstDay
+import com.desarrollodroide.adventurelog.feature.collections.ui.state.itinerary
+import com.desarrollodroide.adventurelog.feature.collections.ui.state.plannedByDays
+import com.desarrollodroide.adventurelog.feature.collections.ui.state.stats
 import com.desarrollodroide.adventurelog.feature.collections.ui.views.CollectionBudgetActions
 import com.desarrollodroide.adventurelog.feature.collections.ui.views.CollectionBudgetOverlays
+import com.desarrollodroide.adventurelog.feature.collections.ui.views.CollectionCalendarView
+import com.desarrollodroide.adventurelog.feature.collections.ui.views.CollectionItineraryView
+import com.desarrollodroide.adventurelog.feature.collections.ui.views.CollectionMapView
+import com.desarrollodroide.adventurelog.feature.collections.ui.views.CollectionRecommendationsView
+import com.desarrollodroide.adventurelog.feature.collections.ui.views.CollectionStatsView
+import com.desarrollodroide.adventurelog.feature.collections.ui.views.TripDayActions
+import com.desarrollodroide.adventurelog.feature.collections.ui.views.addLabel
 import com.desarrollodroide.adventurelog.feature.collections.ui.views.collectionBudgetTabItems
-import com.desarrollodroide.adventurelog.feature.ui.theme.ChinaMiuixTheme
-import top.yukonga.miuix.kmp.basic.ButtonDefaults as MiuixButtonDefaults
-import top.yukonga.miuix.kmp.basic.Card as MiuixCard
-import top.yukonga.miuix.kmp.basic.CircularProgressIndicator as MiuixCircularProgressIndicator
-import top.yukonga.miuix.kmp.basic.Scaffold as MiuixScaffold
-import top.yukonga.miuix.kmp.basic.Text as MiuixText
-import top.yukonga.miuix.kmp.basic.TextButton as MiuixTextButton
+import com.desarrollodroide.adventurelog.feature.collections.viewmodel.CollectionDetailViewModel
+import com.desarrollodroide.adventurelog.feature.collections.viewmodel.DeleteState
+import com.desarrollodroide.adventurelog.feature.collections.viewmodel.RecommendationsUiState
+import com.desarrollodroide.adventurelog.feature.collections.viewmodel.RecommendationsViewModel
+import com.desarrollodroide.adventurelog.feature.collections.viewmodel.UpdateCollectionsState
+import com.desarrollodroide.adventurelog.feature.ui.components.HideShellChrome
+import com.desarrollodroide.adventurelog.feature.ui.components.LocalShellActionHost
+import com.desarrollodroide.adventurelog.feature.ui.icons.ChinaIcons
+import com.desarrollodroide.adventurelog.feature.ui.session.rememberCurrentUserId
+import com.desarrollodroide.adventurelog.feature.ui.theme.AdventureType
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
+import org.koin.compose.viewmodel.koinViewModel
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.basic.LinearProgressIndicator
+import top.yukonga.miuix.kmp.basic.Scaffold
+import top.yukonga.miuix.kmp.basic.SnackbarHost
+import top.yukonga.miuix.kmp.basic.SnackbarHostState
+import top.yukonga.miuix.kmp.basic.Surface
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.extended.Playlist
 import top.yukonga.miuix.kmp.overlay.OverlayBottomSheet
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.squircle.squircleBackground
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import org.koin.compose.viewmodel.koinViewModel
+import kotlin.time.ExperimentalTime
 
 @Composable
 fun CollectionDetailScreen(
@@ -163,7 +160,6 @@ fun CollectionDetailScreen(
     onAdventureClick: (Location) -> Unit,
     onEditAdventure: (Location) -> Unit,
     onAddPhoto: (Location) -> Unit = onEditAdventure,
-    /** A new place, created inside this collection. */
     onAddPlace: () -> Unit = {},
     onAddTransportation: () -> Unit,
     onEditTransportation: (Transportation) -> Unit,
@@ -173,26 +169,14 @@ fun CollectionDetailScreen(
     onEditChecklist: (String, Checklist) -> Unit = { _, _ -> },
     onAddLodging: (String) -> Unit = {},
     onEditLodging: (String, Lodging) -> Unit = { _, _ -> },
-    /**
-     * Whether the screen has to say where it is. Reached from Home it does not: that route puts a
-     * breadcrumb in the shell's app bar. Reached from the Collections tab it does - that pane
-     * keeps its own back stack, so the shell's route never changes and its breadcrumb never
-     * appears. Without this the screen opened on a description, with no name on it and no way
-     * back but the system gesture.
-     */
     showTitle: Boolean = false,
-    /** False in a pane beside the collections list: Back there would point at a list still on screen. */
     showBack: Boolean = true,
-    /** The navigation scene this page is in, where it can move between two: the add menu needs it. */
     scene: Any? = null,
-    /** Opens the collection's editor from the header. */
     onEditCollection: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     viewModel: CollectionDetailViewModel = koinViewModel(),
-    recommendationsViewModel: RecommendationsViewModel = koinViewModel()
+    recommendationsViewModel: RecommendationsViewModel = koinViewModel(),
 ) {
-    // On a phone inside the shell the collection brings its own header (Back, Edit) and its own
-    // "+", as the canvas draws it; the shell's bars and breadcrumb step aside.
     val onPhoneInShell = LocalShellActionHost.current != null
     if (onPhoneInShell) HideShellChrome()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -244,10 +228,8 @@ fun CollectionDetailScreen(
             onRetryLoad = { viewModel.loadBudget() },
         )
     }
-    
+
     var locationToManageCollections by remember { mutableStateOf<Location?>(null) }
-    // The itinerary's day: 0 for Trip, otherwise the day's number. Null until picked: today on a
-    // trip under way, else the first day. Here and not in the list, because the "+" adds to it.
     var dayPick by rememberSaveable(collectionId) { mutableStateOf<Int?>(null) }
     val itinerary = remember(uiState.collection) { uiState.collection?.itinerary() }
     val itineraryDay = dayPick ?: itinerary?.firstDay(rememberToday()) ?: 0
@@ -257,35 +239,33 @@ fun CollectionDetailScreen(
     }
     val snackbarHostState = remember { SnackbarHostState() }
     val currentUserId = rememberCurrentUserId()
-    
+
     LaunchedEffect(collectionId) {
         viewModel.loadCollection(collectionId)
     }
-    
+
     val actionMessage by viewModel.actionMessage.collectAsStateWithLifecycle()
     LaunchedEffect(actionMessage) {
         actionMessage?.let {
-            snackbarHostState.showSnackbar(it)
+            snackbarHostState.showSnackbar(localizeCollectionMessage(it))
             viewModel.clearActionMessage()
         }
     }
 
-    // Handle delete state changes
     LaunchedEffect(deleteState) {
         when (val state = deleteState) {
             is DeleteState.Success -> {
-                snackbarHostState.showSnackbar(state.message)
+                snackbarHostState.showSnackbar(localizeCollectionMessage(state.message))
                 viewModel.clearDeleteState()
             }
             is DeleteState.Error -> {
-                snackbarHostState.showSnackbar("错误：${state.message}")
+                snackbarHostState.showSnackbar("错误：${localizeCollectionMessage(state.message)}")
                 viewModel.clearDeleteState()
             }
-            else -> {}
+            else -> Unit
         }
     }
-    
-    // Handle update collections state changes
+
     LaunchedEffect(updateCollectionsState) {
         when (val state = updateCollectionsState) {
             is UpdateCollectionsState.Success -> {
@@ -293,245 +273,228 @@ fun CollectionDetailScreen(
                 viewModel.clearUpdateCollectionsState()
             }
             is UpdateCollectionsState.Error -> {
-                snackbarHostState.showSnackbar("更新行程失败：${state.message}")
+                snackbarHostState.showSnackbar("更新行程失败：${localizeCollectionMessage(state.message)}")
                 viewModel.clearUpdateCollectionsState()
             }
-            else -> {}
+            else -> Unit
         }
     }
-    
-    ChinaMiuixTheme {
-    MiuixScaffold(
-        modifier = modifier.fillMaxSize(),
-        containerColor = Color.Transparent,
-        contentWindowInsets = WindowInsets(0),
-    ) { _ ->
-    Box(
-        modifier = Modifier.fillMaxSize()
-    ) {
-        when {
-            // Only the first read waits on a blank page. A reload after adding to the plan or
-            // deleting something keeps the page, and where it was scrolled to, on screen.
-            uiState.isLoading && uiState.collection?.id != collectionId -> {
-                // A collection usually arrives while the page is still sliding in: a spinner that
-                // flashed for a quarter of a second only made the page jump. It shows only if the
-                // wait runs longer than that.
-                var slow by remember { mutableStateOf(false) }
-                LaunchedEffect(Unit) {
-                    delay(400)
-                    slow = true
+
+    CollectionsThemeHost {
+        Scaffold(
+            modifier = modifier.fillMaxSize(),
+            snackbarHost = { SnackbarHost(state = snackbarHostState) },
+            containerColor = Color.Transparent,
+            contentWindowInsets = WindowInsets(0),
+        ) { _ ->
+            Box(modifier = Modifier.fillMaxSize()) {
+                when {
+                    uiState.isLoading && uiState.collection?.id != collectionId -> {
+                        var slow by remember { mutableStateOf(false) }
+                        LaunchedEffect(Unit) {
+                            delay(400)
+                            slow = true
+                        }
+                        if (slow) {
+                            CollectionsLoadingBox(
+                                message = "正在加载行程详情…",
+                                modifier = Modifier.align(Alignment.Center),
+                            )
+                        }
+                    }
+
+                    uiState.errorMessage != null && uiState.collection == null -> {
+                        CollectionsErrorCard(
+                            message = uiState.errorMessage!!,
+                            onRetry = { viewModel.loadCollection(collectionId) },
+                            modifier = Modifier.align(Alignment.Center),
+                        )
+                    }
+
+                    uiState.collection != null -> {
+                        val shown = remember { MutableTransitionState(false).apply { targetState = true } }
+                        AnimatedVisibility(visibleState = shown, enter = fadeIn(tween(220))) {
+                            CollectionDetailContent(
+                                currentUserId = currentUserId,
+                                collection = uiState.collection!!,
+                                chinaExts = chinaExts,
+                                budgetState = budgetState,
+                                budgetActions = budgetActions,
+                                weatherState = weatherState,
+                                isOfflineFallback = isOfflineFallback,
+                                onRetryOffline = { viewModel.loadCollection(collectionId) },
+                                onRefreshWeather = viewModel::refreshWeather,
+                                onOpenPackingTemplates = { targetChecklistId ->
+                                    if (!viewModel.notifyOfflineWriteBlocked()) {
+                                        viewModel.openPackingTemplatePicker(targetChecklistId)
+                                    }
+                                },
+                                showTitle = showTitle || onPhoneInShell,
+                                showBack = showBack,
+                                onBackClick = onBackClick,
+                                onEditCollection = onEditCollection?.let(guardOfflineWrite),
+                                selectedTab = selectedTab,
+                                onTabSelected = viewModel::onTabSelected,
+                                selectedView = selectedView,
+                                onViewSelected = viewModel::onViewSelected,
+                                itineraryWorking = itineraryWorking,
+                                onAutoGenerateItinerary = viewModel::autoGenerateItinerary,
+                                onAddToItineraryDay = viewModel::openItineraryPicker,
+                                onRemoveFromItinerary = viewModel::removeFromItinerary,
+                                itineraryDay = itineraryDay,
+                                onItineraryDay = { dayPick = it },
+                                onAddToThisDay = addToItineraryDay,
+                                onAddToItinerary = viewModel::addToItinerary,
+                                recommendations = recommendations,
+                                onRecommendationAnchor = recommendationsViewModel::onAnchorSelected,
+                                onRecommendationQuery = recommendationsViewModel::onQueryChanged,
+                                onRecommendationCategory = recommendationsViewModel::onCategorySelected,
+                                onRecommendationRadius = recommendationsViewModel::onRadiusSelected,
+                                onRecommendationSearch = { anchor ->
+                                    recommendationsViewModel.search(anchor)
+                                },
+                                onRecommendationAdd = { recommendation ->
+                                    if (!viewModel.notifyOfflineWriteBlocked()) {
+                                        recommendationsViewModel.addAsPlace(
+                                            recommendation = recommendation,
+                                            collectionId = collectionId,
+                                        ) { viewModel.loadCollection(collectionId) }
+                                    }
+                                },
+                                onAdventureClick = onAdventureClick,
+                                onEditAdventure = { adventure ->
+                                    if (!viewModel.notifyOfflineWriteBlocked()) {
+                                        onEditAdventure(adventure)
+                                    }
+                                },
+                                onAddPhoto = { adventure ->
+                                    if (!viewModel.notifyOfflineWriteBlocked()) {
+                                        onAddPhoto(adventure)
+                                    }
+                                },
+                                onDeleteAdventure = { adventure -> viewModel.deleteAdventure(adventure.id) },
+                                onManageCollections = { adventure ->
+                                    if (!viewModel.notifyOfflineWriteBlocked()) {
+                                        locationToManageCollections = adventure
+                                    }
+                                },
+                                onDuplicateAdventure = viewModel::duplicateLocation,
+                                onShareAdventure = viewModel::shareLocation,
+                                onRemoveFromCollection = { adventure ->
+                                    viewModel.removeFromCollection(adventure, collectionId)
+                                },
+                                onAddPlace = guardOfflineWrite(onAddPlace),
+                                onAddTransportation = guardOfflineWrite(onAddTransportation),
+                                onEditTransportation = { transportation ->
+                                    if (!viewModel.notifyOfflineWriteBlocked()) {
+                                        onEditTransportation(transportation)
+                                    }
+                                },
+                                onDeleteTransportation = { transportation ->
+                                    viewModel.deleteTransportation(transportation.id)
+                                },
+                                onAddNote = guardOfflineWrite { onAddNote(collectionId) },
+                                onEditNote = { note ->
+                                    if (!viewModel.notifyOfflineWriteBlocked()) {
+                                        onEditNote(collectionId, note)
+                                    }
+                                },
+                                onDeleteNote = { note -> viewModel.deleteNote(note.id) },
+                                onAddChecklist = guardOfflineWrite { onAddChecklist(collectionId) },
+                                onEditChecklist = { list ->
+                                    if (!viewModel.notifyOfflineWriteBlocked()) {
+                                        onEditChecklist(collectionId, list)
+                                    }
+                                },
+                                onDeleteChecklist = { list -> viewModel.deleteChecklist(list.id) },
+                                onAddLodging = guardOfflineWrite { onAddLodging(collectionId) },
+                                onEditLodging = { stay ->
+                                    if (!viewModel.notifyOfflineWriteBlocked()) {
+                                        onEditLodging(collectionId, stay)
+                                    }
+                                },
+                                onDeleteLodging = { stay -> viewModel.deleteLodging(stay.id) },
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        }
+                    }
                 }
-                if (slow) {
-                    LoadingDialog(
-                        isLoading = true,
-                        showMessage = false
-                    )
-                }
-            }
-            uiState.errorMessage != null && uiState.collection == null -> {
-                Text(
-                    text = "错误：${uiState.errorMessage}",
-                    modifier = Modifier
-                        .align(Alignment.Center)
-                        .padding(16.dp),
-                    textAlign = TextAlign.Center,
-                    color = MaterialTheme.colorScheme.error
-                )
-            }
-            uiState.collection != null -> {
-                // ...and then fades in, rather than appearing between two frames.
-                val shown = remember { MutableTransitionState(false).apply { targetState = true } }
-                AnimatedVisibility(visibleState = shown, enter = fadeIn(tween(220))) {
-                    CollectionDetailContent(
-                        currentUserId = currentUserId,
-                        collection = uiState.collection!!,
-                        chinaExts = chinaExts,
-                        budgetState = budgetState,
-                        budgetActions = budgetActions,
-                        weatherState = weatherState,
-                        isOfflineFallback = isOfflineFallback,
-                        onRetryOffline = { viewModel.loadCollection(collectionId) },
-                        onRefreshWeather = viewModel::refreshWeather,
-                        onOpenPackingTemplates = { targetChecklistId ->
-                            if (!viewModel.notifyOfflineWriteBlocked()) {
-                                viewModel.openPackingTemplatePicker(targetChecklistId)
-                            }
-                        },
-                        showTitle = showTitle || onPhoneInShell,
-                        showBack = showBack,
-                        onBackClick = onBackClick,
-                        onEditCollection = onEditCollection?.let(guardOfflineWrite),
-                        selectedTab = selectedTab,
-                        onTabSelected = viewModel::onTabSelected,
-                        selectedView = selectedView,
-                        onViewSelected = viewModel::onViewSelected,
-                        itineraryWorking = itineraryWorking,
-                        onAutoGenerateItinerary = viewModel::autoGenerateItinerary,
-                        onAddToItineraryDay = viewModel::openItineraryPicker,
-                        onRemoveFromItinerary = viewModel::removeFromItinerary,
-                        itineraryDay = itineraryDay,
-                        onItineraryDay = { dayPick = it },
-                        onAddToThisDay = addToItineraryDay,
-                        onAddToItinerary = viewModel::addToItinerary,
-                        recommendations = recommendations,
-                        onRecommendationAnchor = recommendationsViewModel::onAnchorSelected,
-                        onRecommendationQuery = recommendationsViewModel::onQueryChanged,
-                        onRecommendationCategory = recommendationsViewModel::onCategorySelected,
-                        onRecommendationRadius = recommendationsViewModel::onRadiusSelected,
-                        onRecommendationSearch = { anchor ->
-                            recommendationsViewModel.search(anchor)
-                        },
-                        onRecommendationAdd = { recommendation ->
-                            if (!viewModel.notifyOfflineWriteBlocked()) {
-                                recommendationsViewModel.addAsPlace(
-                                    recommendation = recommendation,
-                                    collectionId = collectionId
-                                ) { viewModel.loadCollection(collectionId) }
-                            }
-                        },
-                        onAdventureClick = onAdventureClick,
-                        onEditAdventure = { adventure ->
-                            if (!viewModel.notifyOfflineWriteBlocked()) {
-                                onEditAdventure(adventure)
-                            }
-                        },
-                        onAddPhoto = { adventure ->
-                            if (!viewModel.notifyOfflineWriteBlocked()) {
-                                onAddPhoto(adventure)
-                            }
-                        },
-                        onDeleteAdventure = { adventure -> 
-                            viewModel.deleteAdventure(adventure.id)
-                        },
-                        onManageCollections = { adventure -> 
-                            if (!viewModel.notifyOfflineWriteBlocked()) {
-                                locationToManageCollections = adventure
-                            }
-                        },
-                        onDuplicateAdventure = viewModel::duplicateLocation,
-                        onShareAdventure = viewModel::shareLocation,
-                        onRemoveFromCollection = { adventure -> viewModel.removeFromCollection(adventure, collectionId) },
+
+                if (uiState.collection?.id == collectionId && selectedView == CollectionView.ITEMS && selectedTab != CollectionTab.BUDGET) {
+                    AddToCollectionMenu(
                         onAddPlace = guardOfflineWrite(onAddPlace),
                         onAddTransportation = guardOfflineWrite(onAddTransportation),
-                        onEditTransportation = { transportation ->
-                            if (!viewModel.notifyOfflineWriteBlocked()) {
-                                onEditTransportation(transportation)
-                            }
-                        },
-                        onDeleteTransportation = { transportation ->
-                            viewModel.deleteTransportation(transportation.id)
-                        },
-                        onAddNote = guardOfflineWrite { onAddNote(collectionId) },
-                        onEditNote = { note ->
-                            if (!viewModel.notifyOfflineWriteBlocked()) {
-                                onEditNote(collectionId, note)
-                            }
-                        },
-                        onDeleteNote = { note -> viewModel.deleteNote(note.id) },
-                        onAddChecklist = guardOfflineWrite { onAddChecklist(collectionId) },
-                        onEditChecklist = { list ->
-                            if (!viewModel.notifyOfflineWriteBlocked()) {
-                                onEditChecklist(collectionId, list)
-                            }
-                        },
-                        onDeleteChecklist = { list -> viewModel.deleteChecklist(list.id) },
                         onAddLodging = guardOfflineWrite { onAddLodging(collectionId) },
-                        onEditLodging = { stay ->
-                            if (!viewModel.notifyOfflineWriteBlocked()) {
-                                onEditLodging(collectionId, stay)
-                            }
-                        },
-                        onDeleteLodging = { stay -> viewModel.deleteLodging(stay.id) },
-                        modifier = Modifier.fillMaxSize()
+                        onAddNote = guardOfflineWrite { onAddNote(collectionId) },
+                        onAddChecklist = guardOfflineWrite { onAddChecklist(collectionId) },
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .navigationBarsPadding(),
+                        icon = if (showBack) ChinaIcons.Add else MiuixIcons.Playlist,
+                        scene = scene,
                     )
                 }
+
+                if (uiState.collection?.id == collectionId && selectedView == CollectionView.ITINERARY && itinerary?.days?.isNotEmpty() == true) {
+                    AddToCollectionMenu(
+                        onAddPlace = guardOfflineWrite(onAddPlace),
+                        onAddTransportation = guardOfflineWrite(onAddTransportation),
+                        onAddLodging = guardOfflineWrite { onAddLodging(collectionId) },
+                        onAddNote = guardOfflineWrite { onAddNote(collectionId) },
+                        onAddChecklist = guardOfflineWrite { onAddChecklist(collectionId) },
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .navigationBarsPadding(),
+                        fromTrip = addToItineraryDay,
+                        description = "添加到${addLabel(itinerary.days.firstOrNull { it.dayNumber == itineraryDay })}",
+                        scene = scene,
+                    )
+                }
+
+                CollectionBudgetOverlays(
+                    state = budgetState,
+                    tripLocations = uiState.collection?.locations.orEmpty(),
+                    actions = budgetActions,
+                )
+
+                PackingTemplateImportOverlay(
+                    sheetState = templateSheetState,
+                    checklists = uiState.collection?.checklists.orEmpty(),
+                    onDismiss = viewModel::dismissPackingTemplatePicker,
+                    onSelectChecklist = viewModel::selectTargetChecklist,
+                    onToggleTemplate = viewModel::togglePackingTemplate,
+                    onConfirmAppend = viewModel::confirmAppendPackingTemplates,
+                    onRetryLoad = viewModel::loadPackingTemplates,
+                )
+
+                uiState.collection?.let { collection ->
+                    ItineraryItemPicker(
+                        show = itineraryTarget != null,
+                        collection = collection,
+                        dayLabel = itineraryTarget?.label.orEmpty(),
+                        onPick = { kind, itemId ->
+                            itineraryTarget?.let { target ->
+                                viewModel.addToItinerary(kind, itemId, target.date)
+                            }
+                        },
+                        onDismiss = viewModel::dismissItineraryPicker,
+                        notesAndListsOnly = itineraryTarget?.date == null && collection.plannedByDays(),
+                    )
+                }
+
+                CollectionsManageCollectionsSheet(
+                    location = locationToManageCollections,
+                    allCollections = allCollections,
+                    isLoadingCollections = collectionsLoading,
+                    onUpdateCollections = { adventureId, collectionIds ->
+                        viewModel.updateAdventureCollections(adventureId, collectionIds)
+                        locationToManageCollections = null
+                    },
+                    onRefreshCollections = { viewModel.refreshCollections() },
+                    onDismiss = { locationToManageCollections = null },
+                )
             }
         }
-        
-        // The canvas's one "+": a menu of the five kinds, while the collection is a list of them.
-        if (uiState.collection?.id == collectionId && selectedView == CollectionView.ITEMS && selectedTab != CollectionTab.BUDGET) {
-            AddToCollectionMenu(
-                onAddPlace = guardOfflineWrite(onAddPlace),
-                onAddTransportation = guardOfflineWrite(onAddTransportation),
-                onAddLodging = guardOfflineWrite { onAddLodging(collectionId) },
-                onAddNote = guardOfflineWrite { onAddNote(collectionId) },
-                onAddChecklist = guardOfflineWrite { onAddChecklist(collectionId) },
-                modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding(),
-                // No Back means the collection sits beside the list, under a rail whose "+" is
-                // "New collection": this one adds to the collection, and says so.
-                icon = if (showBack) Icons.Default.Add else Icons.AutoMirrored.Filled.PlaylistAdd,
-                scene = scene,
-            )
-        }
-        // On the itinerary the "+" adds to the day picked: something the trip already holds, or
-        // something new on the trip.
-        if (uiState.collection?.id == collectionId && selectedView == CollectionView.ITINERARY && itinerary?.days?.isNotEmpty() == true) {
-            AddToCollectionMenu(
-                onAddPlace = guardOfflineWrite(onAddPlace),
-                onAddTransportation = guardOfflineWrite(onAddTransportation),
-                onAddLodging = guardOfflineWrite { onAddLodging(collectionId) },
-                onAddNote = guardOfflineWrite { onAddNote(collectionId) },
-                onAddChecklist = guardOfflineWrite { onAddChecklist(collectionId) },
-                modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding(),
-                fromTrip = addToItineraryDay,
-                description = "添加到${addLabel(itinerary.days.firstOrNull { it.dayNumber == itineraryDay })}",
-                scene = scene,
-            )
-        }
-
-        SnackbarHost(
-            hostState = snackbarHostState,
-            modifier = Modifier.align(Alignment.BottomCenter)
-        )
-
-        CollectionBudgetOverlays(
-            state = budgetState,
-            tripLocations = uiState.collection?.locations.orEmpty(),
-            actions = budgetActions,
-        )
-
-        PackingTemplateImportOverlay(
-            sheetState = templateSheetState,
-            checklists = uiState.collection?.checklists.orEmpty(),
-            onDismiss = viewModel::dismissPackingTemplatePicker,
-            onSelectChecklist = viewModel::selectTargetChecklist,
-            onToggleTemplate = viewModel::togglePackingTemplate,
-            onConfirmAppend = viewModel::confirmAppendPackingTemplates,
-            onRetryLoad = viewModel::loadPackingTemplates,
-        )
-    }
-    }
-    }
-    
-    itineraryTarget?.let { target ->
-        uiState.collection?.let { collection ->
-            ItineraryItemPicker(
-                collection = collection,
-                dayLabel = target.label,
-                onPick = { kind, itemId ->
-                    viewModel.addToItinerary(kind, itemId, target.date)
-                },
-                onDismiss = viewModel::dismissItineraryPicker,
-                notesAndListsOnly = target.date == null && collection.plannedByDays()
-            )
-        }
-    }
-
-    // Manage Collections dialog
-    locationToManageCollections?.let { adventure ->
-        ManageCollectionsDialog(
-            location = adventure,
-            allCollections = allCollections,
-            isLoadingCollections = collectionsLoading,
-            onUpdateCollections = { adventureId, collectionIds ->
-                viewModel.updateAdventureCollections(adventureId, collectionIds)
-                locationToManageCollections = null
-            },
-            onRefreshCollections = {
-                viewModel.refreshCollections()
-            },
-            onDismiss = { locationToManageCollections = null }
-        )
     }
 }
 
@@ -590,9 +553,8 @@ fun CollectionDetailContent(
     onAddLodging: () -> Unit = {},
     onEditLodging: (Lodging) -> Unit = {},
     onDeleteLodging: (Lodging) -> Unit = {},
-    /** Tells your places from the owner's in a collection shared with you. */
     currentUserId: String? = null,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
     val listState = rememberLazyListState()
@@ -600,289 +562,311 @@ fun CollectionDetailContent(
     var pendingDeleteTransport by remember { mutableStateOf<Transportation?>(null) }
     var pendingDeleteLodging by remember { mutableStateOf<Lodging?>(null) }
 
-    ChinaMiuixTheme {
-    LazyColumn(
-        state = listState,
-        modifier = modifier,
-        contentPadding = PaddingValues(
-            start = 16.dp,
-            end = 16.dp,
-            top = 16.dp,
-            // Room for the "+" menu over the end of the list.
-            bottom = 120.dp
-        ),
-        verticalArrangement = Arrangement.spacedBy(24.dp)
-    ) {
-        item {
-            CollectionHeader(
-                collection,
-                showTitle = showTitle,
-                showBack = showBack,
-                onBackClick = onBackClick,
-                onEditCollection = onEditCollection,
-                isOfflineFallback = isOfflineFallback,
-                onRetryOffline = onRetryOffline,
-            )
-        }
-
-        // ── F5 行程详情总览区：目的地未来 4 天天气卡（独立降级不阻塞主页面） ──
-        val weatherCardModel = weatherState.weather?.toCollectionWeatherCardUiModel(weatherState.outOfRangeTip)
-        if (weatherCardModel != null || weatherState.isLoading || weatherState.isDegraded) {
-            item(key = "collection-weather") {
-                when {
-                    weatherCardModel != null -> DestinationWeatherCard(
-                        model = weatherCardModel,
-                        onRefresh = onRefreshWeather,
-                    )
-                    weatherState.isLoading -> MiuixCard(
-                        modifier = Modifier.fillMaxWidth(),
-                        cornerRadius = 18.dp,
-                        insideMargin = PaddingValues(16.dp),
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            MiuixCircularProgressIndicator(size = 22.dp)
-                            Spacer(modifier = Modifier.width(12.dp))
-                            MiuixText(
-                                text = "正在获取目的地天气预报…",
-                                style = MiuixTheme.textStyles.body2,
-                            )
-                        }
-                    }
-                    weatherState.isDegraded -> MiuixCard(
-                        modifier = Modifier.fillMaxWidth(),
-                        cornerRadius = 18.dp,
-                        insideMargin = PaddingValues(16.dp),
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            MiuixText(
-                                text = weatherState.degradedMessage ?: "目的地天气暂不可用，不影响行程浏览。",
-                                style = MiuixTheme.textStyles.body2,
-                                color = MiuixTheme.colorScheme.onSurfaceContainerVariant,
-                                modifier = Modifier.weight(1f),
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            MiuixTextButton(
-                                text = "重试天气",
-                                onClick = onRefreshWeather,
-                            )
-                        }
-                    }
-                }
-            }
-        }
-        
-        item {
-            // No inset of its own: the list already pads, and 16 on top of 16 made this the one
-            // element on the screen narrower than everything around it. The extra space above is
-            // the break between what the collection is and how you move around inside it -
-            // without it the tabs read as a fourth row of the header's chips.
-            CollectionViewSwitcher(
-                modifier = Modifier.padding(top = 8.dp),
-                selectedView = selectedView,
-                onViewSelected = { view ->
-                    onViewSelected(view)
-                    // The itinerary is opened for its days, and under the header they started two
-                    // thirds of the way down the screen: the tabs go to the top, the days under
-                    // them, the header scrolled away above where it still is.
-                    if (view == CollectionView.ITINERARY) scope.launch { listState.animateScrollToItem(1) }
-                },
-                views = CollectionView.entries,
-                bleed = 16.dp,
-            )
-        }
-
-        // The item tabs belong to the Items view and only to it: they choose which of a
-        // collection's things to list, which is a question the map and the figures do not ask.
-        if (selectedView == CollectionView.ITEMS) {
+    CollectionsThemeHost {
+        val colors = MiuixTheme.colorScheme
+        LazyColumn(
+            state = listState,
+            modifier = modifier,
+            contentPadding = PaddingValues(
+                start = 16.dp,
+                end = 16.dp,
+                top = 16.dp,
+                bottom = 120.dp,
+            ),
+            verticalArrangement = Arrangement.spacedBy(20.dp),
+        ) {
             item {
-                CollectionsTabs(
-                    selectedTab = selectedTab,
-                    onTabSelected = onTabSelected,
-                    counts = mapOf(
-                        CollectionTab.LOCATIONS to collection.locations.size,
-                        CollectionTab.TRANSPORTATIONS to collection.transportations.size,
-                        CollectionTab.LODGING to collection.lodging.size,
-                        CollectionTab.NOTES to collection.notes.size,
-                        CollectionTab.CHECKLISTS to collection.checklists.size,
-                        CollectionTab.BUDGET to budgetState.expenses.size,
-                    )
-                )
-            }
-        }
-
-        when (selectedView) {
-            CollectionView.STATS -> item { CollectionStatsView(stats = collection.stats()) }
-            CollectionView.CALENDAR -> item { CollectionCalendarView(days = collection.agenda()) }
-            CollectionView.MAP -> item {
-                CollectionMapView(
-                    locations = collection.locations,
-                    onLocationClick = { id ->
-                        collection.locations.find { it.id == id }?.let(onAdventureClick)
-                    }
-                )
-            }
-            CollectionView.ITINERARY -> item {
-                CollectionItineraryView(
+                CollectionHeader(
                     collection = collection,
-                    itinerary = collection.itinerary(),
-                    selection = itineraryDay,
-                    onSelect = onItineraryDay,
-                    isWorking = itineraryWorking,
-                    onAutoGenerate = onAutoGenerateItinerary,
-                    onAddToDay = onAddToItineraryDay,
-                    onAddToPlan = onAddToItinerary,
-                    chinaExts = chinaExts,
-                    actions = TripDayActions(
-                        onOpenPlace = onAdventureClick,
-                        onEditStay = onEditLodging,
-                        onEditJourney = onEditTransportation,
-                        onEditNote = onEditNote,
-                        onEditList = onEditChecklist,
-                        onRemoveEntry = onRemoveFromItinerary,
-                        onAdd = onAddToThisDay,
-                        onFindNearby = { onViewSelected(CollectionView.RECOMMENDATIONS) },
-                    ),
+                    showTitle = showTitle,
+                    showBack = showBack,
+                    onBackClick = onBackClick,
+                    onEditCollection = onEditCollection,
+                    isOfflineFallback = isOfflineFallback,
+                    onRetryOffline = onRetryOffline,
                 )
             }
-            CollectionView.RECOMMENDATIONS -> item {
-                // Only places with coordinates can anchor a search; one without them would send
-                // the server nothing to look around.
-                val anchors = collection.locations.filter {
-                    !it.latitude.isNullOrBlank() && !it.longitude.isNullOrBlank()
-                }
-                CollectionRecommendationsView(
-                    state = recommendations,
-                    anchors = anchors,
-                    onAnchorSelected = onRecommendationAnchor,
-                    onQueryChanged = onRecommendationQuery,
-                    onCategorySelected = onRecommendationCategory,
-                    onRadiusSelected = onRecommendationRadius,
-                    onSearch = {
-                        val anchor = anchors
-                            .firstOrNull { it.id == recommendations.anchorLocationId }
-                            ?.let { place ->
-                                val lat = place.latitude?.toDoubleOrNull()
-                                val lon = place.longitude?.toDoubleOrNull()
-                                if (lat != null && lon != null) lat to lon else null
-                            }
-                        onRecommendationSearch(anchor)
-                    },
-                    onAdd = onRecommendationAdd
-                )
-            }
-            CollectionView.ITEMS -> Unit
-        }
 
-        if (selectedView == CollectionView.ITEMS) when (selectedTab) {
-            CollectionTab.ALL, CollectionTab.LOCATIONS -> {
-                // Places: the whole of the Places tab, and the top of All.
-                item {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "地点",
-                            style = MaterialTheme.typography.headlineSmall,
-                            fontWeight = FontWeight.Bold
+            // ── F5 目的地未来 4 天天气卡（独立降级不阻塞主页面） ──
+            val weatherCardModel = weatherState.weather?.toCollectionWeatherCardUiModel(weatherState.outOfRangeTip)
+            if (weatherCardModel != null || weatherState.isLoading || weatherState.isDegraded) {
+                item(key = "collection-weather") {
+                    when {
+                        weatherCardModel != null -> DestinationWeatherCard(
+                            model = weatherCardModel,
+                            onRefresh = onRefreshWeather,
                         )
-                        
-                        // A way to add a place here, like every other section. It showed a count bubble
-                        // instead - the chip above already says how many.
-                        IconButton(onClick = onAddPlace) {
-                            Icon(
-                                imageVector = Icons.Default.Add,
-                                contentDescription = "添加地点"
-                            )
-                        }
-                    }
-                }
-                
-                if (collection.locations.isEmpty()) {
-                    item {
-                        Card(
+                        weatherState.isLoading -> Card(
                             modifier = Modifier.fillMaxWidth(),
-                            colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceVariant
-                            )
+                            cornerRadius = 18.dp,
+                            insideMargin = PaddingValues(16.dp),
                         ) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(32.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                CircularProgressIndicator(size = 22.dp)
+                                Spacer(modifier = Modifier.width(12.dp))
+                                Text(
+                                    text = "正在获取目的地天气预报…",
+                                    style = MiuixTheme.textStyles.body2,
+                                    color = colors.onSurfaceContainer,
+                                )
+                            }
+                        }
+                        weatherState.isDegraded -> Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            cornerRadius = 18.dp,
+                            insideMargin = PaddingValues(16.dp),
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Icon(
-                                    imageVector = Icons.Default.Explore,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(48.dp),
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
                                 Text(
-                                    text = "这个行程里还没有地点",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    text = weatherState.degradedMessage ?: "目的地天气暂不可用，不影响行程浏览。",
+                                    style = MiuixTheme.textStyles.body2,
+                                    color = colors.onSurfaceContainerVariant,
+                                    modifier = Modifier.weight(1f),
                                 )
-                                Text(
-                                    text = "点击 + 新建，或在「地点」页的菜单中把已有地点加入行程。",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    textAlign = TextAlign.Center
+                                Spacer(modifier = Modifier.width(8.dp))
+                                TextButton(
+                                    text = "重试天气",
+                                    onClick = onRefreshWeather,
                                 )
                             }
                         }
                     }
-                } else {
-                    item {
-                        // Rows, as in Places and as the canvas draws a collection's places: one group,
-                        // split by the thin gap rather than the list's 24dp.
-                        Column(verticalArrangement = Arrangement.spacedBy(SegmentedListDefaults.Gap)) {
-                            collection.locations.forEachIndexed { index, adventure ->
-                                PlaceRow(
-                                    location = adventure,
-                                    shape = SegmentedListDefaults.shapeFor(index, collection.locations.size),
-                                    onClick = { onAdventureClick(adventure) },
-                                    onEdit = { onEditAdventure(adventure) },
-                                    onAddPhoto = { onAddPhoto(adventure) },
-                                    onDelete = { onDeleteAdventure(adventure) },
-                                    onManageCollections = { onManageCollections(adventure) },
-                                    onDuplicate = { onDuplicateAdventure(adventure) },
-                                    onShare = { onShareAdventure(adventure) },
-                                    onRemoveFromCollection = { onRemoveFromCollection(adventure) },
-                                    isOwner = ownedBy(adventure.user.uuid, currentUserId)
-                                )
-                                chinaExts.locations[adventure.id]?.let { scenicExt ->
-                                    LodgingScenicExtCard(
-                                        model = adventure.toScenicExtUiModel(scenicExt),
-                                        modifier = Modifier.padding(top = 6.dp, bottom = 6.dp),
+                }
+            }
+
+            item {
+                CollectionViewSwitcher(
+                    modifier = Modifier.padding(top = 4.dp),
+                    selectedView = selectedView,
+                    onViewSelected = { view ->
+                        onViewSelected(view)
+                        if (view == CollectionView.ITINERARY) {
+                            scope.launch { listState.animateScrollToItem(1) }
+                        }
+                    },
+                    views = CollectionView.entries,
+                    bleed = 16.dp,
+                )
+            }
+
+            if (selectedView == CollectionView.ITEMS) {
+                item {
+                    CollectionsTabs(
+                        selectedTab = selectedTab,
+                        onTabSelected = onTabSelected,
+                        counts = mapOf(
+                            CollectionTab.LOCATIONS to collection.locations.size,
+                            CollectionTab.TRANSPORTATIONS to collection.transportations.size,
+                            CollectionTab.LODGING to collection.lodging.size,
+                            CollectionTab.NOTES to collection.notes.size,
+                            CollectionTab.CHECKLISTS to collection.checklists.size,
+                            CollectionTab.BUDGET to budgetState.expenses.size,
+                        ),
+                    )
+                }
+            }
+
+            when (selectedView) {
+                CollectionView.STATS -> item { CollectionStatsView(stats = collection.stats()) }
+                CollectionView.CALENDAR -> item { CollectionCalendarView(days = collection.agenda()) }
+                CollectionView.MAP -> item {
+                    CollectionMapView(
+                        locations = collection.locations,
+                        onLocationClick = { id ->
+                            collection.locations.find { it.id == id }?.let(onAdventureClick)
+                        },
+                    )
+                }
+                CollectionView.ITINERARY -> item {
+                    CollectionItineraryView(
+                        collection = collection,
+                        itinerary = collection.itinerary(),
+                        selection = itineraryDay,
+                        onSelect = onItineraryDay,
+                        isWorking = itineraryWorking,
+                        onAutoGenerate = onAutoGenerateItinerary,
+                        onAddToDay = onAddToItineraryDay,
+                        onAddToPlan = onAddToItinerary,
+                        chinaExts = chinaExts,
+                        actions = TripDayActions(
+                            onOpenPlace = onAdventureClick,
+                            onEditStay = onEditLodging,
+                            onEditJourney = onEditTransportation,
+                            onEditNote = onEditNote,
+                            onEditList = onEditChecklist,
+                            onRemoveEntry = onRemoveFromItinerary,
+                            onAdd = onAddToThisDay,
+                            onFindNearby = { onViewSelected(CollectionView.RECOMMENDATIONS) },
+                        ),
+                    )
+                }
+                CollectionView.RECOMMENDATIONS -> item {
+                    val anchors = collection.locations.filter {
+                        !it.latitude.isNullOrBlank() && !it.longitude.isNullOrBlank()
+                    }
+                    CollectionRecommendationsView(
+                        state = recommendations,
+                        anchors = anchors,
+                        onAnchorSelected = onRecommendationAnchor,
+                        onQueryChanged = onRecommendationQuery,
+                        onCategorySelected = onRecommendationCategory,
+                        onRadiusSelected = onRecommendationRadius,
+                        onSearch = {
+                            val anchor = anchors
+                                .firstOrNull { it.id == recommendations.anchorLocationId }
+                                ?.let { place ->
+                                    val lat = place.latitude?.toDoubleOrNull()
+                                    val lon = place.longitude?.toDoubleOrNull()
+                                    if (lat != null && lon != null) lat to lon else null
+                                }
+                            onRecommendationSearch(anchor)
+                        },
+                        onAdd = onRecommendationAdd,
+                    )
+                }
+                CollectionView.ITEMS -> Unit
+            }
+
+            if (selectedView == CollectionView.ITEMS) when (selectedTab) {
+                CollectionTab.ALL, CollectionTab.LOCATIONS -> {
+                    item { TabHeading("地点", onAdd = onAddPlace) }
+
+                    if (collection.locations.isEmpty()) {
+                        item {
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                cornerRadius = 18.dp,
+                                insideMargin = PaddingValues(24.dp),
+                            ) {
+                                Column(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
+                                    CollectionsIconBadge(
+                                        icon = ChinaIcons.Location,
+                                        size = 48.dp,
+                                        iconSize = 24.dp,
+                                        cornerRadius = 14.dp,
+                                    )
+                                    Text(
+                                        text = "这个行程里还没有地点",
+                                        style = MiuixTheme.textStyles.title4,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = colors.onSurfaceContainer,
+                                    )
+                                    Text(
+                                        text = "点击 + 新建，或在「地点」页的菜单中把已有地点加入行程。",
+                                        style = MiuixTheme.textStyles.body2,
+                                        color = colors.onSurfaceVariantSummary,
+                                        textAlign = TextAlign.Center,
                                     )
                                 }
                             }
                         }
-                    }
-                }
-                
-                if (selectedTab == CollectionTab.ALL) {
-                    if (budgetState.effectiveSummary.totalBudgetCents > 0L || budgetState.expenses.isNotEmpty()) {
-                        item(key = "all-budget-overview") {
-                            TripBudgetSummaryCard(
-                                model = budgetState.effectiveSummary.toBudgetSummaryUiModel(),
-                                onClick = { onTabSelected(CollectionTab.BUDGET) },
-                            )
+                    } else {
+                        item {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                collection.locations.forEach { adventure ->
+                                    CollectionsPlaceRow(
+                                        location = adventure,
+                                        onClick = { onAdventureClick(adventure) },
+                                        onEdit = { onEditAdventure(adventure) },
+                                        onAddPhoto = { onAddPhoto(adventure) },
+                                        onDelete = { onDeleteAdventure(adventure) },
+                                        onManageCollections = { onManageCollections(adventure) },
+                                        onDuplicate = { onDuplicateAdventure(adventure) },
+                                        onShare = { onShareAdventure(adventure) },
+                                        onRemoveFromCollection = { onRemoveFromCollection(adventure) },
+                                        isOwner = ownedBy(adventure.user.uuid, currentUserId),
+                                    )
+                                    chinaExts.locations[adventure.id]?.let { scenicExt ->
+                                        LodgingScenicExtCard(
+                                            model = adventure.toScenicExtUiModel(scenicExt),
+                                            modifier = Modifier.padding(top = 4.dp, bottom = 4.dp),
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
 
-                    if (collection.transportations.isNotEmpty()) {
-                        item { TabHeading("交通", onAdd = onAddTransportation) }
+                    if (selectedTab == CollectionTab.ALL) {
+                        if (budgetState.effectiveSummary.totalBudgetCents > 0L || budgetState.expenses.isNotEmpty()) {
+                            item(key = "all-budget-overview") {
+                                TripBudgetSummaryCard(
+                                    model = budgetState.effectiveSummary.toBudgetSummaryUiModel(),
+                                    onClick = { onTabSelected(CollectionTab.BUDGET) },
+                                )
+                            }
+                        }
 
+                        if (collection.transportations.isNotEmpty()) {
+                            item { TabHeading("交通", onAdd = onAddTransportation) }
+                            items(
+                                items = collection.transportations,
+                                key = { "all-transport-${it.id}" },
+                            ) { transportation ->
+                                ChinaTransportationCardBlock(
+                                    transportation = transportation,
+                                    ext = chinaExts.transportations[transportation.id],
+                                    isOutOfDateRange = isTransportationOutOfRange(
+                                        transportation = transportation,
+                                        collectionStartDate = collection.startDate,
+                                        collectionEndDate = collection.endDate,
+                                    ),
+                                    onEdit = { onEditTransportation(transportation) },
+                                    onRequestDelete = { pendingDeleteTransport = transportation },
+                                )
+                            }
+                        }
+
+                        if (collection.lodging.isNotEmpty()) {
+                            item { TabHeading("住宿", onAdd = onAddLodging) }
+                            chinaLodgingItems(
+                                lodging = collection.lodging,
+                                lodgingExts = chinaExts.lodging,
+                                onEdit = onEditLodging,
+                                onRequestDelete = { pendingDeleteLodging = it },
+                                onDialOrCopyPhone = { phone -> copyAndDialPhone(context, phone) },
+                            )
+                        }
+
+                        if (collection.notes.isNotEmpty()) {
+                            item { TabHeading("笔记", onAdd = onAddNote) }
+                            noteItems(collection.notes, onEditNote, onDeleteNote)
+                        }
+
+                        item {
+                            ChecklistSectionHeading(
+                                onImportTemplates = { onOpenPackingTemplates(collection.checklists.firstOrNull()?.id) },
+                                onAddChecklist = onAddChecklist,
+                            )
+                        }
+                        if (collection.checklists.isEmpty()) {
+                            item {
+                                EmptyChecklistImportCard(
+                                    onImportTemplates = { onOpenPackingTemplates(null) },
+                                    onAddChecklist = onAddChecklist,
+                                )
+                            }
+                        } else {
+                            checklistItems(collection.checklists, onEditChecklist, onDeleteChecklist)
+                        }
+                    }
+                }
+
+                CollectionTab.TRANSPORTATIONS -> {
+                    item { TabHeading("交通", onAdd = onAddTransportation) }
+                    if (collection.transportations.isEmpty()) {
+                        item { EmptyTab("暂无交通记录，点击右上角 + 添加高铁、飞机或自驾行程。") }
+                    } else {
                         items(
                             items = collection.transportations,
-                            key = { "all-transport-${it.id}" },
+                            key = { "tab-transport-${it.id}" },
                         ) { transportation ->
                             ChinaTransportationCardBlock(
                                 transportation = transportation,
@@ -897,9 +881,13 @@ fun CollectionDetailContent(
                             )
                         }
                     }
+                }
 
-                    if (collection.lodging.isNotEmpty()) {
-                        item { TabHeading("住宿", onAdd = onAddLodging) }
+                CollectionTab.LODGING -> {
+                    item { TabHeading("住宿", onAdd = onAddLodging) }
+                    if (collection.lodging.isEmpty()) {
+                        item { EmptyTab("该行程还没有住宿记录。") }
+                    } else {
                         chinaLodgingItems(
                             lodging = collection.lodging,
                             lodgingExts = chinaExts.lodging,
@@ -908,10 +896,18 @@ fun CollectionDetailContent(
                             onDialOrCopyPhone = { phone -> copyAndDialPhone(context, phone) },
                         )
                     }
-                    if (collection.notes.isNotEmpty()) {
-                        item { TabHeading("笔记", onAdd = onAddNote) }
+                }
+
+                CollectionTab.NOTES -> {
+                    item { TabHeading("笔记", onAdd = onAddNote) }
+                    if (collection.notes.isEmpty()) {
+                        item { EmptyTab("该行程还没有笔记。") }
+                    } else {
                         noteItems(collection.notes, onEditNote, onDeleteNote)
                     }
+                }
+
+                CollectionTab.CHECKLISTS -> {
                     item {
                         ChecklistSectionHeading(
                             onImportTemplates = { onOpenPackingTemplates(collection.checklists.firstOrNull()?.id) },
@@ -929,145 +925,82 @@ fun CollectionDetailContent(
                         checklistItems(collection.checklists, onEditChecklist, onDeleteChecklist)
                     }
                 }
-            }
 
-            CollectionTab.TRANSPORTATIONS -> {
-                item { TabHeading("交通", onAdd = onAddTransportation) }
-
-                if (collection.transportations.isEmpty()) {
-                    item { EmptyTab("暂无交通记录，点击右上角 + 添加高铁、飞机或自驾行程。") }
-                } else {
-                    items(
-                        items = collection.transportations,
-                        key = { "tab-transport-${it.id}" },
-                    ) { transportation ->
-                        ChinaTransportationCardBlock(
-                            transportation = transportation,
-                            ext = chinaExts.transportations[transportation.id],
-                            isOutOfDateRange = isTransportationOutOfRange(
-                                transportation = transportation,
-                                collectionStartDate = collection.startDate,
-                                collectionEndDate = collection.endDate,
-                            ),
-                            onEdit = { onEditTransportation(transportation) },
-                            onRequestDelete = { pendingDeleteTransport = transportation },
-                        )
-                    }
-                }
-            }
-            
-            CollectionTab.LODGING -> {
-                item { TabHeading("住宿", onAdd = onAddLodging) }
-                if (collection.lodging.isEmpty()) {
-                    item { EmptyTab("该行程还没有住宿记录。") }
-                } else {
-                    chinaLodgingItems(
-                        lodging = collection.lodging,
-                        lodgingExts = chinaExts.lodging,
-                        onEdit = onEditLodging,
-                        onRequestDelete = { pendingDeleteLodging = it },
-                        onDialOrCopyPhone = { phone -> copyAndDialPhone(context, phone) },
+                CollectionTab.BUDGET -> {
+                    collectionBudgetTabItems(
+                        state = budgetState,
+                        actions = budgetActions,
                     )
                 }
             }
+        }
 
-            CollectionTab.NOTES -> {
-                item { TabHeading("笔记", onAdd = onAddNote) }
-                if (collection.notes.isEmpty()) {
-                    item { EmptyTab("该行程还没有笔记。") }
-                } else {
-                    noteItems(collection.notes, onEditNote, onDeleteNote)
-                }
+        // F2 交通与住宿删除确认弹窗（Miuix OverlayDialog）
+        OverlayDialog(
+            show = pendingDeleteTransport != null,
+            title = "删除交通记录",
+            summary = pendingDeleteTransport?.let { "确定要删除“${it.name}”吗？此操作无法撤销。" },
+            onDismissRequest = { pendingDeleteTransport = null },
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                TextButton(
+                    text = "取消",
+                    onClick = { pendingDeleteTransport = null },
+                    modifier = Modifier.weight(1f),
+                )
+                TextButton(
+                    text = "确认删除",
+                    onClick = {
+                        val target = pendingDeleteTransport
+                        pendingDeleteTransport = null
+                        target?.let(onDeleteTransportation)
+                    },
+                    modifier = Modifier.weight(1f),
+                    colors = ButtonDefaults.textButtonColors(
+                        color = colors.error,
+                        textColor = colors.onError,
+                    ),
+                )
             }
+        }
 
-            CollectionTab.CHECKLISTS -> {
-                item {
-                    ChecklistSectionHeading(
-                        onImportTemplates = { onOpenPackingTemplates(collection.checklists.firstOrNull()?.id) },
-                        onAddChecklist = onAddChecklist,
-                    )
-                }
-                if (collection.checklists.isEmpty()) {
-                    item {
-                        EmptyChecklistImportCard(
-                            onImportTemplates = { onOpenPackingTemplates(null) },
-                            onAddChecklist = onAddChecklist,
-                        )
-                    }
-                } else {
-                    checklistItems(collection.checklists, onEditChecklist, onDeleteChecklist)
-                }
-            }
-
-            CollectionTab.BUDGET -> {
-                collectionBudgetTabItems(
-                    state = budgetState,
-                    actions = budgetActions,
+        OverlayDialog(
+            show = pendingDeleteLodging != null,
+            title = "删除住宿记录",
+            summary = pendingDeleteLodging?.let { "确定要删除“${it.name}”吗？此操作无法撤销。" },
+            onDismissRequest = { pendingDeleteLodging = null },
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                TextButton(
+                    text = "取消",
+                    onClick = { pendingDeleteLodging = null },
+                    modifier = Modifier.weight(1f),
+                )
+                TextButton(
+                    text = "确认删除",
+                    onClick = {
+                        val target = pendingDeleteLodging
+                        pendingDeleteLodging = null
+                        target?.let(onDeleteLodging)
+                    },
+                    modifier = Modifier.weight(1f),
+                    colors = ButtonDefaults.textButtonColors(
+                        color = colors.error,
+                        textColor = colors.onError,
+                    ),
                 )
             }
         }
     }
-
-    // F2 交通与住宿删除确认弹窗（Miuix OverlayDialog）
-    OverlayDialog(
-        show = pendingDeleteTransport != null,
-        title = "删除交通记录",
-        summary = pendingDeleteTransport?.let { "确定要删除“${it.name}”吗？此操作无法撤销。" },
-        onDismissRequest = { pendingDeleteTransport = null },
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            MiuixTextButton(
-                text = "取消",
-                onClick = { pendingDeleteTransport = null },
-                modifier = Modifier.weight(1f),
-            )
-            MiuixTextButton(
-                text = "确认删除",
-                onClick = {
-                    val target = pendingDeleteTransport
-                    pendingDeleteTransport = null
-                    target?.let(onDeleteTransportation)
-                },
-                modifier = Modifier.weight(1f),
-                colors = MiuixButtonDefaults.textButtonColorsPrimary(),
-            )
-        }
-    }
-
-    OverlayDialog(
-        show = pendingDeleteLodging != null,
-        title = "删除住宿记录",
-        summary = pendingDeleteLodging?.let { "确定要删除“${it.name}”吗？此操作无法撤销。" },
-        onDismissRequest = { pendingDeleteLodging = null },
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            MiuixTextButton(
-                text = "取消",
-                onClick = { pendingDeleteLodging = null },
-                modifier = Modifier.weight(1f),
-            )
-            MiuixTextButton(
-                text = "确认删除",
-                onClick = {
-                    val target = pendingDeleteLodging
-                    pendingDeleteLodging = null
-                    target?.let(onDeleteLodging)
-                },
-                modifier = Modifier.weight(1f),
-                colors = MiuixButtonDefaults.textButtonColorsPrimary(),
-            )
-        }
-    }
-    }
 }
 
-@OptIn(ExperimentalTime::class, ExperimentalMaterial3ExpressiveApi::class)
+@OptIn(ExperimentalTime::class)
 @Composable
 fun CollectionHeader(
     collection: Collection,
@@ -1075,7 +1008,6 @@ fun CollectionHeader(
     showTitle: Boolean = false,
     showBack: Boolean = true,
     onBackClick: () -> Unit = {},
-    /** Opens the collection's editor; null where there is nowhere to edit it from. */
     onEditCollection: (() -> Unit)? = null,
     isOfflineFallback: Boolean = false,
     onRetryOffline: (() -> Unit)? = null,
@@ -1083,33 +1015,44 @@ fun CollectionHeader(
         kotlin.time.Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date
     },
 ) {
-    val colors = MaterialTheme.colorScheme
+    val colors = MiuixTheme.colorScheme
     val moment = collectionMoment(collection.startDate, collection.endDate, today)
     val dates = arrowDates(collection.startDate, collection.endDate)
-    // The list worth watching before a trip: the first one with anything on it.
     val checklist = collection.checklists.firstOrNull { it.items.isNotEmpty() }
 
     Column(
         modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         if ((showTitle && showBack) || onEditCollection != null) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (showTitle && showBack) {
-                    FilledIconButton(
+                    IconButton(
                         onClick = onBackClick,
-                        colors = IconButtonDefaults.filledIconButtonColors(
-                            containerColor = colors.surfaceContainerLowest,
-                            contentColor = colors.onSurface
-                        )
+                        backgroundColor = colors.surfaceContainer,
+                        cornerRadius = 14.dp,
                     ) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
+                        Icon(
+                            imageVector = ChinaIcons.Back,
+                            contentDescription = "返回",
+                            tint = colors.onSurface,
+                            modifier = Modifier.size(20.dp),
+                        )
                     }
                 }
                 Spacer(Modifier.weight(1f))
                 if (onEditCollection != null) {
-                    FilledTonalIconButton(onClick = onEditCollection) {
-                        Icon(Icons.Default.Edit, contentDescription = "编辑行程")
+                    IconButton(
+                        onClick = onEditCollection,
+                        backgroundColor = colors.primaryContainer,
+                        cornerRadius = 14.dp,
+                    ) {
+                        Icon(
+                            imageVector = ChinaIcons.Edit,
+                            contentDescription = "编辑行程",
+                            tint = colors.onPrimaryContainer,
+                            modifier = Modifier.size(20.dp),
+                        )
                     }
                 }
             }
@@ -1122,68 +1065,79 @@ fun CollectionHeader(
         moment.eyebrow?.let {
             Text(
                 text = it,
-                style = MaterialTheme.typography.labelLarge,
+                style = MiuixTheme.textStyles.footnote1,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 1.4.sp,
-                color = colors.primary
+                color = colors.primary,
             )
         }
         Text(
             text = collection.name,
             style = AdventureType.display(58.sp).copy(lineHeight = 68.sp),
+            color = colors.onSurface,
             maxLines = 3,
             overflow = TextOverflow.Ellipsis,
         )
 
-        // The ticket, as the canvas draws it: a stub with one big figure, a torn edge, then the
-        // dates and the packing list filling up.
         val stub = ticketStub(collection.startDate, collection.endDate, today, collection.locations.size)
         val background = colors.background
-        val edge = colors.outlineVariant
+        val edge = colors.dividerLine
         Surface(
-            shape = RoundedCornerShape(28.dp),
-            color = colors.surfaceContainerLowest,
-            border = BorderStroke(1.dp, edge),
-            modifier = Modifier.fillMaxWidth()
+            shape = RoundedCornerShape(24.dp),
+            color = colors.surfaceContainer,
+            contentColor = colors.onSurfaceContainer,
+            border = BorderStroke(1.dp, edge.copy(alpha = 0.65f)),
+            modifier = Modifier.fillMaxWidth(),
         ) {
             Row(Modifier.height(IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically) {
                 Column(
-                    Modifier.width(116.dp).padding(start = 20.dp, top = 16.dp, bottom = 16.dp),
-                    verticalArrangement = Arrangement.Center
+                    modifier = Modifier
+                        .width(116.dp)
+                        .padding(start = 20.dp, top = 16.dp, bottom = 16.dp),
+                    verticalArrangement = Arrangement.Center,
                 ) {
-                    Text(stub.figure, style = AdventureType.display(60.sp), color = colors.primary, maxLines = 1)
+                    Text(
+                        text = stub.figure,
+                        style = AdventureType.display(56.sp),
+                        color = colors.primary,
+                        maxLines = 1,
+                    )
                     Text(
                         text = stub.label,
                         fontSize = 11.sp,
                         lineHeight = 14.sp,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 1.2.sp,
-                        color = colors.onSurfaceVariant
+                        color = colors.onSurfaceVariantSummary,
                     )
                 }
-                // The tear: a dashed line with a notch bitten out at each end.
                 Box(
                     Modifier
                         .fillMaxHeight()
                         .width(2.dp)
                         .drawBehind {
                             drawLine(
-                                edge, Offset(size.width / 2, 18.dp.toPx()), Offset(size.width / 2, size.height - 18.dp.toPx()),
+                                edge,
+                                Offset(size.width / 2, 18.dp.toPx()),
+                                Offset(size.width / 2, size.height - 18.dp.toPx()),
                                 strokeWidth = 2.dp.toPx(),
-                                pathEffect = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx()))
+                                pathEffect = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx())),
                             )
                             val r = 12.dp.toPx()
                             drawCircle(background, r, Offset(size.width / 2, -1.dp.toPx()))
                             drawCircle(background, r, Offset(size.width / 2, size.height + 1.dp.toPx()))
-                        }
+                        },
                 )
                 Column(
-                    Modifier.weight(1f).padding(horizontal = 20.dp, vertical = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(horizontal = 20.dp, vertical = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     Text(
                         text = dates ?: "未设日期",
-                        style = AdventureType.display(20.sp),
+                        style = AdventureType.display(20.sp).copy(lineHeight = 25.sp),
+                        color = colors.onSurfaceContainer,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -1191,22 +1145,22 @@ fun CollectionHeader(
                         val done = checklist.items.count { it.isChecked }
                         Text(
                             text = "${checklist.name} · 已完成 $done/${checklist.items.size}",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = colors.onSurfaceVariant,
+                            style = MiuixTheme.textStyles.footnote1,
+                            color = colors.onSurfaceVariantSummary,
                             maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            overflow = TextOverflow.Ellipsis,
                         )
-                        // Expressive's wavy progress: the list filling up as the trip nears.
-                        LinearWavyProgressIndicator(
-                            progress = { done.toFloat() / checklist.items.size },
-                            modifier = Modifier.fillMaxWidth()
+                        LinearProgressIndicator(
+                            progress = done.toFloat() / checklist.items.size,
+                            modifier = Modifier.fillMaxWidth(),
+                            height = 6.dp,
                         )
                     } else {
                         val places = collection.locations.size
                         Text(
                             text = "$places 个地点",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = colors.onSurfaceVariant
+                            style = MiuixTheme.textStyles.body2,
+                            color = colors.onSurfaceVariantSummary,
                         )
                     }
                 }
@@ -1214,15 +1168,13 @@ fun CollectionHeader(
         }
 
         if (collection.description.isNotBlank()) {
-            // A long one is a line with More, as on iOS: whole, it pushed what the trip holds
-            // down the screen. More shows it all, written on the web and so drawn as Markdown.
             var expanded by rememberSaveable(collection.id) { mutableStateOf(false) }
             val long = collection.description.length > 70 || collection.description.trim().contains('\n')
             if (expanded || !long) {
-                MarkdownText(
+                CollectionsMarkdownText(
                     markdown = collection.description,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = colors.onSurfaceVariant
+                    style = MiuixTheme.textStyles.body1,
+                    color = colors.onSurfaceVariantSummary,
                 )
             } else {
                 Row(
@@ -1230,41 +1182,37 @@ fun CollectionHeader(
                         .fillMaxWidth()
                         .clickable(onClickLabel = "展开全部描述") { expanded = true },
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
                         text = plainDescription(collection.description),
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = colors.onSurfaceVariant,
+                        style = MiuixTheme.textStyles.body1,
+                        color = colors.onSurfaceVariantSummary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false)
+                        modifier = Modifier.weight(1f, fill = false),
                     )
                     Text(
                         text = "更多",
-                        style = MaterialTheme.typography.bodyLarge,
+                        style = MiuixTheme.textStyles.body1,
                         fontWeight = FontWeight.SemiBold,
-                        color = colors.primary
+                        color = colors.primary,
                     )
                 }
             }
         }
 
-        // Facts about the collection itself, in the same chips the rest of the app uses.
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            MetaChip(
+            CollectionsMetaChip(
                 text = if (collection.isPublic) "🌍 公开" else "🔒 私密",
-                // Private is the default, not a problem: the error container shouted it in red at night.
-                tone = ChipTone.NEUTRAL
+                tone = CollectionsChipTone.NEUTRAL,
             )
-            // Archived only when it is: "✅ Active" was every trip's default, and beside a
-            // COMPLETED status it read as a contradiction.
             if (collection.isArchived) {
-                MetaChip(text = "📦 已归档", tone = ChipTone.NEUTRAL)
+                CollectionsMetaChip(text = "📦 已归档", tone = CollectionsChipTone.NEUTRAL)
             }
         }
     }
@@ -1276,7 +1224,7 @@ fun CollectionOfflineNoticeBanner(
     onRetry: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
-    MiuixCard(
+    Card(
         modifier = modifier.fillMaxWidth(),
         cornerRadius = 16.dp,
         insideMargin = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
@@ -1285,7 +1233,7 @@ fun CollectionOfflineNoticeBanner(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            MiuixText(
+            Text(
                 text = message,
                 style = MiuixTheme.textStyles.body2,
                 color = MiuixTheme.colorScheme.onSurfaceContainerVariant,
@@ -1293,7 +1241,7 @@ fun CollectionOfflineNoticeBanner(
             )
             if (onRetry != null) {
                 Spacer(modifier = Modifier.width(8.dp))
-                MiuixTextButton(
+                TextButton(
                     text = "重试",
                     onClick = onRetry,
                     minHeight = 34.dp,
@@ -1303,444 +1251,94 @@ fun CollectionOfflineNoticeBanner(
     }
 }
 
-data class TransportationItem(
-    val id: String,
-    val name: String,
-    val type: String,
-    val imageUrl: String?,
-    val isNotInItineraryDateRange: Boolean = false,
-    /** "2 Nov 2026 · Madrid → Barcelona" - see [Transportation.summary]. */
-    val summary: String? = null
-)
-
-@Composable
-fun TransportationItemCard(
-    transportation: TransportationItem,
-    onEdit: () -> Unit,
-    onDelete: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    var showDropdownMenu by remember { mutableStateOf(false) }
-    var showDeleteDialog by remember { mutableStateOf(false) }
-
-    val imageLoader = LocalImageLoader.current
-    
-    Card(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(26.dp),
-        onClick = onEdit,
-        elevation = CardDefaults.cardElevation(defaultElevation = 8.dp)
-    ) {
-        Box {
-            val hasImage = transportation.imageUrl?.isNotEmpty() == true
-            
-            if (hasImage) {
-                Image(
-                    painter = rememberAsyncImagePainter(
-                        model = transportation.imageUrl,
-                        imageLoader = imageLoader
-                    ),
-                    contentDescription = null,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(250.dp),
-                    contentScale = ContentScale.Crop
-                )
-            } else {
-                EmptyTransportationDesign(
-                    transportationName = transportation.name,
-                    transportationType = transportation.type,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(250.dp)
-                )
-            }
-
-            Column(
-                modifier = Modifier
-                    .align(Alignment.BottomStart)
-                    .fillMaxWidth()
-                    .background(
-                        brush = Brush.verticalGradient(
-                            colors = listOf(
-                                Color.Transparent,
-                                Color.Black.copy(alpha = 0.6f),
-                                Color.Black.copy(alpha = 0.9f)
-                            ),
-                            startY = 0f,
-                            endY = Float.POSITIVE_INFINITY
-                        )
-                    )
-                    .padding(16.dp)
-            ) {
-                Text(
-                    text = transportation.name,
-                    color = Color.White,
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-
-                transportation.summary?.let { summary ->
-                    Text(
-                        text = summary,
-                        color = Color.White.copy(alpha = 0.9f),
-                        style = MaterialTheme.typography.bodyMedium,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                @OptIn(ExperimentalLayoutApi::class)
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    // Type tag
-                    MetaChip(
-                        text = getTransportationIcon(transportation.type) + " " +
-                            transportation.type.replaceFirstChar { it.uppercase() },
-                        tone = ChipTone.ACCENT
-                    )
-
-                    // Not in itinerary date range tag
-                    if (transportation.isNotInItineraryDateRange) {
-                        MetaChip(
-                            text = "不在日程日期范围内",
-                            tone = ChipTone.WARNING
-                        )
-                    }
-                }
-            }
-
-            // Menu button
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(8.dp)
-            ) {
-                Surface(
-                    modifier = Modifier.size(36.dp),
-                    shape = RoundedCornerShape(18.dp),
-                    color = Color.Black.copy(alpha = 0.5f)
-                ) {
-                    IconButton(
-                        onClick = { showDropdownMenu = true },
-                        modifier = Modifier.fillMaxSize()
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.MoreVert,
-                            contentDescription = "更多选项",
-                            tint = Color.White,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-                }
-
-                DropdownMenu(
-                    expanded = showDropdownMenu,
-                    onDismissRequest = { showDropdownMenu = false }
-                ) {
-                    DropdownMenuItem(
-                        text = { Text("编辑交通") },
-                        onClick = {
-                            onEdit()
-                            showDropdownMenu = false
-                        }
-                    )
-                    HorizontalDivider()
-                    DropdownMenuItem(
-                        text = {
-                            Text(
-                                "删除",
-                                color = Color(0xFFFF3B30)
-                            )
-                        },
-                        onClick = {
-                            showDeleteDialog = true
-                            showDropdownMenu = false
-                        }
-                    )
-                }
-            }
-        }
-    }
-    
-    // Delete confirmation dialog
-    if (showDeleteDialog) {
-        AlertDialog(
-            onDismissRequest = { showDeleteDialog = false },
-            title = { Text("删除交通") },
-            text = { Text("确定要删除“${transportation.name}”吗？此操作无法撤销。") },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        onDelete()
-                        showDeleteDialog = false
-                    }
-                ) {
-                    Text("删除", color = Color(0xFFFF3B30))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showDeleteDialog = false }) {
-                    Text("取消")
-                }
-            }
-        )
-    }
-}
-
-@Composable
-private fun EmptyTransportationDesign(
-    transportationName: String,
-    transportationType: String,
-    modifier: Modifier = Modifier
-) {
-    val designIndex = remember(transportationName) { 
-        kotlin.math.abs(transportationName.hashCode() % 8)
-    }
-    
-    val (backgroundColor, accentColor) = when (designIndex) {
-        0 -> Color(0xFFE8EAF6) to Color(0xFF5C6BC0) // Indigo
-        1 -> Color(0xFFE0F2F1) to Color(0xFF26A69A) // Teal
-        2 -> Color(0xFFFFF3E0) to Color(0xFFFF9800) // Orange
-        3 -> Color(0xFFF3E5F5) to Color(0xFF9C27B0) // Purple
-        4 -> Color(0xFFE8F5E9) to Color(0xFF4CAF50) // Green
-        5 -> Color(0xFFFFEBEE) to Color(0xFFEF5350) // Red
-        6 -> Color(0xFFF1F8E9) to Color(0xFF689F38) // Light Green
-        else -> Color(0xFFFAFAFA) to Color(0xFF607D8B) // Blue Grey
-    }
-    
-    Box(modifier = modifier) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    brush = Brush.verticalGradient(
-                        colors = listOf(
-                            backgroundColor,
-                            backgroundColor.copy(alpha = 0.7f),
-                            Color.White
-                        )
-                    )
-                )
-        )
-        
-        Canvas(
-            modifier = Modifier.fillMaxSize()
-        ) {
-            val gridSize = 100.dp.toPx()
-            val gridAlpha = 0.03f
-            
-            var x = gridSize
-            while (x < size.width) {
-                drawLine(
-                    color = accentColor.copy(alpha = gridAlpha),
-                    start = Offset(x, 0f),
-                    end = Offset(x, size.height),
-                    strokeWidth = 1.dp.toPx()
-                )
-                x += gridSize
-            }
-            
-            var y = gridSize
-            while (y < size.height) {
-                drawLine(
-                    color = accentColor.copy(alpha = gridAlpha),
-                    start = Offset(0f, y),
-                    end = Offset(size.width, y),
-                    strokeWidth = 1.dp.toPx()
-                )
-                y += gridSize
-            }
-        }
-        
-        Box(
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .padding(top = 30.dp)
-        ) {
-            Surface(
-                modifier = Modifier.size(100.dp),
-                shape = CircleShape,
-                color = Color.White.copy(alpha = 0.9f),
-                shadowElevation = 4.dp
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Box(
-                        modifier = Modifier
-                            .size(80.dp)
-                            .background(
-                                color = accentColor.copy(alpha = 0.1f),
-                                shape = CircleShape
-                            )
-                    )
-                    
-                    Text(
-                        text = getTransportationIcon(transportationType),
-                        fontSize = 40.sp,
-                        color = accentColor.copy(alpha = 0.8f)
-                    )
-                }
-            }
-        }
-    }
-}
-
-private fun getTransportationIcon(type: String): String {
-    return when (type.lowercase()) {
-        "boat", "ship", "ferry" -> "⛵"
-        "plane", "flight", "airplane" -> "✈️"
-        "car", "automobile" -> "🚗"
-        "train" -> "🚆"
-        "bus" -> "🚌"
-        "bicycle", "bike" -> "🚴"
-        "motorcycle" -> "🏍️"
-        "taxi" -> "🚕"
-        "subway", "metro" -> "🚇"
-        else -> "🚗"
-    }
-}
-
-/** The trip's journeys as cards draw them: photo, a line of detail, and whether the dates fit. */
-private fun Collection.transportationItems(): List<TransportationItem> = transportations.map { transportation ->
-    TransportationItem(
-        id = transportation.id,
-        name = transportation.name,
-        type = transportation.type,
-        imageUrl = transportation.images?.find { it.isPrimary }?.image
-            ?: transportation.images?.firstOrNull()?.image,
-        isNotInItineraryDateRange = isTransportationOutOfRange(
-            transportation = transportation,
-            collectionStartDate = startDate,
-            collectionEndDate = endDate
-        ),
-        summary = transportation.summary()
-    )
-}
-
 private fun isTransportationOutOfRange(
     transportation: Transportation,
     collectionStartDate: String?,
-    collectionEndDate: String?
+    collectionEndDate: String?,
 ): Boolean {
-    // If collection doesn't have date range, consider everything in range
-    if (collectionStartDate == null || collectionEndDate == null) {
-        return false
-    }
-    
-    // Check if transportation is outside collection date range
+    if (collectionStartDate == null || collectionEndDate == null) return false
     return !isTransportationInCollectionDateRange(transportation, collectionStartDate, collectionEndDate)
 }
 
-/**
- * Checks if a transportation falls within a collection's date range
- * Based on AdventureLog's frontend dateUtils.ts logic
- */
 private fun isTransportationInCollectionDateRange(
     transportation: Transportation,
     collectionStartDate: String,
-    collectionEndDate: String
+    collectionEndDate: String,
 ): Boolean {
     return try {
-        // Get transportation date range
         val transportationStart = transportation.date
         val transportationEnd = transportation.endDate ?: transportation.date
-        
-        // If transportation doesn't have dates, consider it in range
-        if (transportationStart == null) {
-            return true
-        }
-        
-        // Check if dates are all-day (no time portion)
+        if (transportationStart == null) return true
+
         val transportationStartIsAllDay = isAllDay(transportationStart)
         val transportationEndIsAllDay = transportationEnd?.let { isAllDay(it) } ?: transportationStartIsAllDay
         val collectionStartIsAllDay = isAllDay(collectionStartDate)
         val collectionEndIsAllDay = isAllDay(collectionEndDate)
-        
-        // If any date is all-day, compare only date portions
+
         if (transportationStartIsAllDay || transportationEndIsAllDay || collectionStartIsAllDay || collectionEndIsAllDay) {
             val entStartDate = extractDatePortion(transportationStart)
             val entEndDate = extractDatePortion(transportationEnd ?: transportationStart)
             val colStartDate = extractDatePortion(collectionStartDate)
             val colEndDate = extractDatePortion(collectionEndDate)
-            
-            // Check if date ranges overlap
-            return entStartDate <= colEndDate && entEndDate >= colStartDate
+            entStartDate <= colEndDate && entEndDate >= colStartDate
         } else {
-            // Compare actual datetimes (simplified comparison)
             val entStart = parseDateTimeToComparable(transportationStart)
             val entEnd = parseDateTimeToComparable(transportationEnd ?: transportationStart)
             val colStart = parseDateTimeToComparable(collectionStartDate)
             val colEnd = parseDateTimeToComparable(collectionEndDate)
-            
-            // Check if datetime ranges overlap
-            return entStart <= colEnd && entEnd >= colStart
+            entStart <= colEnd && entEnd >= colStart
         }
-    } catch (e: Exception) {
-        // If parsing fails, consider it in range
+    } catch (_: Exception) {
         true
     }
 }
 
-/**
- * Checks if a date string represents an all-day event (no time portion)
- */
-private fun isAllDay(dateString: String?): Boolean {
-    return dateString?.length == 10 // YYYY-MM-DD format
-}
+private fun isAllDay(dateString: String?): Boolean = dateString?.length == 10
 
-/**
- * Extracts date portion from a date string for comparison
- */
 private fun extractDatePortion(dateString: String): Int {
     return try {
         val datePart = if (dateString.length > 10) dateString.substring(0, 10) else dateString
         val parts = datePart.split("-")
         if (parts.size >= 3) {
-            val year = parts[0].toInt()
-            val month = parts[1].toInt()
-            val day = parts[2].toInt()
-            year * 10000 + month * 100 + day
+            parts[0].toInt() * 10000 + parts[1].toInt() * 100 + parts[2].toInt()
         } else {
             0
         }
-    } catch (e: Exception) {
+    } catch (_: Exception) {
         0
     }
 }
 
 private fun parseDateTimeToComparable(dateString: String): Long {
     return try {
-        val cleanDate = dateString.replace("T", "").replace(":", "").replace("-", "").replace("Z", "")
-        cleanDate.toLongOrNull() ?: 0L
-    } catch (e: Exception) {
+        dateString.replace("T", "").replace(":", "").replace("-", "").replace("Z", "").toLongOrNull() ?: 0L
+    } catch (_: Exception) {
         0L
     }
 }
 
-
-/** The heading each tab opens with, matching the one the Places tab already had. */
 @Composable
 private fun TabHeading(title: String, onAdd: (() -> Unit)? = null) {
+    val colors = MiuixTheme.colorScheme
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             text = title,
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.Bold
+            style = MiuixTheme.textStyles.title3,
+            fontWeight = FontWeight.Bold,
+            color = colors.onSurface,
         )
         if (onAdd != null) {
             IconButton(onClick = onAdd) {
-                Icon(imageVector = Icons.Default.Add, contentDescription = "添加$title")
+                Icon(
+                    imageVector = ChinaIcons.Add,
+                    contentDescription = "添加$title",
+                    tint = colors.onSurface,
+                    modifier = Modifier.size(21.dp),
+                )
             }
         }
     }
@@ -1750,142 +1348,113 @@ private fun TabHeading(title: String, onAdd: (() -> Unit)? = null) {
 private fun EmptyTab(message: String) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+        cornerRadius = 18.dp,
+        insideMargin = PaddingValues(26.dp),
     ) {
         Text(
             text = message,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MiuixTheme.textStyles.body2,
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
             textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth().padding(28.dp)
+            modifier = Modifier.fillMaxWidth(),
         )
     }
 }
 
-/**
- * One entry in the lodging, notes or checklists tab.
- *
- * These three were greyed out because the collection model kept only their ids - the server had
- * been sending the whole objects all along and the mapper reduced each to `it.id`.
- */
 @Composable
 private fun SimpleEntryCard(
     title: String,
     lines: List<String>,
     badge: String?,
-    /** Text written in Markdown, drawn whole under the title: a note's content. */
     markdown: String? = null,
     onClick: (() -> Unit)? = null,
     onDelete: (() -> Unit)? = null,
-    /** What the card is, for the confirmation. */
-    kind: String = "项目"
+    kind: String = "项目",
 ) {
-    // One tap on the bin used to delete it outright. Places, collections and
-    // transports all ask first; these now do too.
+    val colors = MiuixTheme.colorScheme
     var confirmDelete by remember { mutableStateOf(false) }
-    if (confirmDelete && onDelete != null) {
-        AlertDialog(
-            onDismissRequest = { confirmDelete = false },
-            title = { Text("确定删除此${kind}吗？") },
-            text = { Text("“$title”将被删除，此操作无法撤销。") },
-            confirmButton = {
-                TextButton(onClick = { confirmDelete = false; onDelete() }) {
-                    Text("删除", color = MaterialTheme.colorScheme.error)
-                }
-            },
-            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("取消") } }
-        )
+
+    OverlayDialog(
+        show = confirmDelete && onDelete != null,
+        title = "确定删除此${kind}吗？",
+        summary = "“$title”将被删除，此操作无法撤销。",
+        onDismissRequest = { confirmDelete = false },
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            TextButton(
+                text = "取消",
+                onClick = { confirmDelete = false },
+                modifier = Modifier.weight(1f),
+            )
+            TextButton(
+                text = "删除",
+                onClick = {
+                    confirmDelete = false
+                    onDelete?.invoke()
+                },
+                modifier = Modifier.weight(1f),
+                colors = ButtonDefaults.textButtonColors(
+                    color = colors.error,
+                    textColor = colors.onError,
+                ),
+            )
+        }
     }
 
     Card(
-        onClick = onClick ?: {},
-        enabled = onClick != null,
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+        cornerRadius = 18.dp,
+        insideMargin = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+        onClick = onClick,
     ) {
-        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
+        Column(modifier = Modifier.fillMaxWidth()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = title,
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MiuixTheme.textStyles.body1,
                     fontWeight = FontWeight.SemiBold,
+                    color = colors.onSurfaceContainer,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f),
                 )
                 if (badge != null) {
                     Spacer(Modifier.width(10.dp))
-                    MetaChip(text = badge, tone = ChipTone.NEUTRAL)
+                    CollectionsMetaChip(text = badge, tone = CollectionsChipTone.NEUTRAL)
                 }
                 if (onDelete != null) {
                     IconButton(onClick = { confirmDelete = true }) {
                         Icon(
-                            imageVector = Icons.Default.DeleteOutline,
+                            imageVector = ChinaIcons.Delete,
                             contentDescription = "删除",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            tint = colors.onSurfaceVariantActions,
+                            modifier = Modifier.size(19.dp),
                         )
                     }
                 }
             }
             if (markdown != null) {
                 Spacer(Modifier.height(4.dp))
-                MarkdownText(
+                CollectionsMarkdownText(
                     markdown = markdown,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    style = MiuixTheme.textStyles.body2,
+                    color = colors.onSurfaceVariantSummary,
                 )
             }
             lines.forEach { line ->
                 Spacer(Modifier.height(4.dp))
                 Text(
                     text = line,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MiuixTheme.textStyles.body2,
+                    color = colors.onSurfaceVariantSummary,
                     maxLines = 3,
-                    overflow = TextOverflow.Ellipsis
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }
-    }
-}
-
-/**
- * "1–3 Dec", "28 Nov – 3 Dec", or the one day that is set: the trip's own dates are written this
- * way on its ticket, and "01/12 – 03/12" read as a different app (and as January to some).
- */
-private fun lodgingDates(checkIn: String?, checkOut: String?): String? =
-    ticketDateRange(checkIn ?: checkOut, checkOut)
-        ?.replace(Regex("\\b([A-Z])([A-Z]{2})\\b")) { it.groupValues[1] + it.groupValues[2].lowercase() }
-
-// The rows of each kind, shared by its own tab and by All.
-
-private fun LazyListScope.lodgingItems(
-    lodging: List<Lodging>,
-    onEdit: (Lodging) -> Unit,
-    onDelete: (Lodging) -> Unit,
-) {
-    items(lodging, key = { "lodging-${it.id}" }) { stay ->
-        SimpleEntryCard(
-            onClick = { onEdit(stay) },
-            onDelete = { onDelete(stay) },
-            kind = "住宿",
-            title = stay.name,
-            lines = listOfNotNull(
-                stay.location?.takeIf { it.isNotBlank() },
-                lodgingDates(stay.checkIn, stay.checkOut),
-                stay.reservationNumber?.takeIf { it.isNotBlank() }
-                    ?.let { "预订号 $it" }
-            ),
-            badge = stay.type.replaceFirstChar { c -> c.uppercase() }
-        )
     }
 }
 
@@ -1897,16 +1466,12 @@ private fun LazyListScope.noteItems(
     items(notes, key = { "note-${it.id}" }) { note ->
         SimpleEntryCard(
             title = note.name,
-            // Whole, not cut at three lines: the card is the only place a note is read - a tap
-            // opens the editor, which shows the source.
             markdown = note.content?.takeIf { it.isNotBlank() },
-            lines = listOfNotNull(
-                note.date?.substringBefore('T')?.takeIf { it.isNotBlank() }
-            ),
+            lines = listOfNotNull(note.date?.substringBefore('T')?.takeIf { it.isNotBlank() }),
             badge = null,
             onClick = { onEdit(note) },
             onDelete = { onDelete(note) },
-            kind = "笔记"
+            kind = "笔记",
         )
     }
 }
@@ -1926,15 +1491,13 @@ private fun LazyListScope.checklistItems(
             lines = checklist.items.take(4).map { item ->
                 (if (item.isChecked) "✓ " else "○ ") + item.name
             } + listOfNotNull(
-                "还有 ${checklist.items.size - 4} 项"
-                    .takeIf { checklist.items.size > 4 }
+                "还有 ${checklist.items.size - 4} 项".takeIf { checklist.items.size > 4 },
             ),
-            badge = if (checklist.items.isEmpty()) null else "$done / ${checklist.items.size}"
+            badge = if (checklist.items.isEmpty()) null else "$done / ${checklist.items.size}",
         )
     }
 }
 
-/** A description as one line of plain text: what its Markdown says, without the marks. */
 private fun plainDescription(markdown: String): String =
     parseMarkdown(markdown).mapNotNull { block ->
         when (block) {
@@ -1944,11 +1507,10 @@ private fun plainDescription(markdown: String): String =
         }
     }.joinToString(" ")
 
-/** Today, on this phone's calendar. */
-@OptIn(kotlin.time.ExperimentalTime::class)
+@OptIn(ExperimentalTime::class)
 @Composable
-private fun rememberToday(): kotlinx.datetime.LocalDate = remember {
-    kotlin.time.Clock.System.now().toLocalDateTime(kotlinx.datetime.TimeZone.currentSystemDefault()).date
+private fun rememberToday(): LocalDate = remember {
+    kotlin.time.Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date
 }
 
 private val EmptyBudgetActions = CollectionBudgetActions(
@@ -1976,7 +1538,7 @@ private val EmptyBudgetActions = CollectionBudgetActions(
 @Composable
 private fun ChinaTransportationCardBlock(
     transportation: Transportation,
-    ext: com.desarrollodroide.adventurelog.core.model.ChinaTripExtData.Transportation?,
+    ext: ChinaTripExtData.Transportation?,
     isOutOfDateRange: Boolean,
     onEdit: () -> Unit,
     onRequestDelete: () -> Unit,
@@ -1993,19 +1555,19 @@ private fun ChinaTransportationCardBlock(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (isOutOfDateRange) {
-                MetaChip(
+                CollectionsMetaChip(
                     text = "不在日程日期范围内",
-                    tone = ChipTone.WARNING,
+                    tone = CollectionsChipTone.WARNING,
                 )
             }
             Spacer(modifier = Modifier.weight(1f))
-            MiuixTextButton(
+            TextButton(
                 text = "编辑",
                 onClick = onEdit,
                 minHeight = 34.dp,
             )
             Spacer(modifier = Modifier.width(6.dp))
-            MiuixTextButton(
+            TextButton(
                 text = "删除",
                 onClick = onRequestDelete,
                 minHeight = 34.dp,
@@ -2016,7 +1578,7 @@ private fun ChinaTransportationCardBlock(
 
 private fun LazyListScope.chinaLodgingItems(
     lodging: List<Lodging>,
-    lodgingExts: Map<String, com.desarrollodroide.adventurelog.core.model.ChinaTripExtData.Lodging>,
+    lodgingExts: Map<String, ChinaTripExtData.Lodging>,
     onEdit: (Lodging) -> Unit,
     onRequestDelete: (Lodging) -> Unit,
     onDialOrCopyPhone: (String) -> Unit,
@@ -2037,13 +1599,13 @@ private fun LazyListScope.chinaLodgingItems(
                 horizontalArrangement = Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                MiuixTextButton(
+                TextButton(
                     text = "编辑",
                     onClick = { onEdit(stay) },
                     minHeight = 34.dp,
                 )
                 Spacer(modifier = Modifier.width(6.dp))
-                MiuixTextButton(
+                TextButton(
                     text = "删除",
                     onClick = { onRequestDelete(stay) },
                     minHeight = 34.dp,
@@ -2058,24 +1620,31 @@ private fun ChecklistSectionHeading(
     onImportTemplates: () -> Unit,
     onAddChecklist: () -> Unit,
 ) {
+    val colors = MiuixTheme.colorScheme
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             text = "清单",
-            style = MaterialTheme.typography.headlineSmall,
+            style = MiuixTheme.textStyles.title3,
             fontWeight = FontWeight.Bold,
+            color = colors.onSurface,
             modifier = Modifier.weight(1f),
         )
-        MiuixTextButton(
+        TextButton(
             text = "从模板导入",
             onClick = onImportTemplates,
-            minHeight = 38.dp,
+            minHeight = 36.dp,
         )
         Spacer(modifier = Modifier.width(4.dp))
         IconButton(onClick = onAddChecklist) {
-            Icon(imageVector = Icons.Default.Add, contentDescription = "添加清单")
+            Icon(
+                imageVector = ChinaIcons.Add,
+                contentDescription = "添加清单",
+                tint = colors.onSurface,
+                modifier = Modifier.size(21.dp),
+            )
         }
     }
 }
@@ -2085,7 +1654,8 @@ private fun EmptyChecklistImportCard(
     onImportTemplates: () -> Unit,
     onAddChecklist: () -> Unit,
 ) {
-    MiuixCard(
+    val colors = MiuixTheme.colorScheme
+    Card(
         modifier = Modifier.fillMaxWidth(),
         cornerRadius = 18.dp,
         insideMargin = PaddingValues(22.dp),
@@ -2095,34 +1665,34 @@ private fun EmptyChecklistImportCard(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            MiuixText(
+            Text(
                 text = "还没有准备行前清单",
                 style = MiuixTheme.textStyles.body1,
                 fontWeight = FontWeight.SemiBold,
-                color = MiuixTheme.colorScheme.onSurfaceContainer,
+                color = colors.onSurfaceContainer,
             )
-            MiuixText(
+            Text(
                 text = "可一键从国内出行模板导入常用证件、数码、自驾或冬季清单，也可手动新建。",
                 style = MiuixTheme.textStyles.footnote1,
-                color = MiuixTheme.colorScheme.onSurfaceContainerVariant,
+                color = colors.onSurfaceContainerVariant,
                 textAlign = TextAlign.Center,
             )
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                MiuixTextButton(
+                TextButton(
                     text = "手动新建",
                     onClick = onAddChecklist,
                     modifier = Modifier.weight(1f),
                     minHeight = 42.dp,
                 )
-                MiuixTextButton(
+                TextButton(
                     text = "从模板导入",
                     onClick = onImportTemplates,
                     modifier = Modifier.weight(1f),
                     minHeight = 42.dp,
-                    colors = MiuixButtonDefaults.textButtonColorsPrimary(),
+                    colors = ButtonDefaults.textButtonColorsPrimary(),
                 )
             }
         }
@@ -2140,6 +1710,7 @@ private fun PackingTemplateImportOverlay(
     onConfirmAppend: () -> Unit,
     onRetryLoad: () -> Unit,
 ) {
+    val colors = MiuixTheme.colorScheme
     OverlayBottomSheet(
         show = sheetState.isVisible,
         title = "从模板导入行前清单",
@@ -2153,10 +1724,10 @@ private fun PackingTemplateImportOverlay(
                         .padding(horizontal = 18.dp, vertical = 6.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    MiuixText(
+                    Text(
                         text = "追加至目标清单（保留原有全部条目）：",
                         style = MiuixTheme.textStyles.footnote1,
-                        color = MiuixTheme.colorScheme.onSurfaceContainerVariant,
+                        color = colors.onSurfaceContainerVariant,
                     )
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -2168,24 +1739,16 @@ private fun PackingTemplateImportOverlay(
                             Box(
                                 modifier = Modifier
                                     .squircleBackground(
-                                        color = if (selected) {
-                                            MiuixTheme.colorScheme.primary
-                                        } else {
-                                            MiuixTheme.colorScheme.secondaryContainer
-                                        },
+                                        color = if (selected) colors.primary else colors.secondaryContainer,
                                         cornerRadius = 10.dp,
                                     )
                                     .clickable { onSelectChecklist(list.id) }
                                     .padding(horizontal = 12.dp, vertical = 6.dp),
                             ) {
-                                MiuixText(
+                                Text(
                                     text = list.name,
                                     style = MiuixTheme.textStyles.footnote1,
-                                    color = if (selected) {
-                                        MiuixTheme.colorScheme.onPrimary
-                                    } else {
-                                        MiuixTheme.colorScheme.onSurfaceContainer
-                                    },
+                                    color = if (selected) colors.onPrimary else colors.onSurfaceContainer,
                                 )
                             }
                         }
@@ -2201,7 +1764,7 @@ private fun PackingTemplateImportOverlay(
                             .padding(vertical = 36.dp),
                         contentAlignment = Alignment.Center,
                     ) {
-                        MiuixCircularProgressIndicator(size = 28.dp)
+                        CircularProgressIndicator(size = 28.dp)
                     }
                 }
                 sheetState.errorMessage != null && sheetState.templates.isEmpty() -> {
@@ -2212,12 +1775,12 @@ private fun PackingTemplateImportOverlay(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        MiuixText(
-                            text = sheetState.errorMessage,
+                        Text(
+                            text = localizeCollectionMessage(sheetState.errorMessage),
                             style = MiuixTheme.textStyles.body2,
-                            color = MiuixTheme.colorScheme.error,
+                            color = colors.error,
                         )
-                        MiuixTextButton(
+                        TextButton(
                             text = "重试",
                             onClick = onRetryLoad,
                         )

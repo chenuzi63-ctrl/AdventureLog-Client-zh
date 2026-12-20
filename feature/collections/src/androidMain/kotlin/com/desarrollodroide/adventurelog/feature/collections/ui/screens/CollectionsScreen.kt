@@ -1,63 +1,30 @@
 package com.desarrollodroide.adventurelog.feature.collections.ui.screens
 
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
-import com.desarrollodroide.adventurelog.feature.collections.ui.components.CollectionsListTabs
-import com.desarrollodroide.adventurelog.feature.collections.model.CollectionSortOptions
-import androidx.compose.foundation.lazy.LazyColumn
-import com.desarrollodroide.adventurelog.feature.ui.components.shellAppBarExpanded
-import com.desarrollodroide.adventurelog.feature.ui.components.PullableStateBox
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Folder
-import androidx.compose.material3.AlertDialog
-import androidx.compose.foundation.lazy.items
-import com.desarrollodroide.adventurelog.core.model.CollectionExport
-import com.desarrollodroide.adventurelog.core.model.TripStatus
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.width
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.foundation.shape.RoundedCornerShape
-import com.desarrollodroide.adventurelog.core.model.CollectionInvite
-import com.desarrollodroide.adventurelog.feature.collections.model.CollectionsTab
-import com.desarrollodroide.adventurelog.feature.collections.model.collectionsHeader
-import com.desarrollodroide.adventurelog.feature.collections.ui.state.collectionsLoadErrorMessage
-import com.desarrollodroide.adventurelog.feature.collections.model.CollectionsTabContent
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButton
-import com.desarrollodroide.adventurelog.feature.ui.components.rememberShellAction
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
-import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -67,25 +34,52 @@ import app.cash.paging.LoadStateNotLoading
 import app.cash.paging.compose.LazyPagingItems
 import app.cash.paging.compose.collectAsLazyPagingItems
 import app.cash.paging.compose.itemKey
+import com.desarrollodroide.adventurelog.core.model.CollectionExport
+import com.desarrollodroide.adventurelog.core.model.CollectionInvite
+import com.desarrollodroide.adventurelog.core.model.TripStatus
 import com.desarrollodroide.adventurelog.core.model.UltraSlimCollection
 import com.desarrollodroide.adventurelog.core.model.ownedBy
-import com.desarrollodroide.adventurelog.feature.ui.session.rememberCurrentUserId
-import com.desarrollodroide.adventurelog.feature.collections.ui.components.SlimCollectionItem
+import com.desarrollodroide.adventurelog.feature.collections.localizeCollectionMessage
+import com.desarrollodroide.adventurelog.feature.collections.localizeCollectionsHeader
+import com.desarrollodroide.adventurelog.feature.collections.model.CollectionSortOptions
+import com.desarrollodroide.adventurelog.feature.collections.model.CollectionsTab
+import com.desarrollodroide.adventurelog.feature.collections.model.CollectionsTabContent
+import com.desarrollodroide.adventurelog.feature.collections.model.collectionsHeader
+import com.desarrollodroide.adventurelog.feature.collections.ui.components.CollectionsChipTone
+import com.desarrollodroide.adventurelog.feature.collections.ui.components.CollectionsErrorCard
 import com.desarrollodroide.adventurelog.feature.collections.ui.components.CollectionsFilterSheet
-import com.desarrollodroide.adventurelog.feature.collections.viewmodel.CollectionsViewModel
-import com.desarrollodroide.adventurelog.feature.ui.components.ErrorState
-import com.desarrollodroide.adventurelog.feature.ui.components.LoadingCard
-import com.desarrollodroide.adventurelog.feature.ui.components.SearchBarAction
-import com.desarrollodroide.adventurelog.feature.ui.components.SimpleSearchBar
-import org.koin.compose.viewmodel.koinViewModel
-import com.desarrollodroide.adventurelog.feature.ui.components.MetaChip
-import com.desarrollodroide.adventurelog.feature.ui.components.ChipTone
-import com.desarrollodroide.adventurelog.feature.collections.ui.components.StatusOptions
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.material.icons.filled.Tune
+import com.desarrollodroide.adventurelog.feature.collections.ui.components.CollectionsIconBadge
+import com.desarrollodroide.adventurelog.feature.collections.ui.components.CollectionsListTabs
+import com.desarrollodroide.adventurelog.feature.collections.ui.components.CollectionsLoadingBox
+import com.desarrollodroide.adventurelog.feature.collections.ui.components.CollectionsMetaChip
+import com.desarrollodroide.adventurelog.feature.collections.ui.components.CollectionsPullableStateBox
+import com.desarrollodroide.adventurelog.feature.collections.ui.components.CollectionsSearchBar
+import com.desarrollodroide.adventurelog.feature.collections.ui.components.CollectionsSearchBarAction
+import com.desarrollodroide.adventurelog.feature.collections.ui.components.CollectionsThemeHost
 import com.desarrollodroide.adventurelog.feature.collections.ui.components.ShareCollectionSheet
+import com.desarrollodroide.adventurelog.feature.collections.ui.components.SlimCollectionItem
+import com.desarrollodroide.adventurelog.feature.collections.ui.components.StatusOptions
+import com.desarrollodroide.adventurelog.feature.collections.ui.state.collectionsLoadErrorMessage
+import com.desarrollodroide.adventurelog.feature.collections.viewmodel.CollectionsViewModel
 import com.desarrollodroide.adventurelog.feature.ui.components.ContentColumn
+import com.desarrollodroide.adventurelog.feature.ui.components.rememberShellAction
+import com.desarrollodroide.adventurelog.feature.ui.icons.ChinaIcons
+import com.desarrollodroide.adventurelog.feature.ui.session.rememberCurrentUserId
+import org.koin.compose.viewmodel.koinViewModel
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
+import top.yukonga.miuix.kmp.basic.FloatingActionButton
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.PullToRefresh
+import top.yukonga.miuix.kmp.basic.Scaffold
+import top.yukonga.miuix.kmp.basic.SnackbarHost
+import top.yukonga.miuix.kmp.basic.SnackbarHostState
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.basic.rememberPullToRefreshState
+import top.yukonga.miuix.kmp.overlay.OverlayDialog
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 fun CollectionsScreen(
@@ -93,15 +87,12 @@ fun CollectionsScreen(
     onAddCollectionClick: () -> Unit = { },
     onEditCollection: (UltraSlimCollection) -> Unit = { },
     onPagingItemsReady: (LazyPagingItems<UltraSlimCollection>) -> Unit = { },
-    /** See LocationListScreen: two-pane callers use this to fill the empty detail side. */
     onFirstLoaded: (UltraSlimCollection) -> Unit = { },
-    /** The id of a collection just deleted, so a two-pane caller can drop it from its detail side. */
     onCollectionDeleted: (String) -> Unit = { },
-    /** Arrive on Invites, freshly loaded - Home's invitation banner asks for this. */
     openInvites: Boolean = false,
     onInvitesOpened: () -> Unit = { },
     modifier: Modifier = Modifier,
-    viewModel: CollectionsViewModel = koinViewModel()
+    viewModel: CollectionsViewModel = koinViewModel(),
 ) {
     val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
     val sortOptions by viewModel.sortOptions.collectAsStateWithLifecycle()
@@ -141,80 +132,14 @@ fun CollectionsScreen(
 
     LaunchedEffect(actionMessage) {
         actionMessage?.let {
-            snackbarHostState.showSnackbar(it)
+            snackbarHostState.showSnackbar(localizeCollectionMessage(it))
             viewModel.clearActionMessage()
         }
     }
-    
-    // Notify when paging items are ready
+
     LaunchedEffect(pagingItems) {
         onPagingItemsReady(pagingItems)
     }
-
-    // Show sort bottom sheet
-    sharing?.let { target ->
-        ShareCollectionSheet(
-            collectionName = target.collectionName,
-            state = target.state,
-            onInvite = viewModel::invite,
-            onRevoke = viewModel::revoke,
-            onUnshare = viewModel::unshare,
-            onRetry = { viewModel.retrySharing() },
-            onDismiss = viewModel::closeSharing
-        )
-    }
-
-    if (showSortSheet) {
-        CollectionsFilterSheet(
-            tab = tab,
-            onTabSelected = viewModel::onTabSelected,
-            statusFilter = statusFilter,
-            onStatusFilterChanged = viewModel::onStatusFilterChanged,
-            sortOptions = sortOptions,
-            onSortOptionsChanged = viewModel::onSortOptionsChanged,
-            // The sheet's own settings only; the tab on show stays.
-            onReset = {
-                viewModel.onStatusFilterChanged(null)
-                viewModel.onSortOptionsChanged(CollectionSortOptions())
-            },
-            onDismiss = viewModel::hideSortSheet
-        )
-    }
-
-    CollectionsContent(
-        pagingItems = pagingItems,
-        searchQuery = searchQuery,
-        activeFilterCount = viewModel.activeFilterCount(),
-        isRefreshing = isRefreshing,
-        snackbarHostState = snackbarHostState,
-        onCollectionClick = onCollectionClick,
-        onAddCollectionClick = onAddCollectionClick,
-        onSearchQueryChange = viewModel::onSearchQueryChange,
-        onShowSort = viewModel::showSortSheet,
-        onEditCollection = onEditCollection,
-        onDeleteCollection = { collection -> collectionToDelete = collection },
-        onRefresh = {
-            viewModel.refresh()
-            pagingItems.refresh()
-        },
-        tab = tab,
-        onTabSelected = viewModel::onTabSelected,
-        tabContent = tabContent,
-        onRespondToInvite = viewModel::respondToInvite,
-        onShareCollection = { viewModel.exportCollection(it, CollectionExport.SHARE_CARD) },
-        onShareWithPeople = viewModel::openSharing,
-        onDuplicateCollection = viewModel::duplicateCollection,
-        onArchiveCollection = { viewModel.setArchived(it, !it.isArchived) },
-        onDownloadPdf = { viewModel.exportCollection(it, CollectionExport.PDF) },
-        onExportZip = { viewModel.exportCollection(it, CollectionExport.ZIP) },
-        busyLabel = busyLabel,
-        currentUserId = currentUserId,
-        collectionCount = collectionCount,
-        pendingInvites = pendingInvites,
-        statusFilter = statusFilter,
-        onStatusFilterChanged = viewModel::onStatusFilterChanged,
-        modifier = modifier
-    )
 
     LaunchedEffect(deleteState) {
         when (val state = deleteState) {
@@ -226,40 +151,110 @@ fun CollectionsScreen(
             }
 
             is CollectionsViewModel.DeleteState.Error -> {
-                snackbarHostState.showSnackbar("错误：${state.message}")
+                snackbarHostState.showSnackbar("错误：${localizeCollectionMessage(state.message)}")
                 viewModel.clearDeleteState()
             }
 
-            else -> {}
+            else -> Unit
         }
     }
 
-    // Delete confirmation dialog
-    collectionToDelete?.let { collection ->
-        AlertDialog(
-            onDismissRequest = { collectionToDelete = null },
-            title = { Text("删除行程") },
-            text = { Text("确定要删除“${collection.name}”吗？此操作无法撤销。") },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        viewModel.deleteCollection(collection.id)
-                        collectionToDelete = null
-                    }
+    CollectionsThemeHost {
+        CollectionsContent(
+            pagingItems = pagingItems,
+            searchQuery = searchQuery,
+            activeFilterCount = viewModel.activeFilterCount(),
+            isRefreshing = isRefreshing,
+            snackbarHostState = snackbarHostState,
+            onCollectionClick = onCollectionClick,
+            onAddCollectionClick = onAddCollectionClick,
+            onSearchQueryChange = viewModel::onSearchQueryChange,
+            onShowSort = viewModel::showSortSheet,
+            onEditCollection = onEditCollection,
+            onDeleteCollection = { collection -> collectionToDelete = collection },
+            onRefresh = {
+                viewModel.refresh()
+                pagingItems.refresh()
+            },
+            tab = tab,
+            onTabSelected = viewModel::onTabSelected,
+            tabContent = tabContent,
+            onRespondToInvite = viewModel::respondToInvite,
+            onShareCollection = { viewModel.exportCollection(it, CollectionExport.SHARE_CARD) },
+            onShareWithPeople = viewModel::openSharing,
+            onDuplicateCollection = viewModel::duplicateCollection,
+            onArchiveCollection = { viewModel.setArchived(it, !it.isArchived) },
+            onDownloadPdf = { viewModel.exportCollection(it, CollectionExport.PDF) },
+            onExportZip = { viewModel.exportCollection(it, CollectionExport.ZIP) },
+            busyLabel = busyLabel,
+            currentUserId = currentUserId,
+            collectionCount = collectionCount,
+            pendingInvites = pendingInvites,
+            statusFilter = statusFilter,
+            onStatusFilterChanged = viewModel::onStatusFilterChanged,
+            overlays = {
+                ShareCollectionSheet(
+                    show = sharing != null,
+                    collectionName = sharing?.collectionName.orEmpty(),
+                    state = sharing?.state ?: com.desarrollodroide.adventurelog.feature.collections.ui.components.ShareSheetState(),
+                    onInvite = viewModel::invite,
+                    onRevoke = viewModel::revoke,
+                    onUnshare = viewModel::unshare,
+                    onRetry = { viewModel.retrySharing() },
+                    onDismiss = viewModel::closeSharing,
+                )
+
+                CollectionsFilterSheet(
+                    show = showSortSheet,
+                    tab = tab,
+                    onTabSelected = viewModel::onTabSelected,
+                    statusFilter = statusFilter,
+                    onStatusFilterChanged = viewModel::onStatusFilterChanged,
+                    sortOptions = sortOptions,
+                    onSortOptionsChanged = viewModel::onSortOptionsChanged,
+                    onReset = {
+                        viewModel.onStatusFilterChanged(null)
+                        viewModel.onSortOptionsChanged(CollectionSortOptions())
+                    },
+                    onDismiss = viewModel::hideSortSheet,
+                )
+
+                OverlayDialog(
+                    show = collectionToDelete != null,
+                    title = "删除行程",
+                    summary = collectionToDelete?.let { "确定要删除“${it.name}”吗？此操作无法撤销。" },
+                    onDismissRequest = { collectionToDelete = null },
                 ) {
-                    Text("删除", color = MaterialTheme.colorScheme.error)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        TextButton(
+                            text = "取消",
+                            onClick = { collectionToDelete = null },
+                            modifier = Modifier.weight(1f),
+                        )
+                        TextButton(
+                            text = "删除",
+                            onClick = {
+                                val target = collectionToDelete
+                                collectionToDelete = null
+                                target?.let { viewModel.deleteCollection(it.id) }
+                            },
+                            modifier = Modifier.weight(1f),
+                            colors = ButtonDefaults.textButtonColors(
+                                color = MiuixTheme.colorScheme.error,
+                                textColor = MiuixTheme.colorScheme.onError,
+                            ),
+                        )
+                    }
                 }
             },
-            dismissButton = {
-                TextButton(onClick = { collectionToDelete = null }) {
-                    Text("取消")
-                }
-            }
+            modifier = modifier,
         )
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun CollectionsContent(
     pagingItems: LazyPagingItems<UltraSlimCollection>,
@@ -290,189 +285,180 @@ private fun CollectionsContent(
     pendingInvites: List<CollectionInvite> = emptyList(),
     statusFilter: TripStatus? = null,
     onStatusFilterChanged: (TripStatus?) -> Unit = {},
-    modifier: Modifier = Modifier
+    overlays: @Composable () -> Unit = {},
+    modifier: Modifier = Modifier,
 ) {
     val pullToRefreshState = rememberPullToRefreshState()
+    val handedToShell = rememberShellAction(ChinaIcons.Add, "新建行程", onAddCollectionClick)
+    val colors = MiuixTheme.colorScheme
 
-    val handedToShell = rememberShellAction(Icons.Default.Add, "新建行程", onAddCollectionClick)
     Scaffold(
         modifier = modifier,
         topBar = {
-          Column {
-            // The count follows what is on screen. It used to report the whole library even on
-            // the archive, where nothing was.
-            Text(
-                text = collectionsHeader(tab, collectionCount, tabContent),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 20.dp, top = 4.dp)
-            )
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                SimpleSearchBar(
-                    searchQuery = searchQuery,
-                    onSearchQueryChange = onSearchQueryChange,
-                    placeholder = "搜索行程",
-                    modifier = Modifier.weight(1f)
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    text = localizeCollectionsHeader(collectionsHeader(tab, collectionCount, tabContent)),
+                    style = MiuixTheme.textStyles.footnote1,
+                    fontWeight = FontWeight.Medium,
+                    color = colors.onSurfaceVariantSummary,
+                    modifier = Modifier.padding(start = 20.dp, top = 4.dp),
                 )
-                Spacer(Modifier.width(10.dp))
-                // The tab is on screen in the tabs below; the badge counts what only the sheet shows.
-                val sheetFilterCount = activeFilterCount - if (tab != CollectionsTab.MINE) 1 else 0
-                SearchBarAction(
-                    icon = Icons.Default.Tune,
-                    contentDescription = "筛选与排序",
-                    active = sheetFilterCount > 0,
-                    badgeCount = sheetFilterCount,
-                    onClick = onShowSort
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    CollectionsSearchBar(
+                        searchQuery = searchQuery,
+                        onSearchQueryChange = onSearchQueryChange,
+                        placeholder = "搜索行程",
+                        modifier = Modifier.weight(1f),
+                    )
+                    Spacer(Modifier.width(10.dp))
+                    val sheetFilterCount = activeFilterCount - if (tab != CollectionsTab.MINE) 1 else 0
+                    CollectionsSearchBarAction(
+                        icon = ChinaIcons.Tune,
+                        contentDescription = "筛选与排序",
+                        active = sheetFilterCount > 0,
+                        badgeCount = sheetFilterCount,
+                        onClick = onShowSort,
+                    )
+                }
+
+                CollectionsListTabs(
+                    selected = tab,
+                    pendingInvites = pendingInvites.size,
+                    onSelect = onTabSelected,
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
+                )
+
+                ActiveFilters(
+                    tab = CollectionsTab.MINE,
+                    statusFilter = statusFilter,
+                    onClearTab = {},
+                    onClearStatus = { onStatusFilterChanged(null) },
                 )
             }
-
-            // What is shown is always on screen, as the canvas draws it: the tabs take over from
-            // the sheet's "Show" and from the invitations banner (Invites carries the count).
-            CollectionsListTabs(
-                selected = tab,
-                pendingInvites = pendingInvites.size,
-                onSelect = onTabSelected,
-                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp)
-            )
-
-            // A trip-status filter from the sheet still shows itself, and takes itself off again.
-            ActiveFilters(
-                tab = CollectionsTab.MINE,
-                statusFilter = statusFilter,
-                onClearTab = {},
-                onClearStatus = { onStatusFilterChanged(null) }
-            )
-          }
         },
         floatingActionButton = {
-            // On a phone the shell draws this beside its floating toolbar, as the canvas does.
-            if (!handedToShell) FloatingActionButton(
-                onClick = onAddCollectionClick,
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Add,
-                    contentDescription = "新建行程"
-                )
+            if (!handedToShell) {
+                FloatingActionButton(
+                    onClick = onAddCollectionClick,
+                    containerColor = colors.primary,
+                ) {
+                    Icon(
+                        imageVector = ChinaIcons.Add,
+                        contentDescription = "新建行程",
+                        tint = colors.onPrimary,
+                    )
+                }
             }
         },
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        snackbarHost = { SnackbarHost(state = snackbarHostState) },
         containerColor = Color.Transparent,
-        contentColor = MaterialTheme.colorScheme.onSurface,
-        // The bottom bar's Scaffold has already inset this content, but plain padding does not
-        // consume a window inset - so asking for systemBars here counted the gesture bar a second
-        // time and floated the button a finger's width clear of where it belongs.
-        contentWindowInsets = WindowInsets(0)
+        contentWindowInsets = WindowInsets(0),
     ) { paddingValues ->
-        PullToRefreshBox(
-            isRefreshing = isRefreshing,
-            onRefresh = onRefresh,
-            state = pullToRefreshState,
-            enabled = shellAppBarExpanded(),
+        Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(top = paddingValues.calculateTopPadding())
+                .padding(top = paddingValues.calculateTopPadding()),
         ) {
-            when {
-                // The other three tabs are whole lists from the server, not paged.
-                tab != CollectionsTab.MINE -> {
-                    TabContentList(
-                        tab = tab,
-                        content = tabContent,
-                        onCollectionClick = onCollectionClick,
-                        onRespondToInvite = onRespondToInvite,
-                        onEditCollection = onEditCollection,
-                        onDeleteCollection = onDeleteCollection,
-                        onShareCollection = onShareCollection,
-                        onShareWithPeople = onShareWithPeople,
-                        onDuplicateCollection = onDuplicateCollection,
-                        onArchiveCollection = onArchiveCollection,
-                        onDownloadPdf = onDownloadPdf,
-                        onExportZip = onExportZip,
-                        busyLabel = busyLabel,
-                        currentUserId = currentUserId
-                    )
-                }
-
-                // Show existing content during pull to refresh
-                isRefreshing && pagingItems.itemCount > 0 -> {
-                    CollectionsPagingList(
-                        pagingItems = pagingItems,
-                        onCollectionClick = onCollectionClick,
-                        onEditCollection = onEditCollection,
-                        onDeleteCollection = onDeleteCollection,
-                        onShareCollection = onShareCollection,
-                        onShareWithPeople = onShareWithPeople,
-                        onDuplicateCollection = onDuplicateCollection,
-                        onArchiveCollection = onArchiveCollection,
-                        onDownloadPdf = onDownloadPdf,
-                        onExportZip = onExportZip,
-                        busyLabel = busyLabel,
-                        currentUserId = currentUserId,
-                    )
-                }
-
-                pagingItems.loadState.refresh is LoadStateLoading -> {
-                    Box(
-                        modifier = Modifier.fillMaxSize(),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        LoadingCard(
-                            message = "正在加载行程...",
-                            showOverlay = false
+            PullToRefresh(
+                isRefreshing = isRefreshing,
+                onRefresh = onRefresh,
+                pullToRefreshState = pullToRefreshState,
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                when {
+                    tab != CollectionsTab.MINE -> {
+                        TabContentList(
+                            tab = tab,
+                            content = tabContent,
+                            onCollectionClick = onCollectionClick,
+                            onRespondToInvite = onRespondToInvite,
+                            onEditCollection = onEditCollection,
+                            onDeleteCollection = onDeleteCollection,
+                            onShareCollection = onShareCollection,
+                            onShareWithPeople = onShareWithPeople,
+                            onDuplicateCollection = onDuplicateCollection,
+                            onArchiveCollection = onArchiveCollection,
+                            onDownloadPdf = onDownloadPdf,
+                            onExportZip = onExportZip,
+                            busyLabel = busyLabel,
+                            currentUserId = currentUserId,
                         )
                     }
-                }
 
-                pagingItems.loadState.refresh is LoadStateError -> {
-                    val error = pagingItems.loadState.refresh as LoadStateError
-                    ErrorState(
-                        message = collectionsLoadErrorMessage(error.error),
-                        onRetry = { pagingItems.retry() }
-                    )
-                }
+                    isRefreshing && pagingItems.itemCount > 0 -> {
+                        CollectionsPagingList(
+                            pagingItems = pagingItems,
+                            onCollectionClick = onCollectionClick,
+                            onEditCollection = onEditCollection,
+                            onDeleteCollection = onDeleteCollection,
+                            onShareCollection = onShareCollection,
+                            onShareWithPeople = onShareWithPeople,
+                            onDuplicateCollection = onDuplicateCollection,
+                            onArchiveCollection = onArchiveCollection,
+                            onDownloadPdf = onDownloadPdf,
+                            onExportZip = onExportZip,
+                            busyLabel = busyLabel,
+                            currentUserId = currentUserId,
+                        )
+                    }
 
-                pagingItems.loadState.refresh is LoadStateNotLoading -> {
-                    when {
-                        // "None at all" and "none matching" are different things to say. A
-                        // status filter that matches nothing used to read as an empty account.
-                        pagingItems.itemCount == 0 &&
-                            searchQuery.isEmpty() && statusFilter == null -> {
-                            EmptyState()
+                    pagingItems.loadState.refresh is LoadStateLoading -> {
+                        Box(
+                            modifier = Modifier.fillMaxSize(),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            CollectionsLoadingBox(message = "正在加载行程…")
                         }
+                    }
 
-                        pagingItems.itemCount == 0 -> {
-                            NoSearchResultsState(
-                                searchQuery = searchQuery,
-                                statusFilter = statusFilter
-                            )
-                        }
+                    pagingItems.loadState.refresh is LoadStateError -> {
+                        val error = pagingItems.loadState.refresh as LoadStateError
+                        CollectionsErrorCard(
+                            message = collectionsLoadErrorMessage(error.error),
+                            onRetry = { pagingItems.retry() },
+                        )
+                    }
 
-                        else -> {
-                            CollectionsPagingList(
-                                pagingItems = pagingItems,
-                                onCollectionClick = onCollectionClick,
-                                onEditCollection = onEditCollection,
-                                onDeleteCollection = onDeleteCollection,
-                                onShareCollection = onShareCollection,
-                                onShareWithPeople = onShareWithPeople,
-                                onDuplicateCollection = onDuplicateCollection,
-                                onArchiveCollection = onArchiveCollection,
-                                onDownloadPdf = onDownloadPdf,
-                                onExportZip = onExportZip,
-                                busyLabel = busyLabel,
-                                currentUserId = currentUserId,
-                            )
+                    pagingItems.loadState.refresh is LoadStateNotLoading -> {
+                        when {
+                            pagingItems.itemCount == 0 &&
+                                searchQuery.isEmpty() && statusFilter == null -> {
+                                EmptyState()
+                            }
+
+                            pagingItems.itemCount == 0 -> {
+                                NoSearchResultsState(
+                                    searchQuery = searchQuery,
+                                    statusFilter = statusFilter,
+                                )
+                            }
+
+                            else -> {
+                                CollectionsPagingList(
+                                    pagingItems = pagingItems,
+                                    onCollectionClick = onCollectionClick,
+                                    onEditCollection = onEditCollection,
+                                    onDeleteCollection = onDeleteCollection,
+                                    onShareCollection = onShareCollection,
+                                    onShareWithPeople = onShareWithPeople,
+                                    onDuplicateCollection = onDuplicateCollection,
+                                    onArchiveCollection = onArchiveCollection,
+                                    onDownloadPdf = onDownloadPdf,
+                                    onExportZip = onExportZip,
+                                    busyLabel = busyLabel,
+                                    currentUserId = currentUserId,
+                                )
+                            }
                         }
                     }
                 }
             }
+            overlays()
         }
     }
 }
@@ -492,17 +478,15 @@ private fun CollectionsPagingList(
     busyLabel: String? = null,
     currentUserId: String? = null,
 ) {
-    // One ticket per row at every width, capped like the rest of the app; the two-pane layout's
-    // list side is narrower than the cap anyway.
     ContentColumn {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 120.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             items(
                 count = pagingItems.itemCount,
-                key = pagingItems.itemKey { it.id }
+                key = pagingItems.itemKey { it.id },
             ) { index ->
                 val collection = pagingItems[index]
                 if (collection != null) {
@@ -518,9 +502,7 @@ private fun CollectionsPagingList(
                         onDownloadPdf = { onDownloadPdf(collection) },
                         onExportZip = { onExportZip(collection) },
                         busyLabel = busyLabel,
-                        // A collection shared with you: the server refuses its owner-only actions, so they
-                        // are not offered.
-                        isOwner = ownedBy(collection.ownerId, currentUserId)
+                        isOwner = ownedBy(collection.ownerId, currentUserId),
                     )
                 }
             }
@@ -528,27 +510,31 @@ private fun CollectionsPagingList(
             when (val append = pagingItems.loadState.append) {
                 is LoadStateLoading -> item {
                     Box(
-                        modifier = Modifier.fillMaxWidth().padding(16.dp),
-                        contentAlignment = Alignment.Center
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        contentAlignment = Alignment.Center,
                     ) {
-                        CircularProgressIndicator(modifier = Modifier.size(24.dp))
+                        CircularProgressIndicator(size = 24.dp)
                     }
                 }
 
                 is LoadStateError -> item {
                     Box(
-                        modifier = Modifier.fillMaxWidth().padding(16.dp),
-                        contentAlignment = Alignment.Center
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        contentAlignment = Alignment.Center,
                     ) {
                         Text(
-                            text = collectionsLoadErrorMessage(append.error),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.error
+                            text = localizeCollectionMessage(collectionsLoadErrorMessage(append.error)),
+                            style = MiuixTheme.textStyles.body2,
+                            color = MiuixTheme.colorScheme.error,
                         )
                     }
                 }
 
-                else -> {}
+                else -> Unit
             }
         }
     }
@@ -556,29 +542,29 @@ private fun CollectionsPagingList(
 
 @Composable
 private fun EmptyState() {
-    // Pullable: a new account's list is empty, and a pull is how an invitation that arrived since
-    // gets in.
-    PullableStateBox {
+    val colors = MiuixTheme.colorScheme
+    CollectionsPullableStateBox {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Icon(
-                imageVector = Icons.Default.Folder,
-                contentDescription = null,
-                modifier = Modifier.size(64.dp),
-                tint = MaterialTheme.colorScheme.primary
+            CollectionsIconBadge(
+                icon = ChinaIcons.FolderFill,
+                size = 64.dp,
+                iconSize = 32.dp,
+                cornerRadius = 20.dp,
             )
             Text(
                 text = "暂无行程",
-                style = MaterialTheme.typography.headlineSmall,
-                color = MaterialTheme.colorScheme.onSurface
+                style = MiuixTheme.textStyles.title3,
+                fontWeight = FontWeight.SemiBold,
+                color = colors.onSurface,
             )
             Text(
                 text = "创建你的第一个行程，把想去的地点整理到一起。",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center
+                style = MiuixTheme.textStyles.body2,
+                color = colors.onSurfaceVariantSummary,
+                textAlign = TextAlign.Center,
             )
         }
     }
@@ -586,6 +572,7 @@ private fun EmptyState() {
 
 @Composable
 private fun NoSearchResultsState(searchQuery: String, statusFilter: TripStatus? = null) {
+    val colors = MiuixTheme.colorScheme
     val statusLabel = when (statusFilter) {
         TripStatus.FOLDER -> "文件夹"
         TripStatus.UPCOMING -> "即将出发的行程"
@@ -594,10 +581,10 @@ private fun NoSearchResultsState(searchQuery: String, statusFilter: TripStatus? 
         null -> null
     }
 
-    PullableStateBox {
+    CollectionsPullableStateBox {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(
                 text = when {
@@ -607,9 +594,10 @@ private fun NoSearchResultsState(searchQuery: String, statusFilter: TripStatus? 
                     statusLabel != null -> "暂无$statusLabel"
                     else -> "暂无内容"
                 },
-                style = MaterialTheme.typography.headlineSmall,
-                color = MaterialTheme.colorScheme.onSurface,
-                textAlign = TextAlign.Center
+                style = MiuixTheme.textStyles.title4,
+                fontWeight = FontWeight.SemiBold,
+                color = colors.onSurface,
+                textAlign = TextAlign.Center,
             )
             Text(
                 text = if (searchQuery.isNotEmpty()) {
@@ -617,21 +605,14 @@ private fun NoSearchResultsState(searchQuery: String, statusFilter: TripStatus? 
                 } else {
                     "当前状态下暂无行程"
                 },
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center
+                style = MiuixTheme.textStyles.body2,
+                color = colors.onSurfaceVariantSummary,
+                textAlign = TextAlign.Center,
             )
         }
     }
 }
 
-/**
- * The filters that are on, and nothing when none are.
- *
- * A control that is always on screen costs its space whether or not it is doing anything. A chip
- * that appears only while a filter is applied costs nothing at rest and says more when it is
- * there - including how to undo it.
- */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ActiveFilters(
@@ -639,7 +620,7 @@ private fun ActiveFilters(
     statusFilter: TripStatus?,
     onClearTab: () -> Unit,
     onClearStatus: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     if (tab == CollectionsTab.MINE && statusFilter == null) return
 
@@ -648,24 +629,18 @@ private fun ActiveFilters(
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         if (tab != CollectionsTab.MINE) {
-            MetaChip(text = tab.label, tone = ChipTone.ACCENT, onRemove = onClearTab)
+            CollectionsMetaChip(text = tab.label, tone = CollectionsChipTone.ACCENT, onRemove = onClearTab)
         }
         statusFilter?.let { status ->
             val label = StatusOptions.firstOrNull { it.first == status }?.second ?: status.name
-            MetaChip(text = label, tone = ChipTone.ACCENT, onRemove = onClearStatus)
+            CollectionsMetaChip(text = label, tone = CollectionsChipTone.ACCENT, onRemove = onClearStatus)
         }
     }
 }
 
-/**
- * An invitation announces itself. It used to sit behind a tab that was empty for everyone who had
- * not been invited to anything, which is nearly always.
- */
-
-/** Whole-list tabs: the archive, what others have shared, and pending invitations. */
 @Composable
 private fun TabContentList(
     tab: CollectionsTab,
@@ -682,18 +657,25 @@ private fun TabContentList(
     onExportZip: (UltraSlimCollection) -> Unit,
     busyLabel: String?,
     currentUserId: String?,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     when {
-        content.isLoading -> Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            CircularProgressIndicator()
+        content.isLoading -> Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            CircularProgressIndicator(size = 28.dp)
         }
 
         content.error != null -> Box(
-            modifier.fillMaxSize().padding(32.dp),
-            contentAlignment = Alignment.Center
+            modifier = modifier
+                .fillMaxSize()
+                .padding(32.dp),
+            contentAlignment = Alignment.Center,
         ) {
-            Text(content.error, textAlign = TextAlign.Center)
+            Text(
+                text = localizeCollectionMessage(content.error),
+                style = MiuixTheme.textStyles.body2,
+                color = MiuixTheme.colorScheme.error,
+                textAlign = TextAlign.Center,
+            )
         }
 
         tab == CollectionsTab.INVITES && content.invites.isEmpty() ->
@@ -705,13 +687,13 @@ private fun TabContentList(
                 "你归档的行程会保存在这里。"
             } else {
                 "其他人分享给你的行程会显示在这里。"
-            }
+            },
         )
 
         else -> LazyColumn(
             modifier = modifier.fillMaxSize(),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 120.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             if (tab == CollectionsTab.INVITES) {
                 items(content.invites, key = { it.id }) { invite ->
@@ -719,23 +701,19 @@ private fun TabContentList(
                 }
             } else {
                 items(content.collections, key = { it.id }) { collection ->
-                    // The same actions as the main list: restoring something from the archive is
-                    // only reachable from here, so these cannot be left inert.
                     SlimCollectionItem(
                         collection = collection,
                         onClick = { onCollectionClick(collection.id, collection.name) },
                         onEditCollection = { onEditCollection(collection) },
                         onDeleteCollection = { onDeleteCollection(collection) },
                         onShareCollection = { onShareCollection(collection) },
-                    onShareWithPeople = { onShareWithPeople(collection) },
+                        onShareWithPeople = { onShareWithPeople(collection) },
                         onDuplicateCollection = { onDuplicateCollection(collection) },
                         onArchiveCollection = { onArchiveCollection(collection) },
                         onDownloadPdf = { onDownloadPdf(collection) },
                         onExportZip = { onExportZip(collection) },
                         busyLabel = busyLabel,
-                        // A collection shared with you: the server refuses its owner-only actions, so they
-                        // are not offered.
-                        isOwner = ownedBy(collection.ownerId, currentUserId)
+                        isOwner = ownedBy(collection.ownerId, currentUserId),
                     )
                 }
             }
@@ -745,19 +723,23 @@ private fun TabContentList(
 
 @Composable
 private fun TabEmpty(title: String, body: String) {
-    // Pullable, like the main list's empty state: "No invitations" is the screen a refresh has to
-    // be able to change.
-    PullableStateBox {
+    val colors = MiuixTheme.colorScheme
+    CollectionsPullableStateBox {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Text(title, style = MaterialTheme.typography.headlineSmall)
+            Text(
+                text = title,
+                style = MiuixTheme.textStyles.title4,
+                fontWeight = FontWeight.SemiBold,
+                color = colors.onSurface,
+            )
             Text(
                 text = body,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center
+                style = MiuixTheme.textStyles.body2,
+                color = colors.onSurfaceVariantSummary,
+                textAlign = TextAlign.Center,
             )
         }
     }
@@ -767,27 +749,44 @@ private fun TabEmpty(title: String, body: String) {
 private fun InviteCard(
     invite: CollectionInvite,
     onRespond: (CollectionInvite, Boolean) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
-    Card(modifier = modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
-        Column(modifier = Modifier.padding(16.dp)) {
+    val colors = MiuixTheme.colorScheme
+    Card(
+        modifier = modifier.fillMaxWidth(),
+        cornerRadius = 18.dp,
+        insideMargin = PaddingValues(16.dp),
+    ) {
+        Column {
             Text(
                 text = invite.collectionName,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold
+                style = MiuixTheme.textStyles.body1,
+                fontWeight = FontWeight.Bold,
+                color = colors.onSurfaceContainer,
             )
             Text(
                 text = "由 ${invite.ownerDisplayName} 分享",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                style = MiuixTheme.textStyles.footnote1,
+                color = colors.onSurfaceVariantSummary,
             )
             Row(
-                modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
-                horizontalArrangement = Arrangement.End
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 12.dp),
+                horizontalArrangement = Arrangement.End,
             ) {
-                TextButton(onClick = { onRespond(invite, false) }) { Text("拒绝") }
+                TextButton(
+                    text = "拒绝",
+                    onClick = { onRespond(invite, false) },
+                    minHeight = 38.dp,
+                )
                 Spacer(Modifier.width(8.dp))
-                Button(onClick = { onRespond(invite, true) }) { Text("接受") }
+                TextButton(
+                    text = "接受",
+                    onClick = { onRespond(invite, true) },
+                    minHeight = 38.dp,
+                    colors = ButtonDefaults.textButtonColorsPrimary(),
+                )
             }
         }
     }
