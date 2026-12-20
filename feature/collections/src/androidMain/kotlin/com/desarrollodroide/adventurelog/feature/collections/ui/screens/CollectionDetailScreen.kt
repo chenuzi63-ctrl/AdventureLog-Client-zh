@@ -122,9 +122,11 @@ import com.desarrollodroide.adventurelog.feature.collections.viewmodel.DeleteSta
 import com.desarrollodroide.adventurelog.feature.collections.viewmodel.RecommendationsUiState
 import com.desarrollodroide.adventurelog.feature.collections.viewmodel.RecommendationsViewModel
 import com.desarrollodroide.adventurelog.feature.collections.viewmodel.UpdateCollectionsState
+import com.desarrollodroide.adventurelog.feature.ui.components.FloatingBottomBarSnackbarHost
 import com.desarrollodroide.adventurelog.feature.ui.components.HideShellChrome
 import com.desarrollodroide.adventurelog.feature.ui.components.LocalShellActionHost
 import com.desarrollodroide.adventurelog.feature.ui.components.TopLevelBottomSheet
+import com.desarrollodroide.adventurelog.feature.ui.components.TopLevelDialog
 import com.desarrollodroide.adventurelog.feature.ui.icons.ChinaIcons
 import com.desarrollodroide.adventurelog.feature.ui.session.rememberCurrentUserId
 import com.desarrollodroide.adventurelog.feature.ui.theme.AdventureType
@@ -141,14 +143,12 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.LinearProgressIndicator
 import top.yukonga.miuix.kmp.basic.Scaffold
-import top.yukonga.miuix.kmp.basic.SnackbarHost
 import top.yukonga.miuix.kmp.basic.SnackbarHostState
 import top.yukonga.miuix.kmp.basic.Surface
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Playlist
-import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.squircle.squircleBackground
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import kotlin.time.ExperimentalTime
@@ -283,7 +283,7 @@ fun CollectionDetailScreen(
     CollectionsThemeHost {
         Scaffold(
             modifier = modifier.fillMaxSize(),
-            snackbarHost = { SnackbarHost(state = snackbarHostState) },
+            snackbarHost = { FloatingBottomBarSnackbarHost(state = snackbarHostState) },
             containerColor = Color.Transparent,
             contentWindowInsets = WindowInsets(0),
         ) { _ ->
@@ -935,8 +935,8 @@ fun CollectionDetailContent(
             }
         }
 
-        // F2 交通与住宿删除确认弹窗（Miuix OverlayDialog）
-        OverlayDialog(
+        // F2 交通与住宿删除确认弹窗（顶层 Miuix Dialog）
+        TopLevelDialog(
             show = pendingDeleteTransport != null,
             title = "删除交通记录",
             summary = pendingDeleteTransport?.let { "确定要删除“${it.name}”吗？此操作无法撤销。" },
@@ -967,7 +967,7 @@ fun CollectionDetailContent(
             }
         }
 
-        OverlayDialog(
+        TopLevelDialog(
             show = pendingDeleteLodging != null,
             title = "删除住宿记录",
             summary = pendingDeleteLodging?.let { "确定要删除“${it.name}”吗？此操作无法撤销。" },
@@ -1374,7 +1374,7 @@ private fun SimpleEntryCard(
     val colors = MiuixTheme.colorScheme
     var confirmDelete by remember { mutableStateOf(false) }
 
-    OverlayDialog(
+    TopLevelDialog(
         show = confirmDelete && onDelete != null,
         title = "确定删除此${kind}吗？",
         summary = "“$title”将被删除，此操作无法撤销。",

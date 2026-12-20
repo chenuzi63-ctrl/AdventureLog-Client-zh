@@ -46,6 +46,7 @@ import com.desarrollodroide.adventurelog.feature.collections.ui.components.remem
 import com.desarrollodroide.adventurelog.feature.collections.ui.components.toPackingTemplateUiModel
 import com.desarrollodroide.adventurelog.feature.collections.viewmodel.AddEditChecklistViewModel
 import com.desarrollodroide.adventurelog.feature.ui.components.ContentColumn
+import com.desarrollodroide.adventurelog.feature.ui.components.FloatingBottomBarSnackbarHost
 import com.desarrollodroide.adventurelog.feature.ui.components.HideShellChrome
 import com.desarrollodroide.adventurelog.feature.ui.components.TopLevelBottomSheet
 import com.desarrollodroide.adventurelog.feature.ui.icons.ChinaIcons
@@ -59,7 +60,6 @@ import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Scaffold
-import top.yukonga.miuix.kmp.basic.SnackbarHost
 import top.yukonga.miuix.kmp.basic.SnackbarHostState
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
@@ -94,7 +94,7 @@ fun AddEditChecklistScreen(
         val colors = MiuixTheme.colorScheme
         Scaffold(
             modifier = modifier.fillMaxSize(),
-            snackbarHost = { SnackbarHost(state = snackbarHostState) },
+            snackbarHost = { FloatingBottomBarSnackbarHost(state = snackbarHostState) },
             containerColor = colors.surface,
             contentWindowInsets = WindowInsets(0),
         ) {

@@ -55,6 +55,7 @@ import com.desarrollodroide.adventurelog.core.model.UltraSlimCollection
 import com.desarrollodroide.adventurelog.core.model.userTags
 import com.desarrollodroide.adventurelog.feature.locations.localizedCategoryDisplayName
 import com.desarrollodroide.adventurelog.feature.ui.components.TopLevelBottomSheet
+import com.desarrollodroide.adventurelog.feature.ui.components.TopLevelDialog
 import com.desarrollodroide.adventurelog.feature.ui.di.LocalImageLoader
 import com.desarrollodroide.adventurelog.feature.ui.icons.ChinaIcons
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
@@ -68,7 +69,6 @@ import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Surface
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.squircle.squircleBackground
 import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -663,7 +663,7 @@ private fun LocationDeleteConfirmDialog(
     onDismiss: () -> Unit,
     onConfirm: () -> Unit,
 ) {
-    OverlayDialog(
+    TopLevelDialog(
         show = show,
         title = "确定删除“$locationName”吗？",
         summary = "删除后无法撤销，该地点的到访记录和照片关联也会一并移除。",

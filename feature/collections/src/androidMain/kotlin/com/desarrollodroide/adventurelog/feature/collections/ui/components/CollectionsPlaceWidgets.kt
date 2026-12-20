@@ -59,6 +59,7 @@ import com.desarrollodroide.adventurelog.feature.collections.localizedCategoryDi
 import com.desarrollodroide.adventurelog.feature.ui.components.CameraCapture
 import com.desarrollodroide.adventurelog.feature.ui.components.ImagePicker
 import com.desarrollodroide.adventurelog.feature.ui.components.TopLevelBottomSheet
+import com.desarrollodroide.adventurelog.feature.ui.components.TopLevelDialog
 import com.desarrollodroide.adventurelog.feature.ui.data.ImageFormData
 import com.desarrollodroide.adventurelog.feature.ui.data.ImageType
 import com.desarrollodroide.adventurelog.feature.ui.di.LocalImageLoader
@@ -74,7 +75,6 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.squircle.squircleBackground
 import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -264,7 +264,7 @@ internal fun CollectionsPlaceRow(
         }
     }
 
-    OverlayDialog(
+    TopLevelDialog(
         show = showDeleteConfirm,
         title = "删除地点",
         summary = "确定要删除“${location.name}”吗？此操作无法撤销。",

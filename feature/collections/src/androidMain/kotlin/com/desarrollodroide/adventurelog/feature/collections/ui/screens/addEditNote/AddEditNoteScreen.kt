@@ -34,12 +34,12 @@ import com.desarrollodroide.adventurelog.feature.collections.ui.components.Publi
 import com.desarrollodroide.adventurelog.feature.collections.ui.components.rememberCollectionsDiscardGuard
 import com.desarrollodroide.adventurelog.feature.collections.viewmodel.AddEditNoteViewModel
 import com.desarrollodroide.adventurelog.feature.ui.components.ContentColumn
+import com.desarrollodroide.adventurelog.feature.ui.components.FloatingBottomBarSnackbarHost
 import com.desarrollodroide.adventurelog.feature.ui.components.HideShellChrome
 import com.desarrollodroide.adventurelog.feature.ui.icons.ChinaIcons
 import org.koin.compose.viewmodel.koinViewModel
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Scaffold
-import top.yukonga.miuix.kmp.basic.SnackbarHost
 import top.yukonga.miuix.kmp.basic.SnackbarHostState
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -70,7 +70,7 @@ fun AddEditNoteScreen(
     CollectionsThemeHost {
         Scaffold(
             modifier = modifier.fillMaxSize(),
-            snackbarHost = { SnackbarHost(state = snackbarHostState) },
+            snackbarHost = { FloatingBottomBarSnackbarHost(state = snackbarHostState) },
             containerColor = MiuixTheme.colorScheme.surface,
             contentWindowInsets = WindowInsets(0),
         ) {

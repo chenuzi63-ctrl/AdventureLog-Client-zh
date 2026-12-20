@@ -56,6 +56,7 @@ import com.desarrollodroide.adventurelog.core.constants.ThemeMode
 import com.desarrollodroide.adventurelog.core.domain.repository.SettingsRepository
 import com.desarrollodroide.adventurelog.feature.locations.localizeLocationMessage
 import com.desarrollodroide.adventurelog.feature.ui.components.TopLevelBottomSheet
+import com.desarrollodroide.adventurelog.feature.ui.components.TopLevelDialog
 import com.desarrollodroide.adventurelog.feature.ui.icons.ChinaIcons
 import com.desarrollodroide.adventurelog.feature.ui.theme.ChinaMiuixTheme
 import kotlinx.datetime.LocalDate
@@ -76,7 +77,6 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.basic.TextFieldDefaults
-import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.squircle.squircleBackground
 import top.yukonga.miuix.kmp.squircle.squircleBorder
 import top.yukonga.miuix.kmp.squircle.squircleClip
@@ -575,7 +575,7 @@ internal fun LocationsErrorCard(
 }
 
 /**
- * 未保存修改返回拦截弹窗（纯 Miuix `OverlayDialog`）。
+ * 未保存修改返回拦截弹窗（顶层 Miuix `TopLevelDialog`）。
  */
 @Composable
 internal fun LocationsDiscardDialog(
@@ -584,7 +584,7 @@ internal fun LocationsDiscardDialog(
     onDiscard: () -> Unit,
     onKeepEditing: () -> Unit,
 ) {
-    OverlayDialog(
+    TopLevelDialog(
         show = show,
         title = if (isEditing) "放弃对地点的修改？" else "放弃新建地点？",
         summary = "当前表单中还有未保存的内容，退出后将会丢失。",

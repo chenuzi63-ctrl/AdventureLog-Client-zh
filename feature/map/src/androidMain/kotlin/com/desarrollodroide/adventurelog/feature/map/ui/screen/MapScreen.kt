@@ -55,6 +55,7 @@ import com.desarrollodroide.adventurelog.feature.map.ui.components.mapVisibility
 import com.desarrollodroide.adventurelog.feature.map.ui.components.togglesFor
 import com.desarrollodroide.adventurelog.feature.map.ui.state.mapMarkers
 import com.desarrollodroide.adventurelog.feature.map.viewmodel.MapViewModel
+import com.desarrollodroide.adventurelog.feature.ui.components.FloatingBottomBarSnackbarHost
 import com.desarrollodroide.adventurelog.feature.ui.components.LocalShellTopOverlay
 import com.desarrollodroide.adventurelog.feature.ui.icons.ChinaIcons
 import com.desarrollodroide.adventurelog.feature.ui.map.GeoBounds
@@ -67,7 +68,6 @@ import org.koin.compose.viewmodel.koinViewModel
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Scaffold
-import top.yukonga.miuix.kmp.basic.SnackbarHost
 import top.yukonga.miuix.kmp.basic.SnackbarHostState
 import top.yukonga.miuix.kmp.basic.Surface
 import top.yukonga.miuix.kmp.basic.Text
@@ -156,12 +156,7 @@ fun MapScreen(
             containerColor = Color.Transparent,
             contentWindowInsets = WindowInsets(0, 0, 0, 0),
             snackbarHost = {
-                SnackbarHost(
-                    state = snackbarHostState,
-                    modifier = Modifier
-                        .navigationBarsPadding()
-                        .padding(bottom = 96.dp),
-                )
+                FloatingBottomBarSnackbarHost(state = snackbarHostState)
             },
         ) {
             BoxWithConstraints(modifier = Modifier.fillMaxSize()) {

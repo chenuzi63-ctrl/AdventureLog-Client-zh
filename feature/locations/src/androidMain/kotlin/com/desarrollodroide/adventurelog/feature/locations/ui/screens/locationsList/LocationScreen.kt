@@ -61,6 +61,7 @@ import com.desarrollodroide.adventurelog.feature.locations.ui.components.categor
 import com.desarrollodroide.adventurelog.feature.locations.viewmodel.LocationsViewModel
 import com.desarrollodroide.adventurelog.feature.locations.viewmodel.LocationsViewModel.CategoriesState
 import com.desarrollodroide.adventurelog.feature.ui.components.ContentColumn
+import com.desarrollodroide.adventurelog.feature.ui.components.FloatingBottomBarSnackbarHost
 import com.desarrollodroide.adventurelog.feature.ui.components.rememberShellAction
 import com.desarrollodroide.adventurelog.feature.ui.icons.ChinaIcons
 import org.koin.compose.viewmodel.koinViewModel
@@ -71,7 +72,6 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.PullToRefresh
 import top.yukonga.miuix.kmp.basic.Scaffold
-import top.yukonga.miuix.kmp.basic.SnackbarHost
 import top.yukonga.miuix.kmp.basic.SnackbarHostState
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.rememberPullToRefreshState
@@ -431,7 +431,7 @@ private fun AdventureListContent(
                 }
             }
         },
-        snackbarHost = { SnackbarHost(state = snackbarHostState) },
+        snackbarHost = { FloatingBottomBarSnackbarHost(state = snackbarHostState) },
         containerColor = Color.Transparent,
         contentWindowInsets = WindowInsets(0),
     ) { paddingValues ->
@@ -549,7 +549,7 @@ private fun AdventureListContent(
             }
         }
 
-        // TopLevelBottomSheet 使用独立 Dialog 宿主；OverlayDialog 仍由当前 Miuix Scaffold 接管
+        // TopLevelBottomSheet 与 TopLevelDialog 均使用独立 Dialog 宿主，悬浮于主壳层底栏之上
         overlays()
     }
 }
