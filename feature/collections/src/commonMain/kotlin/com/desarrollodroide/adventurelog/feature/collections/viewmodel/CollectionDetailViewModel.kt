@@ -8,7 +8,12 @@ import com.desarrollodroide.adventurelog.feature.ui.util.PlatformFiles
 import com.desarrollodroide.adventurelog.core.model.Location
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.desarrollodroide.adventurelog.core.common.ApiResponse
 import com.desarrollodroide.adventurelog.core.common.Either
+import com.desarrollodroide.adventurelog.core.data.ChinaRepositoryImpl
+import com.desarrollodroide.adventurelog.core.data.CollectionsRepositoryImpl
+import com.desarrollodroide.adventurelog.core.data.cache.OfflineSnapshotCache
+import com.desarrollodroide.adventurelog.core.domain.usecase.CANT_REACH_SERVER
 import com.desarrollodroide.adventurelog.core.domain.usecase.GetCollectionDetailUseCase
 import com.desarrollodroide.adventurelog.core.domain.usecase.DeleteLocationUseCase
 import com.desarrollodroide.adventurelog.core.domain.usecase.DeleteTransportationUseCase
@@ -65,7 +70,8 @@ import kotlinx.datetime.toLocalDateTime
 data class CollectionDetailUiState(
     val collection: Collection? = null,
     val isLoading: Boolean = false,
-    val errorMessage: String? = null
+    val errorMessage: String? = null,
+    val isOfflineFallback: Boolean = false,
 )
 
 sealed class DeleteState {
@@ -111,11 +117,21 @@ class CollectionDetailViewModel(
     private val chinaRepository: ChinaRepository? = null,
     private val saveChecklistUseCase: SaveChecklistUseCase? = null,
     private val todayProvider: () -> LocalDate = ::defaultChinaToday,
+    private val snapshotCache: OfflineSnapshotCache? = null,
 ) : ViewModel() {
 
     /** The outcome of a place card's action, for the snackbar. */
     private val _actionMessage = MutableStateFlow<String?>(null)
     val actionMessage: StateFlow<String?> = _actionMessage.asStateFlow()
+
+    val isOfflineMode: Boolean
+        get() = _uiState.value.isOfflineFallback || _budgetState.value.isOfflineFallback
+
+    fun notifyOfflineWriteBlocked(): Boolean {
+        if (!isOfflineMode) return false
+        _actionMessage.value = OFFLINE_WRITE_BLOCKED_MESSAGE
+        return true
+    }
 
     fun clearActionMessage() {
         _actionMessage.value = null
@@ -127,9 +143,10 @@ class CollectionDetailViewModel(
      * so the message says where to find it.
      */
     fun duplicateLocation(location: Location) {
+        if (notifyOfflineWriteBlocked()) return
         viewModelScope.launch {
             _actionMessage.value = when (val result = duplicateLocationUseCase(location.id)) {
-                is Either.Left -> result.value
+                is Either.Left -> mapWriteFailureMessage(result.value)
                 is Either.Right -> "已在「地点」中复制为「${result.value.name}」"
             }
         }
@@ -137,9 +154,10 @@ class CollectionDetailViewModel(
 
     /** The card the server renders, as Places shares it: the server is private, a link would not open. */
     fun shareLocation(location: Location) {
+        if (notifyOfflineWriteBlocked()) return
         viewModelScope.launch {
             _actionMessage.value = when (val result = getShareImageUseCase(location.id)) {
-                is Either.Left -> result.value
+                is Either.Left -> mapWriteFailureMessage(result.value)
                 is Either.Right ->
                     if (platformFiles.share(result.value, location.name.toSafeFileName(extension = "png"))) null
                     else "当前设备暂无可分享图片的应用。"
@@ -149,9 +167,10 @@ class CollectionDetailViewModel(
 
     /** Out of this collection only - Delete removes the place everywhere. */
     fun removeFromCollection(location: Location, collectionId: String) {
+        if (notifyOfflineWriteBlocked()) return
         viewModelScope.launch {
             _actionMessage.value = when (val result = removeLocationFromCollectionUseCase(location.id, collectionId)) {
-                is Either.Left -> result.value
+                is Either.Left -> mapWriteFailureMessage(result.value)
                 is Either.Right -> {
                     loadCollection(collectionId)
                     "已将「${location.name}」移出当前行程"
@@ -233,6 +252,7 @@ class CollectionDetailViewModel(
     val itineraryTarget: StateFlow<ItineraryTarget?> = _itineraryTarget.asStateFlow()
 
     fun openItineraryPicker(date: String?, label: String) {
+        if (notifyOfflineWriteBlocked()) return
         _itineraryTarget.value = ItineraryTarget(date, label)
     }
 
@@ -241,11 +261,12 @@ class CollectionDetailViewModel(
     }
 
     fun autoGenerateItinerary() {
+        if (notifyOfflineWriteBlocked()) return
         val collection = _uiState.value.collection ?: return
         viewModelScope.launch {
             _itineraryWorking.value = true
             when (val result = autoGenerateItineraryUseCase(collection.id)) {
-                is Either.Left -> _deleteState.update { DeleteState.Error(result.value) }
+                is Either.Left -> handleWriteUseCaseError(result.value)
                 is Either.Right -> loadCollection(collection.id)
             }
             _itineraryWorking.value = false
@@ -253,6 +274,7 @@ class CollectionDetailViewModel(
     }
 
     fun addToItinerary(kind: ItineraryItemKind, itemId: String, date: String?) {
+        if (notifyOfflineWriteBlocked()) return
         val collection = _uiState.value.collection ?: return
         // After everything already on that day, which is what the server means by order.
         val order = collection.itinerary.count {
@@ -264,7 +286,7 @@ class CollectionDetailViewModel(
             when (
                 val result = addItineraryEntryUseCase(collection.id, kind, itemId, date, order)
             ) {
-                is Either.Left -> _deleteState.update { DeleteState.Error(result.value) }
+                is Either.Left -> handleWriteUseCaseError(result.value)
                 is Either.Right -> loadCollection(collection.id)
             }
             _itineraryWorking.value = false
@@ -272,11 +294,12 @@ class CollectionDetailViewModel(
     }
 
     fun removeFromItinerary(entryId: String) {
+        if (notifyOfflineWriteBlocked()) return
         val collection = _uiState.value.collection ?: return
         viewModelScope.launch {
             _itineraryWorking.value = true
             when (val result = deleteItineraryEntryUseCase(collection.id, entryId)) {
-                is Either.Left -> _deleteState.update { DeleteState.Error(result.value) }
+                is Either.Left -> handleWriteUseCaseError(result.value)
                 is Either.Right -> loadCollection(collection.id)
             }
             _itineraryWorking.value = false
@@ -286,18 +309,36 @@ class CollectionDetailViewModel(
     fun loadCollection(collectionId: String) {
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true) }
+            val detailProbe = CollectionsRepositoryImpl.tripDetailCacheKey(collectionId)
+                ?.let { snapshotCache?.probe(it) }
             
             when (val result = getCollectionDetailUseCase(collectionId)) {
                 is Either.Left -> {
-                    _uiState.update { currentState ->
-                        currentState.copy(
-                            isLoading = false,
-                            errorMessage = result.value
-                        )
+                    val hasInMemoryTrip = _uiState.value.collection?.id == collectionId
+                    val isOfflineError = result.value == CANT_REACH_SERVER
+                    if (hasInMemoryTrip && isOfflineError) {
+                        _uiState.update { currentState ->
+                            currentState.copy(
+                                isLoading = false,
+                                errorMessage = null,
+                                isOfflineFallback = true,
+                            )
+                        }
+                        loadBudget(collectionId)
+                    } else {
+                        _uiState.update { currentState ->
+                            currentState.copy(
+                                isLoading = false,
+                                isOfflineFallback = false,
+                                errorMessage = result.value,
+                            )
+                        }
                     }
                 }
                 is Either.Right -> {
                     val loaded = result.value
+                    val detailFromOffline = detailProbe != null &&
+                        snapshotCache?.didFallbackToSnapshot(detailProbe) == true
                     val tripChanged = activeTripId != loaded.id
                     activeTripId = loaded.id
                     if (tripChanged) {
@@ -309,7 +350,8 @@ class CollectionDetailViewModel(
                         currentState.copy(
                             collection = loaded,
                             isLoading = false,
-                            errorMessage = null
+                            errorMessage = null,
+                            isOfflineFallback = detailFromOffline,
                         )
                     }
                     loadChinaTripExtensions(loaded)
@@ -321,12 +363,13 @@ class CollectionDetailViewModel(
     }
     
     fun deleteAdventure(adventureId: String) {
+        if (notifyOfflineWriteBlocked()) return
         viewModelScope.launch {
             _deleteState.update { DeleteState.Loading }
             
             when (val result = deleteLocationUseCase(adventureId)) {
                 is Either.Left -> {
-                    _deleteState.update { DeleteState.Error(result.value) }
+                    handleWriteUseCaseError(result.value)
                 }
                 is Either.Right -> {
                     _deleteState.update { DeleteState.Success("地点已删除") }
@@ -339,10 +382,11 @@ class CollectionDetailViewModel(
     }
     
     fun deleteLodging(lodgingId: String) {
+        if (notifyOfflineWriteBlocked()) return
         viewModelScope.launch {
             _deleteState.update { DeleteState.Loading }
             when (val result = deleteLodgingUseCase(lodgingId)) {
-                is Either.Left -> _deleteState.update { DeleteState.Error(result.value) }
+                is Either.Left -> handleWriteUseCaseError(result.value)
                 is Either.Right -> {
                     _deleteState.update { DeleteState.Success("住宿记录已删除") }
                     _uiState.value.collection?.let { loadCollection(it.id) }
@@ -352,10 +396,11 @@ class CollectionDetailViewModel(
     }
 
     fun deleteChecklist(checklistId: String) {
+        if (notifyOfflineWriteBlocked()) return
         viewModelScope.launch {
             _deleteState.update { DeleteState.Loading }
             when (val result = deleteChecklistUseCase(checklistId)) {
-                is Either.Left -> _deleteState.update { DeleteState.Error(result.value) }
+                is Either.Left -> handleWriteUseCaseError(result.value)
                 is Either.Right -> {
                     _deleteState.update { DeleteState.Success("清单已删除") }
                     _uiState.value.collection?.let { loadCollection(it.id) }
@@ -365,10 +410,11 @@ class CollectionDetailViewModel(
     }
 
     fun deleteNote(noteId: String) {
+        if (notifyOfflineWriteBlocked()) return
         viewModelScope.launch {
             _deleteState.update { DeleteState.Loading }
             when (val result = deleteNoteUseCase(noteId)) {
-                is Either.Left -> _deleteState.update { DeleteState.Error(result.value) }
+                is Either.Left -> handleWriteUseCaseError(result.value)
                 is Either.Right -> {
                     _deleteState.update { DeleteState.Success("笔记已删除") }
                     _uiState.value.collection?.let { loadCollection(it.id) }
@@ -378,12 +424,13 @@ class CollectionDetailViewModel(
     }
 
     fun deleteTransportation(transportationId: String) {
+        if (notifyOfflineWriteBlocked()) return
         viewModelScope.launch {
             _deleteState.update { DeleteState.Loading }
             
             when (val result = deleteTransportationUseCase(transportationId)) {
                 is Either.Left -> {
-                    _deleteState.update { DeleteState.Error(result.value) }
+                    handleWriteUseCaseError(result.value)
                 }
                 is Either.Right -> {
                     _deleteState.update { DeleteState.Success("交通记录已删除") }
@@ -396,12 +443,18 @@ class CollectionDetailViewModel(
     }
     
     fun updateAdventureCollections(adventureId: String, collectionIds: List<String>) {
+        if (notifyOfflineWriteBlocked()) return
         viewModelScope.launch {
             _updateCollectionsState.update { UpdateCollectionsState.Loading }
             
             when (val result = updateLocationCollectionsUseCase(adventureId, collectionIds)) {
                 is Either.Left -> {
-                    _updateCollectionsState.update { UpdateCollectionsState.Error(result.value) }
+                    if (result.value == CANT_REACH_SERVER) {
+                        _updateCollectionsState.update { UpdateCollectionsState.Idle }
+                        _actionMessage.value = OFFLINE_WRITE_BLOCKED_MESSAGE
+                    } else {
+                        _updateCollectionsState.update { UpdateCollectionsState.Error(result.value) }
+                    }
                 }
                 is Either.Right -> {
                     _updateCollectionsState.update { UpdateCollectionsState.Success }
@@ -563,6 +616,8 @@ class CollectionDetailViewModel(
         budgetJob?.cancel()
         _budgetState.update { it.copy(isLoading = true, errorMessage = null) }
         budgetJob = viewModelScope.launch {
+            val budgetProbe = ChinaRepositoryImpl.tripBudgetCacheKey(id)?.let { snapshotCache?.probe(it) }
+            val expensesProbe = ChinaRepositoryImpl.tripExpensesCacheKey(id)?.let { snapshotCache?.probe(it) }
             supervisorScope {
                 val summaryDeferred = async { repo.getTripBudget(id) }
                 val expensesDeferred = async { repo.getTripExpenses(id) }
@@ -571,10 +626,24 @@ class CollectionDetailViewModel(
 
                 if (activeTripId != null && activeTripId != id) return@supervisorScope
 
+                val budgetFromOffline = summaryResult is Either.Right &&
+                    budgetProbe != null &&
+                    snapshotCache?.didFallbackToSnapshot(budgetProbe) == true
+                val expensesFromOffline = expensesResult is Either.Right &&
+                    expensesProbe != null &&
+                    snapshotCache?.didFallbackToSnapshot(expensesProbe) == true
+                val budgetIoOffline = (summaryResult as? Either.Left)?.value == ApiResponse.IOException ||
+                    (expensesResult as? Either.Left)?.value == ApiResponse.IOException
+                val isOffline = budgetFromOffline || expensesFromOffline || budgetIoOffline
+
                 val nextSummary = (summaryResult as? Either.Right)?.value ?: _budgetState.value.summary
                 val nextExpenses = (expensesResult as? Either.Right)?.value ?: _budgetState.value.expenses
                 val error = if (summaryResult is Either.Left && expensesResult is Either.Left) {
-                    "加载行程预算失败，请点击重试。"
+                    if (budgetIoOffline) {
+                        "当前无网络连接，暂无法加载最新行程预算。"
+                    } else {
+                        "加载行程预算失败，请点击重试。"
+                    }
                 } else {
                     null
                 }
@@ -584,6 +653,7 @@ class CollectionDetailViewModel(
                         summary = nextSummary,
                         expenses = nextExpenses,
                         errorMessage = error,
+                        isOfflineFallback = isOffline,
                     )
                 }
             }
@@ -591,6 +661,7 @@ class CollectionDetailViewModel(
     }
 
     fun openBudgetEditor() {
+        if (notifyOfflineWriteBlocked()) return
         val current = _budgetState.value.summary
         _budgetState.update {
             it.copy(
@@ -618,6 +689,7 @@ class CollectionDetailViewModel(
     }
 
     fun saveBudget() {
+        if (notifyOfflineWriteBlocked()) return
         val tripId = _uiState.value.collection?.id ?: activeTripId ?: return
         val repo = chinaRepository ?: return
         val form = _budgetState.value
@@ -638,8 +710,18 @@ class CollectionDetailViewModel(
             )
             when (val result = repo.patchTripBudget(tripId, request)) {
                 is Either.Left -> {
-                    _budgetState.update { it.copy(isSaving = false) }
-                    _actionMessage.value = "保存总预算失败，请稍后重试。"
+                    val ioOffline = result.value == ApiResponse.IOException
+                    _budgetState.update {
+                        it.copy(
+                            isSaving = false,
+                            isOfflineFallback = it.isOfflineFallback || ioOffline,
+                        )
+                    }
+                    _actionMessage.value = if (ioOffline) {
+                        OFFLINE_WRITE_BLOCKED_MESSAGE
+                    } else {
+                        "保存总预算失败，请稍后重试。"
+                    }
                 }
                 is Either.Right -> {
                     _budgetState.update {
@@ -647,6 +729,7 @@ class CollectionDetailViewModel(
                             isSaving = false,
                             showBudgetEditor = false,
                             summary = result.value,
+                            isOfflineFallback = false,
                         )
                     }
                     loadBudget(tripId)
@@ -656,6 +739,7 @@ class CollectionDetailViewModel(
     }
 
     fun openNewExpense() {
+        if (notifyOfflineWriteBlocked()) return
         val defaultDate = _uiState.value.collection?.startDate?.take(10)
             ?.takeIf { it.length == 10 }
             ?: todayProvider().toString()
@@ -674,6 +758,7 @@ class CollectionDetailViewModel(
     }
 
     fun openEditExpense(expense: TripExpense) {
+        if (notifyOfflineWriteBlocked()) return
         _budgetState.update {
             it.copy(
                 showExpenseEditor = true,
@@ -717,6 +802,7 @@ class CollectionDetailViewModel(
     }
 
     fun saveExpense() {
+        if (notifyOfflineWriteBlocked()) return
         val tripId = _uiState.value.collection?.id ?: activeTripId ?: return
         val repo = chinaRepository ?: return
         val form = _budgetState.value
@@ -766,8 +852,18 @@ class CollectionDetailViewModel(
             }
             when (outcome) {
                 is Either.Left -> {
-                    _budgetState.update { it.copy(isSaving = false) }
-                    _actionMessage.value = "保存费用失败，请稍后重试。"
+                    val ioOffline = outcome.value == ApiResponse.IOException
+                    _budgetState.update {
+                        it.copy(
+                            isSaving = false,
+                            isOfflineFallback = it.isOfflineFallback || ioOffline,
+                        )
+                    }
+                    _actionMessage.value = if (ioOffline) {
+                        OFFLINE_WRITE_BLOCKED_MESSAGE
+                    } else {
+                        "保存费用失败，请稍后重试。"
+                    }
                 }
                 is Either.Right -> {
                     _budgetState.update {
@@ -775,6 +871,7 @@ class CollectionDetailViewModel(
                             isSaving = false,
                             showExpenseEditor = false,
                             editingExpense = null,
+                            isOfflineFallback = false,
                         )
                     }
                     loadBudget(tripId)
@@ -784,6 +881,7 @@ class CollectionDetailViewModel(
     }
 
     fun requestDeleteExpense(expense: TripExpense) {
+        if (notifyOfflineWriteBlocked()) return
         _budgetState.update { it.copy(deletingExpense = expense) }
     }
 
@@ -792,15 +890,27 @@ class CollectionDetailViewModel(
     }
 
     fun confirmDeleteExpense() {
+        if (notifyOfflineWriteBlocked()) return
         val tripId = _uiState.value.collection?.id ?: activeTripId ?: return
         val repo = chinaRepository ?: return
         val target = _budgetState.value.deletingExpense ?: return
         _budgetState.update { it.copy(isSaving = true) }
         viewModelScope.launch {
-            when (repo.deleteTripExpense(tripId, target.id)) {
+            when (val outcome = repo.deleteTripExpense(tripId, target.id)) {
                 is Either.Left -> {
-                    _budgetState.update { it.copy(isSaving = false, deletingExpense = null) }
-                    _actionMessage.value = "删除费用失败，请稍后重试。"
+                    val ioOffline = outcome.value == ApiResponse.IOException
+                    _budgetState.update {
+                        it.copy(
+                            isSaving = false,
+                            deletingExpense = null,
+                            isOfflineFallback = it.isOfflineFallback || ioOffline,
+                        )
+                    }
+                    _actionMessage.value = if (ioOffline) {
+                        OFFLINE_WRITE_BLOCKED_MESSAGE
+                    } else {
+                        "删除费用失败，请稍后重试。"
+                    }
                 }
                 is Either.Right -> {
                     _budgetState.update {
@@ -809,6 +919,7 @@ class CollectionDetailViewModel(
                             deletingExpense = null,
                             showExpenseEditor = false,
                             editingExpense = null,
+                            isOfflineFallback = false,
                         )
                     }
                     loadBudget(tripId)
@@ -868,6 +979,7 @@ class CollectionDetailViewModel(
     }
 
     fun confirmAppendPackingTemplates() {
+        if (notifyOfflineWriteBlocked()) return
         val collection = _uiState.value.collection ?: return
         val saver = saveChecklistUseCase ?: return
         val sheet = _templateSheetState.value
@@ -898,7 +1010,11 @@ class CollectionDetailViewModel(
             ) {
                 is Either.Left -> {
                     _templateSheetState.update { it.copy(isAppending = false) }
-                    _actionMessage.value = "导入清单模板失败：${result.value}"
+                    _actionMessage.value = if (result.value == CANT_REACH_SERVER) {
+                        OFFLINE_WRITE_BLOCKED_MESSAGE
+                    } else {
+                        "导入清单模板失败：${result.value}"
+                    }
                 }
                 is Either.Right -> {
                     _templateSheetState.update {
@@ -917,6 +1033,23 @@ class CollectionDetailViewModel(
                 }
             }
         }
+    }
+
+    private fun mapWriteFailureMessage(rawMessage: String): String =
+        if (rawMessage == CANT_REACH_SERVER) OFFLINE_WRITE_BLOCKED_MESSAGE else rawMessage
+
+    private fun handleWriteUseCaseError(rawMessage: String) {
+        if (rawMessage == CANT_REACH_SERVER) {
+            _deleteState.update { DeleteState.Idle }
+            _actionMessage.value = OFFLINE_WRITE_BLOCKED_MESSAGE
+        } else {
+            _deleteState.update { DeleteState.Error(rawMessage) }
+        }
+    }
+
+    companion object {
+        const val OFFLINE_NOTICE_MESSAGE = "当前处于离线状态，正在展示最近缓存内容"
+        const val OFFLINE_WRITE_BLOCKED_MESSAGE = "当前无网络，联网后可保存修改"
     }
 }
 

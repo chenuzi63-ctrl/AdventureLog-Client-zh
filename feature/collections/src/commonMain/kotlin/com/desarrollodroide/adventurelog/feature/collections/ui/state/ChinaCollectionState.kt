@@ -18,6 +18,7 @@ data class CollectionBudgetUiState(
     val isLoading: Boolean = false,
     val isSaving: Boolean = false,
     val errorMessage: String? = null,
+    val isOfflineFallback: Boolean = false,
     val summary: TripBudgetSummary = TripBudgetSummary(),
     val expenses: List<TripExpense> = emptyList(),
     // 总预算与备注编辑弹层

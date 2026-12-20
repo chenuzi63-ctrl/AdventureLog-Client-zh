@@ -209,6 +209,17 @@ fun CollectionDetailScreen(
     val budgetState by viewModel.budgetState.collectAsStateWithLifecycle()
     val weatherState by viewModel.weatherState.collectAsStateWithLifecycle()
     val templateSheetState by viewModel.templateSheetState.collectAsStateWithLifecycle()
+    val isOfflineFallback = uiState.isOfflineFallback || budgetState.isOfflineFallback
+
+    val guardOfflineWrite: (() -> Unit) -> () -> Unit = remember(viewModel) {
+        { action ->
+            {
+                if (!viewModel.notifyOfflineWriteBlocked()) {
+                    action()
+                }
+            }
+        }
+    }
 
     val budgetActions = remember(viewModel) {
         CollectionBudgetActions(
@@ -317,7 +328,7 @@ fun CollectionDetailScreen(
                     )
                 }
             }
-            uiState.errorMessage != null -> {
+            uiState.errorMessage != null && uiState.collection == null -> {
                 Text(
                     text = "错误：${uiState.errorMessage}",
                     modifier = Modifier
@@ -338,12 +349,18 @@ fun CollectionDetailScreen(
                         budgetState = budgetState,
                         budgetActions = budgetActions,
                         weatherState = weatherState,
+                        isOfflineFallback = isOfflineFallback,
+                        onRetryOffline = { viewModel.loadCollection(collectionId) },
                         onRefreshWeather = viewModel::refreshWeather,
-                        onOpenPackingTemplates = viewModel::openPackingTemplatePicker,
+                        onOpenPackingTemplates = { targetChecklistId ->
+                            if (!viewModel.notifyOfflineWriteBlocked()) {
+                                viewModel.openPackingTemplatePicker(targetChecklistId)
+                            }
+                        },
                         showTitle = showTitle || onPhoneInShell,
                         showBack = showBack,
                         onBackClick = onBackClick,
-                        onEditCollection = onEditCollection,
+                        onEditCollection = onEditCollection?.let(guardOfflineWrite),
                         selectedTab = selectedTab,
                         onTabSelected = viewModel::onTabSelected,
                         selectedView = selectedView,
@@ -365,37 +382,65 @@ fun CollectionDetailScreen(
                             recommendationsViewModel.search(anchor)
                         },
                         onRecommendationAdd = { recommendation ->
-                            recommendationsViewModel.addAsPlace(
-                                recommendation = recommendation,
-                                collectionId = collectionId
-                            ) { viewModel.loadCollection(collectionId) }
+                            if (!viewModel.notifyOfflineWriteBlocked()) {
+                                recommendationsViewModel.addAsPlace(
+                                    recommendation = recommendation,
+                                    collectionId = collectionId
+                                ) { viewModel.loadCollection(collectionId) }
+                            }
                         },
                         onAdventureClick = onAdventureClick,
-                        onEditAdventure = onEditAdventure,
-                        onAddPhoto = onAddPhoto,
+                        onEditAdventure = { adventure ->
+                            if (!viewModel.notifyOfflineWriteBlocked()) {
+                                onEditAdventure(adventure)
+                            }
+                        },
+                        onAddPhoto = { adventure ->
+                            if (!viewModel.notifyOfflineWriteBlocked()) {
+                                onAddPhoto(adventure)
+                            }
+                        },
                         onDeleteAdventure = { adventure -> 
                             viewModel.deleteAdventure(adventure.id)
                         },
                         onManageCollections = { adventure -> 
-                            locationToManageCollections = adventure 
+                            if (!viewModel.notifyOfflineWriteBlocked()) {
+                                locationToManageCollections = adventure
+                            }
                         },
                         onDuplicateAdventure = viewModel::duplicateLocation,
                         onShareAdventure = viewModel::shareLocation,
                         onRemoveFromCollection = { adventure -> viewModel.removeFromCollection(adventure, collectionId) },
-                        onAddPlace = onAddPlace,
-                        onAddTransportation = onAddTransportation,
-                        onEditTransportation = onEditTransportation,
+                        onAddPlace = guardOfflineWrite(onAddPlace),
+                        onAddTransportation = guardOfflineWrite(onAddTransportation),
+                        onEditTransportation = { transportation ->
+                            if (!viewModel.notifyOfflineWriteBlocked()) {
+                                onEditTransportation(transportation)
+                            }
+                        },
                         onDeleteTransportation = { transportation ->
                             viewModel.deleteTransportation(transportation.id)
                         },
-                        onAddNote = { onAddNote(collectionId) },
-                        onEditNote = { note -> onEditNote(collectionId, note) },
+                        onAddNote = guardOfflineWrite { onAddNote(collectionId) },
+                        onEditNote = { note ->
+                            if (!viewModel.notifyOfflineWriteBlocked()) {
+                                onEditNote(collectionId, note)
+                            }
+                        },
                         onDeleteNote = { note -> viewModel.deleteNote(note.id) },
-                        onAddChecklist = { onAddChecklist(collectionId) },
-                        onEditChecklist = { list -> onEditChecklist(collectionId, list) },
+                        onAddChecklist = guardOfflineWrite { onAddChecklist(collectionId) },
+                        onEditChecklist = { list ->
+                            if (!viewModel.notifyOfflineWriteBlocked()) {
+                                onEditChecklist(collectionId, list)
+                            }
+                        },
                         onDeleteChecklist = { list -> viewModel.deleteChecklist(list.id) },
-                        onAddLodging = { onAddLodging(collectionId) },
-                        onEditLodging = { stay -> onEditLodging(collectionId, stay) },
+                        onAddLodging = guardOfflineWrite { onAddLodging(collectionId) },
+                        onEditLodging = { stay ->
+                            if (!viewModel.notifyOfflineWriteBlocked()) {
+                                onEditLodging(collectionId, stay)
+                            }
+                        },
                         onDeleteLodging = { stay -> viewModel.deleteLodging(stay.id) },
                         modifier = Modifier.fillMaxSize()
                     )
@@ -406,11 +451,11 @@ fun CollectionDetailScreen(
         // The canvas's one "+": a menu of the five kinds, while the collection is a list of them.
         if (uiState.collection?.id == collectionId && selectedView == CollectionView.ITEMS && selectedTab != CollectionTab.BUDGET) {
             AddToCollectionMenu(
-                onAddPlace = onAddPlace,
-                onAddTransportation = onAddTransportation,
-                onAddLodging = { onAddLodging(collectionId) },
-                onAddNote = { onAddNote(collectionId) },
-                onAddChecklist = { onAddChecklist(collectionId) },
+                onAddPlace = guardOfflineWrite(onAddPlace),
+                onAddTransportation = guardOfflineWrite(onAddTransportation),
+                onAddLodging = guardOfflineWrite { onAddLodging(collectionId) },
+                onAddNote = guardOfflineWrite { onAddNote(collectionId) },
+                onAddChecklist = guardOfflineWrite { onAddChecklist(collectionId) },
                 modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding(),
                 // No Back means the collection sits beside the list, under a rail whose "+" is
                 // "New collection": this one adds to the collection, and says so.
@@ -422,11 +467,11 @@ fun CollectionDetailScreen(
         // something new on the trip.
         if (uiState.collection?.id == collectionId && selectedView == CollectionView.ITINERARY && itinerary?.days?.isNotEmpty() == true) {
             AddToCollectionMenu(
-                onAddPlace = onAddPlace,
-                onAddTransportation = onAddTransportation,
-                onAddLodging = { onAddLodging(collectionId) },
-                onAddNote = { onAddNote(collectionId) },
-                onAddChecklist = { onAddChecklist(collectionId) },
+                onAddPlace = guardOfflineWrite(onAddPlace),
+                onAddTransportation = guardOfflineWrite(onAddTransportation),
+                onAddLodging = guardOfflineWrite { onAddLodging(collectionId) },
+                onAddNote = guardOfflineWrite { onAddNote(collectionId) },
+                onAddChecklist = guardOfflineWrite { onAddChecklist(collectionId) },
                 modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding(),
                 fromTrip = addToItineraryDay,
                 description = "添加到${addLabel(itinerary.days.firstOrNull { it.dayNumber == itineraryDay })}",
@@ -497,6 +542,8 @@ fun CollectionDetailContent(
     budgetState: CollectionBudgetUiState = CollectionBudgetUiState(),
     budgetActions: CollectionBudgetActions = EmptyBudgetActions,
     weatherState: CollectionWeatherUiState = CollectionWeatherUiState(),
+    isOfflineFallback: Boolean = false,
+    onRetryOffline: () -> Unit = {},
     onRefreshWeather: () -> Unit = {},
     onOpenPackingTemplates: (String?) -> Unit = {},
     showTitle: Boolean = false,
@@ -572,7 +619,9 @@ fun CollectionDetailContent(
                 showTitle = showTitle,
                 showBack = showBack,
                 onBackClick = onBackClick,
-                onEditCollection = onEditCollection
+                onEditCollection = onEditCollection,
+                isOfflineFallback = isOfflineFallback,
+                onRetryOffline = onRetryOffline,
             )
         }
 
@@ -1028,6 +1077,8 @@ fun CollectionHeader(
     onBackClick: () -> Unit = {},
     /** Opens the collection's editor; null where there is nowhere to edit it from. */
     onEditCollection: (() -> Unit)? = null,
+    isOfflineFallback: Boolean = false,
+    onRetryOffline: (() -> Unit)? = null,
     today: LocalDate = remember {
         kotlin.time.Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date
     },
@@ -1062,6 +1113,10 @@ fun CollectionHeader(
                     }
                 }
             }
+        }
+
+        if (isOfflineFallback) {
+            CollectionOfflineNoticeBanner(onRetry = onRetryOffline)
         }
 
         moment.eyebrow?.let {
@@ -1210,6 +1265,39 @@ fun CollectionHeader(
             // COMPLETED status it read as a contradiction.
             if (collection.isArchived) {
                 MetaChip(text = "📦 已归档", tone = ChipTone.NEUTRAL)
+            }
+        }
+    }
+}
+
+@Composable
+fun CollectionOfflineNoticeBanner(
+    message: String = CollectionDetailViewModel.OFFLINE_NOTICE_MESSAGE,
+    onRetry: (() -> Unit)? = null,
+    modifier: Modifier = Modifier,
+) {
+    MiuixCard(
+        modifier = modifier.fillMaxWidth(),
+        cornerRadius = 16.dp,
+        insideMargin = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            MiuixText(
+                text = message,
+                style = MiuixTheme.textStyles.body2,
+                color = MiuixTheme.colorScheme.onSurfaceContainerVariant,
+                modifier = Modifier.weight(1f),
+            )
+            if (onRetry != null) {
+                Spacer(modifier = Modifier.width(8.dp))
+                MiuixTextButton(
+                    text = "重试",
+                    onClick = onRetry,
+                    minHeight = 34.dp,
+                )
             }
         }
     }

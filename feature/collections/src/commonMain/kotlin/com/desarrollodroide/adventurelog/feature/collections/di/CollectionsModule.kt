@@ -53,6 +53,7 @@ val collectionsModule = module {
             platformFiles = get(),
             chinaRepository = getOrNull(),
             saveChecklistUseCase = get(),
+            snapshotCache = getOrNull(),
         )
     }
 
