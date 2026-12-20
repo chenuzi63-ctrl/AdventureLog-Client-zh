@@ -1,42 +1,27 @@
 package com.desarrollodroide.adventurelog.feature.calendar.ui.screen
 
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.material3.MaterialShapes
-import androidx.compose.material3.toShape
-import androidx.compose.material3.Surface
-import androidx.compose.ui.graphics.graphicsLayer
-import com.desarrollodroide.adventurelog.feature.ui.components.SegmentedListDefaults
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material3.ButtonGroupDefaults
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalIconButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.ToggleButton
-import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -46,7 +31,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -54,14 +39,27 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.desarrollodroide.adventurelog.feature.calendar.CALENDAR_WEEKDAY_SHORT_LABELS
+import com.desarrollodroide.adventurelog.feature.calendar.calendarDayCellContentDescription
+import com.desarrollodroide.adventurelog.feature.calendar.calendarDayHeading
+import com.desarrollodroide.adventurelog.feature.calendar.calendarMonthHeading
 import com.desarrollodroide.adventurelog.feature.calendar.viewmodel.CalendarDay
 import com.desarrollodroide.adventurelog.feature.calendar.viewmodel.CalendarUiState
 import com.desarrollodroide.adventurelog.feature.calendar.viewmodel.EventTarget
-import com.desarrollodroide.adventurelog.feature.ui.theme.AdventureType
+import com.desarrollodroide.adventurelog.feature.ui.icons.ChinaIcons
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.minus
 import kotlinx.datetime.plus
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.basic.TabRowDefaults
+import top.yukonga.miuix.kmp.basic.TabRowWithContour
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.squircle.squircleBackground
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.utils.overScrollVertical
 
 /** The calendar's two ways of looking: the agenda list it always had, or a month as a grid. */
 enum class CalendarMode { AGENDA, MONTH }
@@ -93,149 +91,234 @@ fun spannedDays(days: List<CalendarDay>): Set<LocalDate> = buildSet {
     }
 }
 
-private val MONTH_NAMES = listOf(
-    "1月", "2月", "3月", "4月", "5月", "6月",
-    "7月", "8月", "9月", "10月", "11月", "12月",
-)
-
-/** Agenda | Month, as a connected pair of toggle buttons. */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+/** 日程列表 / 月视图 切换分段控件（纯 Miuix 0.9.4 `TabRowWithContour`）。 */
 @Composable
-fun CalendarModeToggle(mode: CalendarMode, onMode: (CalendarMode) -> Unit, modifier: Modifier = Modifier) {
-    val colors = MaterialTheme.colorScheme
-    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
-        listOf(CalendarMode.AGENDA to "日程列表", CalendarMode.MONTH to "月视图").forEachIndexed { index, (value, label) ->
-            ToggleButton(
-                checked = mode == value,
-                onCheckedChange = { if (it) onMode(value) },
-                shapes = if (index == 0) ButtonGroupDefaults.connectedLeadingButtonShapes()
-                else ButtonGroupDefaults.connectedTrailingButtonShapes(),
-                colors = ToggleButtonDefaults.colors(
-                    containerColor = colors.surfaceContainerHigh,
-                    contentColor = colors.onSurfaceVariant,
-                    checkedContainerColor = colors.inverseSurface,
-                    checkedContentColor = colors.inverseOnSurface,
-                ),
-                modifier = Modifier.weight(1f).heightIn(min = 44.dp),
-            ) { Text(label, style = MaterialTheme.typography.labelLarge) }
-        }
-    }
+fun CalendarModeToggle(
+    mode: CalendarMode,
+    onMode: (CalendarMode) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = MiuixTheme.colorScheme
+    TabRowWithContour(
+        tabs = listOf("日程列表", "月视图"),
+        selectedTabIndex = if (mode == CalendarMode.AGENDA) 0 else 1,
+        onTabSelected = { index ->
+            onMode(if (index == 0) CalendarMode.AGENDA else CalendarMode.MONTH)
+        },
+        modifier = modifier,
+        colors = TabRowDefaults.tabRowColors(
+            backgroundColor = colors.surfaceContainerHigh,
+            contentColor = colors.onSurfaceVariantSummary,
+            selectedBackgroundColor = colors.surfaceContainer,
+            selectedContentColor = colors.onSurface,
+        ),
+    )
 }
 
 /**
- * A month as the canvas draws it: the days in a grid, a trip as a band across the days it covers,
- * today inked, and under the grid the chosen day's events, which open as they do in the agenda.
+ * 纯 Miuix 0.9.4 月视图：网格卡片展示整月日期与跨天行程条，底部展示所选日期的日程卡片。
  */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun MonthView(state: CalendarUiState, onOpen: (EventTarget) -> Unit, modifier: Modifier = Modifier) {
+fun MonthView(
+    state: CalendarUiState,
+    onOpen: (EventTarget) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val start = state.today ?: state.days.firstOrNull()?.date ?: LocalDate(2026, 1, 1)
     var year by rememberSaveable { mutableIntStateOf(start.year) }
-    var month by rememberSaveable { mutableIntStateOf(start.month.ordinal + 1) }
+    var month by rememberSaveable { mutableIntStateOf(start.monthNumber) }
     var selected by rememberSaveable { mutableStateOf(state.today?.toString()) }
 
     val byDate = state.days.associateBy { it.date }
     val spans = spannedDays(state.days)
-    val colors = MaterialTheme.colorScheme
+    val colors = MiuixTheme.colorScheme
 
     fun shift(by: Int) {
-        val moved = LocalDate(year, month, 1).let { if (by > 0) it.plus(DatePeriod(months = by)) else it.minus(DatePeriod(months = -by)) }
+        val moved = LocalDate(year, month, 1).let {
+            if (by > 0) it.plus(DatePeriod(months = by)) else it.minus(DatePeriod(months = -by))
+        }
         year = moved.year
-        month = moved.month.ordinal + 1
+        month = moved.monthNumber
     }
 
-    val cookie = MaterialShapes.Cookie9Sided.toShape()
-    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = 8.dp, bottom = 120.dp)) {
-      // The month on a card of its own, as the canvas draws it.
-      Surface(
-        shape = RoundedCornerShape(28.dp),
-        color = colors.surfaceContainerLowest,
-        border = BorderStroke(1.dp, colors.outlineVariant),
-        modifier = Modifier.fillMaxWidth(),
-      ) {
-       Column(Modifier.padding(start = 12.dp, end = 12.dp, top = 6.dp, bottom = 10.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 6.dp, top = 6.dp, bottom = 8.dp)) {
-            Text("${MONTH_NAMES[month - 1]} $year", style = AdventureType.display(28.sp), modifier = Modifier.weight(1f))
-            FilledTonalIconButton(onClick = { shift(-1) }) {
-                Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "上个月")
-            }
-            FilledTonalIconButton(onClick = { shift(1) }) {
-                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "下个月")
-            }
-        }
-        Row(Modifier.fillMaxWidth().padding(bottom = 6.dp)) {
-            listOf("一", "二", "三", "四", "五", "六", "日").forEach {
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .overScrollVertical()
+            .verticalScroll(rememberScrollState())
+            .padding(top = 6.dp, bottom = 96.dp),
+    ) {
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            cornerRadius = 22.dp,
+            insideMargin = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 6.dp, top = 2.dp, bottom = 10.dp),
+            ) {
                 Text(
-                    it, modifier = Modifier.weight(1f).clearAndSetSemantics { }, textAlign = TextAlign.Center,
-                    fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, color = colors.onSurfaceVariant,
+                    text = calendarMonthHeading(year, month),
+                    style = MiuixTheme.textStyles.title2,
+                    fontWeight = FontWeight.Bold,
+                    color = colors.onSurfaceContainer,
+                    modifier = Modifier.weight(1f),
                 )
+                IconButton(
+                    onClick = { shift(-1) },
+                    backgroundColor = colors.secondaryContainer,
+                    cornerRadius = 12.dp,
+                    minWidth = 36.dp,
+                    minHeight = 36.dp,
+                ) {
+                    Icon(
+                        imageVector = ChinaIcons.ChevronBackward,
+                        contentDescription = "上个月",
+                        tint = colors.onSecondaryContainer,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+                IconButton(
+                    onClick = { shift(1) },
+                    backgroundColor = colors.secondaryContainer,
+                    cornerRadius = 12.dp,
+                    minWidth = 36.dp,
+                    minHeight = 36.dp,
+                ) {
+                    Icon(
+                        imageVector = ChinaIcons.ChevronForward,
+                        contentDescription = "下个月",
+                        tint = colors.onSecondaryContainer,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
             }
-        }
-        monthCells(year, month).chunked(7).forEach { week ->
-            Row(Modifier.fillMaxWidth()) {
-                week.forEach { date ->
-                    Box(Modifier.weight(1f).aspectRatio(1f), contentAlignment = Alignment.Center) {
-                        if (date != null) {
-                            val events = byDate[date]?.events.orEmpty()
-                            val inSpan = date in spans
-                            val isToday = date == state.today
-                            val isSelected = date.toString() == selected
-                            // The band: the trip's days joined across the row, rounded where it starts and ends.
-                            if (inSpan) {
-                                val prev = date.minus(DatePeriod(days = 1)) in spans && date.dayOfWeek.ordinal != 0
-                                val next = date.plus(DatePeriod(days = 1)) in spans && date.dayOfWeek.ordinal != 6
-                                Box(
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .height(34.dp)
-                                        .clip(
-                                            RoundedCornerShape(
-                                                topStart = if (prev) 0.dp else 17.dp, bottomStart = if (prev) 0.dp else 17.dp,
-                                                topEnd = if (next) 0.dp else 17.dp, bottomEnd = if (next) 0.dp else 17.dp,
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 6.dp),
+            ) {
+                CALENDAR_WEEKDAY_SHORT_LABELS.forEach { label ->
+                    Text(
+                        text = label,
+                        modifier = Modifier
+                            .weight(1f)
+                            .clearAndSetSemantics { },
+                        textAlign = TextAlign.Center,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = colors.onSurfaceVariantSummary,
+                    )
+                }
+            }
+
+            monthCells(year, month).chunked(7).forEach { week ->
+                Row(Modifier.fillMaxWidth()) {
+                    week.forEach { date ->
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .aspectRatio(1f),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (date != null) {
+                                val events = byDate[date]?.events.orEmpty()
+                                val inSpan = date in spans
+                                val isToday = date == state.today
+                                val isSelected = date.toString() == selected
+
+                                if (inSpan) {
+                                    val prev = date.minus(DatePeriod(days = 1)) in spans && date.dayOfWeek.ordinal != 0
+                                    val next = date.plus(DatePeriod(days = 1)) in spans && date.dayOfWeek.ordinal != 6
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(34.dp)
+                                            .clip(
+                                                RoundedCornerShape(
+                                                    topStart = if (prev) 0.dp else 17.dp,
+                                                    bottomStart = if (prev) 0.dp else 17.dp,
+                                                    topEnd = if (next) 0.dp else 17.dp,
+                                                    bottomEnd = if (next) 0.dp else 17.dp,
+                                                ),
                                             )
+                                            .background(colors.primaryContainer),
+                                    )
+                                }
+
+                                val grow by animateFloatAsState(
+                                    targetValue = if (isSelected) 1f else 0f,
+                                    animationSpec = spring(
+                                        dampingRatio = 0.78f,
+                                        stiffness = Spring.StiffnessMediumLow,
+                                    ),
+                                    label = "selectedDay",
+                                )
+                                if (grow > 0f) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(40.dp)
+                                            .graphicsLayer {
+                                                scaleX = grow
+                                                scaleY = grow
+                                            }
+                                            .squircleBackground(
+                                                color = colors.primary,
+                                                cornerRadius = 13.dp,
+                                            ),
+                                    )
+                                }
+
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.Center,
+                                    modifier = Modifier
+                                        .size(40.dp)
+                                        .clip(RoundedCornerShape(13.dp))
+                                        .then(
+                                            if (isToday && !isSelected) {
+                                                Modifier.border(
+                                                    width = 1.5.dp,
+                                                    color = colors.primary,
+                                                    shape = RoundedCornerShape(13.dp),
+                                                )
+                                            } else {
+                                                Modifier
+                                            },
                                         )
-                                        .background(colors.primaryContainer)
-                                )
-                            }
-                            // The chosen day springs up inside a cookie from Material's shape library;
-                            // today keeps a ring when something else is chosen.
-                            val grow by animateFloatAsState(
-                                if (isSelected) 1f else 0f, MaterialTheme.motionScheme.fastSpatialSpec(), label = "天"
-                            )
-                            if (grow > 0f) {
-                                Box(
-                                    Modifier
-                                        .size(44.dp)
-                                        .graphicsLayer { scaleX = grow; scaleY = grow; rotationZ = (1f - grow) * -40f }
-                                        .clip(cookie)
-                                        .background(colors.primary)
-                                )
-                            }
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                modifier = Modifier
-                                    .size(40.dp)
-                                    .clip(CircleShape)
-                                    .then(if (isToday && !isSelected) Modifier.border(2.dp, colors.primary, CircleShape) else Modifier)
-                                    .clickable { selected = date.toString() }
-                                    .semantics {
-                                        contentDescription = "${date.day} ${MONTH_NAMES[month - 1]}" +
-                                            if (events.isEmpty()) "" else ", ${events.size} ${if (events.size == 1) "event" else "events"}"
-                                    },
-                                verticalArrangement = Arrangement.Center,
-                            ) {
-                                Text(
-                                    date.day.toString(),
-                                    fontWeight = if (events.isNotEmpty() || isToday || isSelected) FontWeight.Bold else FontWeight.Normal,
-                                    color = when {
-                                        isSelected -> colors.onPrimary
-                                        isToday -> colors.primary
-                                        inSpan -> colors.onPrimaryContainer
-                                        else -> colors.onSurface
-                                    },
-                                )
-                                if (events.isNotEmpty()) {
-                                    Box(Modifier.size(5.dp).clip(CircleShape).background(if (isSelected) colors.onPrimary else colors.primary))
+                                        .clickable { selected = date.toString() }
+                                        .semantics {
+                                            contentDescription = calendarDayCellContentDescription(date, events.size)
+                                        },
+                                ) {
+                                    Text(
+                                        text = date.dayOfMonth.toString(),
+                                        style = MiuixTheme.textStyles.body2,
+                                        fontWeight = if (events.isNotEmpty() || isToday || isSelected) {
+                                            FontWeight.Bold
+                                        } else {
+                                            FontWeight.Normal
+                                        },
+                                        color = when {
+                                            isSelected -> colors.onPrimary
+                                            isToday -> colors.primary
+                                            inSpan -> colors.onPrimaryContainer
+                                            else -> colors.onSurfaceContainer
+                                        },
+                                    )
+                                    if (events.isNotEmpty()) {
+                                        Spacer(Modifier.height(2.dp))
+                                        Box(
+                                            modifier = Modifier
+                                                .size(4.5.dp)
+                                                .clip(CircleShape)
+                                                .background(if (isSelected) colors.onPrimary else colors.primary),
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -244,23 +327,34 @@ fun MonthView(state: CalendarUiState, onOpen: (EventTarget) -> Unit, modifier: M
             }
         }
 
-       }
-      }
-
         val day = selected?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(18.dp))
         if (day != null) {
             Text(
-                text = "${day.day} ${MONTH_NAMES[day.month.ordinal]}",
-                style = AdventureType.display(24.sp),
-                modifier = Modifier.padding(bottom = 8.dp),
+                text = calendarDayHeading(day),
+                style = MiuixTheme.textStyles.title3,
+                fontWeight = FontWeight.Bold,
+                color = colors.onSurface,
+                modifier = Modifier.padding(start = 4.dp, bottom = 10.dp),
             )
             val events = byDate[day]?.events.orEmpty()
             if (events.isEmpty()) {
-                Text("这一天还没有安排。", style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    cornerRadius = 18.dp,
+                    insideMargin = PaddingValues(horizontal = 16.dp, vertical = 18.dp),
+                ) {
+                    Text(
+                        text = "这一天还没有安排。",
+                        style = MiuixTheme.textStyles.body2,
+                        color = colors.onSurfaceVariantSummary,
+                    )
+                }
             } else {
-                Column(verticalArrangement = Arrangement.spacedBy(SegmentedListDefaults.Gap)) {
-                    events.forEachIndexed { i, event -> EventCard(event, onOpen, SegmentedListDefaults.shapeFor(i, events.size)) }
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    events.forEach { event ->
+                        EventCard(event = event, onOpen = onOpen)
+                    }
                 }
             }
         }
