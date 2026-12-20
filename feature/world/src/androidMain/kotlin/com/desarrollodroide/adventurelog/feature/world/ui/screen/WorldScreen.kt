@@ -1,8 +1,5 @@
 package com.desarrollodroide.adventurelog.feature.world.ui.screen
 
-import android.app.Activity
-import android.content.Context
-import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,8 +16,16 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -41,11 +46,13 @@ import com.desarrollodroide.adventurelog.core.model.ScenicSpotRecord
 import com.desarrollodroide.adventurelog.core.model.TransportLineRecord
 import com.desarrollodroide.adventurelog.feature.ui.components.ContentColumn
 import com.desarrollodroide.adventurelog.feature.ui.theme.ChinaMiuixTheme
+import com.desarrollodroide.adventurelog.feature.world.ui.poster.saveAnnualFootprintPosterToGallery
+import com.desarrollodroide.adventurelog.feature.world.ui.poster.shareAnnualFootprintPoster
 import com.desarrollodroide.adventurelog.feature.world.ui.state.FootprintSection
 import com.desarrollodroide.adventurelog.feature.world.ui.state.ScenicFilter
 import com.desarrollodroide.adventurelog.feature.world.ui.state.WorldUiState
-import com.desarrollodroide.adventurelog.feature.world.ui.state.toShareText
 import com.desarrollodroide.adventurelog.feature.world.viewmodel.WorldViewModel
+import kotlinx.coroutines.launch
 import org.koin.compose.viewmodel.koinViewModel
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
@@ -57,6 +64,7 @@ import top.yukonga.miuix.kmp.basic.TabRow
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.extended.Download
 import top.yukonga.miuix.kmp.icon.extended.Location
 import top.yukonga.miuix.kmp.icon.extended.Refresh
 import top.yukonga.miuix.kmp.icon.extended.Share
@@ -436,6 +444,11 @@ private fun TransportSection(
     }
 }
 
+private enum class PosterExportAction {
+    SHARE,
+    SAVE,
+}
+
 @Composable
 private fun AnnualSection(
     uiState: WorldUiState,
@@ -444,6 +457,10 @@ private fun AnnualSection(
     onRetry: () -> Unit,
 ) {
     val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
+    val posterGraphicsLayer = rememberGraphicsLayer()
+    val posterBackdropColor = MiuixTheme.colorScheme.surface
+    var exportingAction by remember { mutableStateOf<PosterExportAction?>(null) }
     val report = uiState.annualReport
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -478,24 +495,108 @@ private fun AnnualSection(
         when {
             report != null -> {
                 item(key = "annual-poster") {
-                    AnnualFootprintPosterCard(model = report.toUiModel())
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .drawWithContent {
+                                posterGraphicsLayer.record {
+                                    // 填充当前主题底色，确保导出的圆角海报在深/浅色模式下均无透明黑角
+                                    drawRect(color = posterBackdropColor)
+                                    this@drawWithContent.drawContent()
+                                }
+                                drawLayer(posterGraphicsLayer)
+                            },
+                    ) {
+                        AnnualFootprintPosterCard(model = report.toUiModel())
+                    }
                 }
                 item(key = "annual-share") {
-                    Button(
-                        onClick = { shareAnnualFootprint(context, report) },
+                    Column(
                         modifier = Modifier.fillMaxWidth(),
-                        colors = ButtonDefaults.buttonColorsPrimary(),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        Icon(
-                            imageVector = MiuixIcons.Share,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp),
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = "分享年度足迹",
-                            style = MiuixTheme.textStyles.button,
-                        )
+                        Button(
+                            onClick = {
+                                if (exportingAction != null) return@Button
+                                exportingAction = PosterExportAction.SHARE
+                                coroutineScope.launch {
+                                    try {
+                                        shareAnnualFootprintPoster(
+                                            context = context,
+                                            report = report,
+                                            captureBitmap = {
+                                                check(
+                                                    posterGraphicsLayer.size.width > 0 &&
+                                                        posterGraphicsLayer.size.height > 0
+                                                ) { "海报尚未完成绘制" }
+                                                posterGraphicsLayer.toImageBitmap().asAndroidBitmap()
+                                            },
+                                        )
+                                    } finally {
+                                        exportingAction = null
+                                    }
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            enabled = exportingAction == null,
+                            colors = ButtonDefaults.buttonColorsPrimary(),
+                        ) {
+                            Icon(
+                                imageVector = MiuixIcons.Share,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = if (exportingAction == PosterExportAction.SHARE) {
+                                    "正在生成海报…"
+                                } else {
+                                    "分享年度足迹"
+                                },
+                                style = MiuixTheme.textStyles.button,
+                            )
+                        }
+                        Button(
+                            onClick = {
+                                if (exportingAction != null) return@Button
+                                exportingAction = PosterExportAction.SAVE
+                                coroutineScope.launch {
+                                    try {
+                                        saveAnnualFootprintPosterToGallery(
+                                            context = context,
+                                            year = report.year,
+                                            captureBitmap = {
+                                                check(
+                                                    posterGraphicsLayer.size.width > 0 &&
+                                                        posterGraphicsLayer.size.height > 0
+                                                ) { "海报尚未完成绘制" }
+                                                posterGraphicsLayer.toImageBitmap().asAndroidBitmap()
+                                            },
+                                        )
+                                    } finally {
+                                        exportingAction = null
+                                    }
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            enabled = exportingAction == null,
+                            colors = ButtonDefaults.buttonColors(),
+                        ) {
+                            Icon(
+                                imageVector = MiuixIcons.Download,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = if (exportingAction == PosterExportAction.SAVE) {
+                                    "正在保存海报…"
+                                } else {
+                                    "保存海报到相册"
+                                },
+                                style = MiuixTheme.textStyles.button,
+                            )
+                        }
                     }
                 }
                 item(key = "annual-privacy") {
@@ -681,16 +782,4 @@ private fun scenicEmptyMessage(filter: ScenicFilter): String = when (filter) {
     ScenicFilter.LEVEL_5A -> "暂无 5A 景区数据"
     ScenicFilter.LEVEL_4A -> "暂无 4A 景区数据"
     ScenicFilter.CHECKED_IN -> "还没有已打卡的景区，点击景区卡片右侧的“打卡”按钮点亮你去过的 5A / 4A 景区"
-}
-
-private fun shareAnnualFootprint(context: Context, report: AnnualFootprintReport) {
-    val sendIntent = Intent(Intent.ACTION_SEND).apply {
-        type = "text/plain"
-        putExtra(Intent.EXTRA_SUBJECT, "我的 ${report.year} 中国旅行年度足迹")
-        putExtra(Intent.EXTRA_TEXT, report.toShareText())
-    }
-    val chooser = Intent.createChooser(sendIntent, "分享年度足迹").apply {
-        if (context !is Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    }
-    runCatching { context.startActivity(chooser) }
 }
