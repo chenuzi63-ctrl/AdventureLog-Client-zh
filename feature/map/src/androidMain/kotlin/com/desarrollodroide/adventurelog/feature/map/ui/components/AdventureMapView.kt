@@ -21,15 +21,22 @@ import com.desarrollodroide.adventurelog.core.model.Location
 import com.desarrollodroide.adventurelog.core.model.TrackLine
 import com.desarrollodroide.adventurelog.core.model.VisitedCity
 import com.desarrollodroide.adventurelog.core.model.VisitedRegion
+import com.desarrollodroide.adventurelog.feature.map.localizeMapMessage
 import com.desarrollodroide.adventurelog.feature.map.ui.state.markerLabel
 import com.desarrollodroide.adventurelog.feature.ui.map.AppMap
+import com.desarrollodroide.adventurelog.feature.ui.map.AppMapCamera
 import com.desarrollodroide.adventurelog.feature.ui.map.GeoBounds
 import com.desarrollodroide.adventurelog.feature.ui.map.GeoPoint
 import com.desarrollodroide.adventurelog.feature.ui.map.MapMarker
 import com.desarrollodroide.adventurelog.feature.ui.map.MarkerClusters
 import com.desarrollodroide.adventurelog.feature.ui.map.geoPoints
-import com.desarrollodroide.adventurelog.feature.ui.map.rememberTrackPolylines
 import com.desarrollodroide.adventurelog.feature.ui.map.rememberAppMapCamera
+import com.desarrollodroide.adventurelog.feature.ui.map.rememberTrackPolylines
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+
+/** 默认中国中心视角（未加载地点时的友好初始视野）。 */
+internal val DefaultChinaCenter = GeoPoint(35.8617, 104.1954)
+internal const val DefaultChinaZoom = 4.5f
 
 /**
  * The adventure map: the user's places, visited regions and visited cities.
@@ -53,9 +60,59 @@ fun AdventureMapView(
     onVisibleBoundsChanged: ((GeoBounds) -> Unit)? = null,
     /** GPX tracks drawn under the pins, and framed with them: a trip's Map view passes its places'. */
     tracks: List<TrackLine> = emptyList(),
+    /** Optional externally managed camera for zoom/recenter/POI navigation controls. */
+    camera: AppMapCamera = rememberAppMapCamera(center = DefaultChinaCenter, zoom = DefaultChinaZoom),
+    /** Optional additional markers (e.g. a selected China POI search result pin). */
+    extraMarkers: List<MapMarker> = emptyList(),
+    /** Reports the latest computed content bounds for recenter actions. */
+    onBoundsComputed: ((GeoBounds?) -> Unit)? = null,
 ) {
-    val camera = rememberAppMapCamera(center = GeoPoint(40.416775, -3.703790), zoom = 5f)
+    val renderMap: @Composable () -> Unit = {
+        AdventureMapViewBody(
+            locations = locations,
+            visitedRegions = visitedRegions,
+            visitedCities = visitedCities,
+            showCities = showCities,
+            showRegions = showRegions,
+            onAdventureClick = onAdventureClick,
+            modifier = modifier,
+            selectedId = selectedId,
+            contentPadding = contentPadding,
+            rounded = rounded,
+            onVisibleBoundsChanged = onVisibleBoundsChanged,
+            tracks = tracks,
+            camera = camera,
+            extraMarkers = extraMarkers,
+            onBoundsComputed = onBoundsComputed,
+        )
+    }
 
+    // 外部模块（如 CollectionMapView）嵌入时可能尚未包裹 ChinaMiuixTheme，在此按需补齐以确保标点配色一致。
+    if (MiuixTheme.colorSchemeMode == null) {
+        MapThemeHost(content = renderMap)
+    } else {
+        renderMap()
+    }
+}
+
+@Composable
+private fun AdventureMapViewBody(
+    locations: List<Location>,
+    visitedRegions: List<VisitedRegion>,
+    visitedCities: List<VisitedCity>,
+    showCities: Boolean,
+    showRegions: Boolean,
+    onAdventureClick: (adventureId: String) -> Unit,
+    modifier: Modifier,
+    selectedId: String?,
+    contentPadding: PaddingValues,
+    rounded: Boolean,
+    onVisibleBoundsChanged: ((GeoBounds) -> Unit)?,
+    tracks: List<TrackLine>,
+    camera: AppMapCamera,
+    extraMarkers: List<MapMarker>,
+    onBoundsComputed: ((GeoBounds?) -> Unit)?,
+) {
     val placed = remember(locations) {
         locations.mapNotNull { place ->
             val lat = place.latitude?.toDoubleOrNull()
@@ -68,7 +125,9 @@ fun AdventureMapView(
         val regionPoints = if (showRegions) visitedRegions.mapNotNull { it.point() } else emptyList()
         GeoBounds.of(placed.map { it.second } + regionPoints + tracks.geoPoints())
     }
+    val currentOnBoundsComputed by rememberUpdatedState(onBoundsComputed)
     LaunchedEffect(bounds) {
+        currentOnBoundsComputed?.invoke(bounds)
         bounds?.let { camera.fit(it, padding = 38.dp) }
     }
 
@@ -80,7 +139,7 @@ fun AdventureMapView(
                 key = "region-${region.id}",
                 position = point,
                 title = label.title,
-                snippet = label.snippet,
+                snippet = localizeMapMessage(label.snippet),
                 iconKey = "region",
                 content = { RegionMarker() },
             )
@@ -95,7 +154,7 @@ fun AdventureMapView(
                 key = "city-${city.id}",
                 position = point,
                 title = label.title,
-                snippet = label.snippet,
+                snippet = localizeMapMessage(label.snippet),
                 iconKey = "city",
                 content = { CityMarker() },
             )
@@ -132,7 +191,7 @@ fun AdventureMapView(
         modifier = modifier
             .fillMaxSize()
             .then(if (rounded) Modifier.clip(RoundedCornerShape(24.dp)) else Modifier),
-        markers = regionMarkers + cityMarkers,
+        markers = regionMarkers + cityMarkers + extraMarkers,
         clusters = clusters,
         polylines = rememberTrackPolylines(tracks),
         contentPadding = contentPadding,

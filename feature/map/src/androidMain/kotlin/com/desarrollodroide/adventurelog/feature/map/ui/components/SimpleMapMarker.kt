@@ -1,12 +1,10 @@
 package com.desarrollodroide.adventurelog.feature.map.ui.components
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.LocationOn
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -14,6 +12,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.desarrollodroide.adventurelog.feature.ui.icons.ChinaIcons
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.Text
 
 @Composable
 fun SimpleMapMarker(
@@ -25,29 +26,29 @@ fun SimpleMapMarker(
         modifier = modifier.size(48.dp),
         contentAlignment = Alignment.Center
     ) {
-        // Shadow
+        // 柔和阴影
         Icon(
-            imageVector = Icons.Default.LocationOn,
+            imageVector = ChinaIcons.Location,
             contentDescription = null,
             modifier = Modifier
                 .size(48.dp)
                 .offset(x = 1.dp, y = 1.dp),
-            tint = Color.Black.copy(alpha = 0.3f)
+            tint = Color.Black.copy(alpha = 0.28f)
         )
-        
-        // Main marker icon
+
+        // 主标点图标
         Icon(
-            imageVector = Icons.Default.LocationOn,
+            imageVector = ChinaIcons.Location,
             contentDescription = null,
             modifier = Modifier.size(48.dp),
             tint = color
         )
-        
-        // Inner circle with emoji
+
+        // 内圈分类徽章
         Box(
             modifier = Modifier
                 .size(20.dp)
-                .offset(y = (-7).dp)
+                .offset(y = (-6).dp)
                 .clip(CircleShape)
                 .background(Color.White),
             contentAlignment = Alignment.Center
@@ -56,13 +57,13 @@ fun SimpleMapMarker(
                 emoji != null -> {
                     Text(
                         text = emoji,
-                        fontSize = 14.sp
+                        fontSize = 13.sp
                     )
                 }
                 else -> {
                     Box(
                         modifier = Modifier
-                            .size(16.dp)
+                            .size(14.dp)
                             .clip(CircleShape)
                             .background(color)
                     )

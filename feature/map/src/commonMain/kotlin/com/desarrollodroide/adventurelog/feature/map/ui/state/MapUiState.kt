@@ -1,6 +1,8 @@
 package com.desarrollodroide.adventurelog.feature.map.ui.state
 
+import com.desarrollodroide.adventurelog.core.model.ChinaPoiItem
 import com.desarrollodroide.adventurelog.core.model.Location
+import com.desarrollodroide.adventurelog.core.model.MapStyles
 import com.desarrollodroide.adventurelog.core.model.VisitedCity
 import com.desarrollodroide.adventurelog.core.model.VisitedRegion
 
@@ -15,7 +17,20 @@ data class MapUiState(
     val error: String? = null,
     val filters: MapFilters = MapFilters(),
     /** Whether the visited regions have arrived, so their count is a fact rather than a default. */
-    val regionsLoaded: Boolean = false
+    val regionsLoaded: Boolean = false,
+    /** 当前展示的是否为弱网/离线兜底的本地快照数据。 */
+    val isOfflineSnapshot: Boolean = false,
+    /** 地图页国内 POI 快捷搜索状态。 */
+    val poiQuery: String = "",
+    val poiResults: List<ChinaPoiItem> = emptyList(),
+    val isSearchingPoi: Boolean = false,
+    val poiDegraded: Boolean = false,
+    val poiDegradedMessage: String? = null,
+    val poiSearchError: String? = null,
+    /** 当前激活的底图样式编码（`default` / `satellite` / `openfreemap-liberty`）。 */
+    val activeMapStyleCode: String = MapStyles.DEFAULT,
+    val isUpdatingMapStyle: Boolean = false,
+    val mapStyleFeedback: String? = null,
 )
 
 data class MapFilters(
