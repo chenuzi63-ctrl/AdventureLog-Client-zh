@@ -120,6 +120,7 @@ class HomeDashboardRefreshTest {
         locations: List<Location> = emptyList(),
         locationsGate: CompletableDeferred<Unit>? = null,
         locationsError: ApiResponse? = null,
+        currentTimeMillis: () -> Long = { 0L },
     ) = HomeViewModel(
         getLocationsUseCase = GetLocationsUseCase(
             FakeLocationsRepository(locations, locationsGate, locationsError),
@@ -133,6 +134,7 @@ class HomeDashboardRefreshTest {
             LogoutUseCase(FakeUserRepository(), FakeServerSession()),
         ),
         snapshotCache = cache,
+        currentTimeMillis = currentTimeMillis,
     )
 
     private fun HomeViewModel.success() = assertIs<HomeUiState.Success>(uiState.value)
@@ -232,6 +234,103 @@ class HomeDashboardRefreshTest {
         testScheduler.advanceUntilIdle()
 
         assertEquals(1, server.dashboardCalls)
+    }
+
+    @Test
+    fun `home reentry within fifteen minutes reuses dashboard and weather`() = runTest(dispatcher) {
+        var now = 0L
+        val server = Server(Either.Right(dashboard()))
+        val vm = viewModel(server, currentTimeMillis = { now })
+        testScheduler.advanceUntilIdle()
+
+        now = 14 * 60 * 1000L
+        vm.loadDashboard()
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(1, server.dashboardCalls)
+        assertEquals(1, server.weatherCalls.size)
+    }
+
+    @Test
+    fun `home reentry after fifteen minutes refreshes dashboard and weather`() = runTest(dispatcher) {
+        var now = 0L
+        val server = Server(Either.Right(dashboard()))
+        val vm = viewModel(server, currentTimeMillis = { now })
+        testScheduler.advanceUntilIdle()
+
+        now = 15 * 60 * 1000L
+        vm.loadDashboard()
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(2, server.dashboardCalls)
+        assertEquals(2, server.weatherCalls.size)
+    }
+
+    @Test
+    fun `pull refresh bypasses cache and debounces for thirty seconds`() = runTest(dispatcher) {
+        var now = 0L
+        val server = Server(Either.Right(dashboard()))
+        val vm = viewModel(server, currentTimeMillis = { now })
+        testScheduler.advanceUntilIdle()
+
+        vm.refreshDashboard()
+        testScheduler.advanceUntilIdle()
+        vm.refreshDashboard()
+        now = 29_999L
+        vm.refreshDashboard()
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(2, server.dashboardCalls)
+
+        now = 30_000L
+        vm.refreshDashboard()
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(3, server.dashboardCalls)
+        assertEquals(3, server.weatherCalls.size)
+    }
+
+    @Test
+    fun `manual weather refresh bypasses cache and debounces for thirty seconds`() = runTest(dispatcher) {
+        var now = 0L
+        val server = Server(Either.Right(dashboard()))
+        val vm = viewModel(server, currentTimeMillis = { now })
+        testScheduler.advanceUntilIdle()
+
+        vm.refreshWeather()
+        testScheduler.advanceUntilIdle()
+        vm.refreshWeather()
+        now = 29_999L
+        vm.refreshWeather()
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(2, server.weatherCalls.size)
+
+        now = 30_000L
+        vm.refreshWeather()
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(1, server.dashboardCalls)
+        assertEquals(3, server.weatherCalls.size)
+    }
+
+    @Test
+    fun `automatic dashboard refresh reuses independently fresh weather`() = runTest(dispatcher) {
+        var now = 0L
+        val server = Server(Either.Right(dashboard()))
+        val vm = viewModel(server, currentTimeMillis = { now })
+        testScheduler.advanceUntilIdle()
+
+        now = 14 * 60 * 1000L
+        vm.refreshWeather()
+        testScheduler.advanceUntilIdle()
+        now = 15 * 60 * 1000L
+        vm.loadDashboard()
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(2, server.dashboardCalls)
+        assertEquals(2, server.weatherCalls.size)
+        assertEquals(testWeather, vm.success().weather)
     }
 
     @Test
