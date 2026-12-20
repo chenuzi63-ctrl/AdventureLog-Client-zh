@@ -1,8 +1,16 @@
 package com.desarrollodroide.adventurelog.feature.home.ui.screen
 
-import androidx.compose.material3.FloatingActionButton
+import com.desarrollodroide.adventurelog.core.domain.repository.SettingsRepository
+import com.desarrollodroide.adventurelog.feature.home.ui.components.LocalShellMiuixThemeConfig
+import com.desarrollodroide.adventurelog.feature.home.ui.components.ShellMiuixThemeConfig
+import com.desarrollodroide.adventurelog.feature.home.ui.components.WithShellMiuixTheme
 import com.desarrollodroide.adventurelog.feature.ui.components.ShellAction
 import com.desarrollodroide.adventurelog.feature.ui.components.LocalShellRailActionHost
+import com.desarrollodroide.adventurelog.feature.ui.icons.ChinaIcons
+import org.koin.compose.koinInject
+import top.yukonga.miuix.kmp.basic.FloatingActionButton as MiuixFloatingActionButton
+import top.yukonga.miuix.kmp.basic.Icon as MiuixIcon
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.WindowInsets
@@ -134,7 +142,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.Button
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -161,6 +168,9 @@ fun MainShellRoute(
     val homeUiState by viewModel.uiState.collectAsStateWithLifecycle()
     val userDetails by viewModel.userDetails.collectAsStateWithLifecycle()
     val signedOut by viewModel.signedOut.collectAsStateWithLifecycle()
+    val settingsRepository: SettingsRepository = koinInject()
+    val themeMode by settingsRepository.getThemeMode().collectAsStateWithLifecycle()
+    val useDynamicColors by settingsRepository.getUseDynamicColors().collectAsStateWithLifecycle()
 
     val imageLoader = LocalImageLoader.current
     LaunchedEffect(signedOut) {
@@ -178,19 +188,26 @@ fun MainShellRoute(
         onStopOrDispose { }
     }
 
-    HomeScreenContent(
-        homeUiState = homeUiState,
-        userDetails = userDetails,
-        onAdventureClick = { adventure ->
-            viewModel.selectLocation(adventure)
-            onAdventureClick(adventure)
-        },
-        onOpenLocationById = onOpenLocationById,
-        onRetryDashboard = viewModel::loadDashboard,
-        onRefreshDashboard = viewModel::refreshDashboard,
-        onRefreshWeather = viewModel::refreshWeather,
-        onLogout = viewModel::logout
-    )
+    CompositionLocalProvider(
+        LocalShellMiuixThemeConfig provides ShellMiuixThemeConfig(
+            themeMode = themeMode,
+            useDynamicColors = useDynamicColors,
+        ),
+    ) {
+        HomeScreenContent(
+            homeUiState = homeUiState,
+            userDetails = userDetails,
+            onAdventureClick = { adventure ->
+                viewModel.selectLocation(adventure)
+                onAdventureClick(adventure)
+            },
+            onOpenLocationById = onOpenLocationById,
+            onRetryDashboard = viewModel::loadDashboard,
+            onRefreshDashboard = viewModel::refreshDashboard,
+            onRefreshWeather = viewModel::refreshWeather,
+            onLogout = viewModel::logout
+        )
+    }
 }
 
 /** Screens that carry a search field of their own, where the bar's global search is left out. */
@@ -423,7 +440,7 @@ fun HomeScreenContent(
                 primaryActionContent = {
                     if (!compact) {
                         val action = shellActions.action ?: if (currentScreen == CurrentScreen.HOME) {
-                            ShellAction(Icons.Default.Add, "添加地点") {
+                            ShellAction(ChinaIcons.Add, "添加地点") {
                                 navController.navigate(NavigationRoutes.Locations.add) { launchSingleTop = true }
                             }
                         } else null
@@ -1352,17 +1369,29 @@ private val CurrentScreen.contentWidth: Dp
         else -> MaxContentWidth
     }
 
-/** A screen's main action at the head of the rail: the canvas's square teal button. */
+/** A screen's main action at the head of the rail, rendered in Miuix 0.9.4 style. */
 @Composable
 private fun RailAction(action: ShellAction) {
-    FloatingActionButton(
-        onClick = action.onClick,
-        containerColor = MaterialTheme.colorScheme.primary,
-        contentColor = MaterialTheme.colorScheme.onPrimary,
-        // The rail puts its header at its very edge and leaves the inset to us: 20dp centres the
-        // 56dp button in the 96dp rail, over the destinations.
-        modifier = Modifier.padding(start = 20.dp, top = 8.dp, bottom = 8.dp)
-    ) {
-        Icon(action.icon, contentDescription = action.description)
+    WithShellMiuixTheme {
+        val colors = MiuixTheme.colorScheme
+        MiuixFloatingActionButton(
+            onClick = action.onClick,
+            shape = CircleShape,
+            containerColor = colors.primary,
+            minWidth = 56.dp,
+            minHeight = 56.dp,
+            // The rail puts its header at its very edge and leaves the inset to us: 20dp centres the
+            // 56dp button in the 96dp rail, over the destinations.
+            modifier = Modifier
+                .padding(start = 20.dp, top = 8.dp, bottom = 8.dp)
+                .size(56.dp),
+        ) {
+            MiuixIcon(
+                imageVector = action.icon,
+                contentDescription = action.description,
+                tint = colors.onPrimary,
+                modifier = Modifier.size(24.dp),
+            )
+        }
     }
 }

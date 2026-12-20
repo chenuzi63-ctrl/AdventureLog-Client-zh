@@ -1,24 +1,14 @@
 package com.desarrollodroide.adventurelog.feature.home.ui.components
 
-import androidx.compose.runtime.Composable
-import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
-import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteItem
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Collections
-import androidx.compose.material.icons.filled.Explore
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Map
-import androidx.compose.material.icons.filled.Public
-import androidx.compose.material.icons.outlined.Collections
-import androidx.compose.material.icons.outlined.Explore
-import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.Map
-import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteItem
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScope
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.desarrollodroide.adventurelog.feature.home.ui.navigation.CurrentScreen
+import com.desarrollodroide.adventurelog.feature.ui.icons.ChinaIcons
 
 /**
  * The app's five places to be, always visible.
@@ -82,17 +72,20 @@ fun HomeRailItems(
 internal enum class Destination(
     val screen: CurrentScreen,
     val label: String,
-    val icon: ImageVector,
-    val selectedIcon: ImageVector
+    private val iconProvider: () -> ImageVector,
+    private val selectedIconProvider: () -> ImageVector = iconProvider,
 ) {
-    HOME(CurrentScreen.HOME, "首页", Icons.Outlined.Home, Icons.Filled.Home),
-    PLACES(CurrentScreen.PLACES, "地点", Icons.Outlined.Explore, Icons.Filled.Explore),
+    HOME(CurrentScreen.HOME, "首页", { ChinaIcons.Home }),
+    PLACES(CurrentScreen.PLACES, "地点", { ChinaIcons.Location }),
     COLLECTIONS(
         CurrentScreen.COLLECTIONS,
         "行程",
-        Icons.Outlined.Collections,
-        Icons.Filled.Collections
+        { ChinaIcons.Folder },
+        { ChinaIcons.FolderFill },
     ),
-    MAP(CurrentScreen.MAP, "地图", Icons.Outlined.Map, Icons.Filled.Map),
-    WORLD(CurrentScreen.TRAVEL, "足迹", Icons.Outlined.Public, Icons.Filled.Public)
+    MAP(CurrentScreen.MAP, "地图", { ChinaIcons.Map }),
+    WORLD(CurrentScreen.TRAVEL, "足迹", { ChinaIcons.World });
+
+    val icon: ImageVector get() = iconProvider()
+    val selectedIcon: ImageVector get() = selectedIconProvider()
 }
