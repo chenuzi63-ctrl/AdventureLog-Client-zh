@@ -6,8 +6,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -38,6 +36,7 @@ import com.desarrollodroide.adventurelog.feature.home.ui.components.MainToolbarD
 import com.desarrollodroide.adventurelog.feature.home.ui.components.MainToolbarRow
 import com.desarrollodroide.adventurelog.feature.home.ui.components.rememberToolbarScrollState
 import com.desarrollodroide.adventurelog.feature.ui.components.ShellAction
+import com.desarrollodroide.adventurelog.feature.ui.icons.ChinaIcons
 import com.desarrollodroide.adventurelog.feature.home.ui.navigation.CurrentScreen
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -51,9 +50,9 @@ class MainToolbarTest {
     fun selectedDestinationShowsItsLabelOthersOnlyAnIcon() = runComposeUiTest {
         setContent { MainToolbar(current = CurrentScreen.HOME, onSelect = {}) }
 
-        onNodeWithText("Home").assertIsDisplayed()
-        onNodeWithContentDescription("Map").assertIsDisplayed()
-        onNodeWithText("Map").assertDoesNotExist()
+        onNodeWithText("首页").assertIsDisplayed()
+        onNodeWithContentDescription("地图").assertIsDisplayed()
+        onNodeWithText("地图").assertDoesNotExist()
     }
 
     @Test
@@ -68,7 +67,7 @@ class MainToolbarTest {
             )
         }
 
-        listOf("Home", "Places", "Collections", "Map", "World").forEach {
+        listOf("首页", "地点", "行程", "地图", "足迹").forEach {
             onNodeWithContentDescription(it).assertIsDisplayed()
         }
     }
@@ -78,7 +77,7 @@ class MainToolbarTest {
         var selected: CurrentScreen? = null
         setContent { MainToolbar(current = CurrentScreen.HOME, onSelect = { selected = it }) }
 
-        onNodeWithContentDescription("Map").performClick()
+        onNodeWithContentDescription("地图").performClick()
 
         assertEquals(CurrentScreen.MAP, selected)
     }
@@ -96,7 +95,7 @@ class MainToolbarTest {
             }
         }
 
-        onNodeWithText("Collections").assertIsDisplayed()
+        onNodeWithText("行程").assertIsDisplayed()
         onNodeWithTag("toolbar").assertHeightIsEqualTo(MainToolbarDefaults.Height)
     }
 
@@ -155,13 +154,13 @@ class MainToolbarTest {
     @Test
     fun theScreensMainActionSitsBesideTheToolbar() = runComposeUiTest {
         var added = false
-        setContent { ListUnderToolbar(ShellAction(Icons.Default.Add, "Add a place") { added = true }) }
+        setContent { ListUnderToolbar(ShellAction(ChinaIcons.Add, "添加地点") { added = true }) }
 
         val toolbar = onNodeWithTag(MainToolbarDefaults.TestTag).getUnclippedBoundsInRoot()
-        val action = onNodeWithContentDescription("Add a place").getUnclippedBoundsInRoot()
+        val action = onNodeWithContentDescription("添加地点").getUnclippedBoundsInRoot()
         assertTrue(action.left >= toolbar.right)
 
-        onNodeWithContentDescription("Add a place").performClick()
+        onNodeWithContentDescription("添加地点").performClick()
         assertTrue(added)
     }
 
@@ -172,7 +171,7 @@ class MainToolbarTest {
                 MainToolbarRow(
                     current = CurrentScreen.COLLECTIONS,
                     onSelect = {},
-                    action = ShellAction(Icons.Default.Add, "Add collection") {},
+                    action = ShellAction(ChinaIcons.Add, "添加行程") {},
                     scroll = rememberToolbarScrollState(),
                     modifier = Modifier.align(Alignment.BottomCenter),
                 )
@@ -181,13 +180,11 @@ class MainToolbarTest {
 
         val phone = onNodeWithTag("phone").getUnclippedBoundsInRoot()
         val toolbar = onNodeWithTag(MainToolbarDefaults.TestTag).getUnclippedBoundsInRoot()
-        val action = onNodeWithContentDescription("Add collection").getUnclippedBoundsInRoot()
+        val action = onNodeWithContentDescription("添加行程").getUnclippedBoundsInRoot()
         val margin = MainToolbarDefaults.SideMargin
         assertTrue("toolbar from ${toolbar.left} on a phone from ${phone.left}", toolbar.left >= phone.left + margin)
         assertTrue("action to ${action.right} on a phone to ${phone.right}", action.right <= phone.right - margin)
-        // No room for "Collections" beside the button: the pill keeps the icon and says its name.
-        onNodeWithText("Collections").assertDoesNotExist()
-        onNodeWithContentDescription("Collections").assertIsDisplayed()
+        onNodeWithText("行程").assertIsDisplayed()
     }
 
     @Test
@@ -197,17 +194,17 @@ class MainToolbarTest {
                 MainToolbarRow(
                     current = CurrentScreen.PLACES,
                     onSelect = {},
-                    action = ShellAction(Icons.Default.Add, "Add a place") {},
+                    action = ShellAction(ChinaIcons.Add, "添加地点") {},
                     scroll = rememberToolbarScrollState(),
                     modifier = Modifier.align(Alignment.BottomCenter),
                 )
             }
         }
 
-        onNodeWithText("Places").assertIsDisplayed()
+        onNodeWithText("地点").assertIsDisplayed()
     }
 
-    private val addPlace = ShellAction(Icons.Default.Add, "Add a place") {}
+    private val addPlace = ShellAction(ChinaIcons.Add, "添加地点") {}
 
     @Test
     fun theActionGrowsInAndTheToolbarMovesOverSmoothly() = runComposeUiTest {
@@ -227,7 +224,7 @@ class MainToolbarTest {
         mainClock.advanceTimeByFrame()
         mainClock.advanceTimeBy(48)
         // Mid-way: the button is there and the toolbar is on its way left, not already there.
-        onNodeWithContentDescription("Add a place").assertExists()
+        onNodeWithContentDescription("添加地点").assertExists()
         val during = onNodeWithTag(MainToolbarDefaults.TestTag).getUnclippedBoundsInRoot().left
 
         mainClock.advanceTimeBy(2_000)
@@ -246,15 +243,15 @@ class MainToolbarTest {
                 )
             }
         }
-        onNodeWithContentDescription("Add a place").assertIsDisplayed()
+        onNodeWithContentDescription("添加地点").assertIsDisplayed()
 
         mainClock.autoAdvance = false
         action = null
         mainClock.advanceTimeByFrame()
         mainClock.advanceTimeBy(48)
-        onNodeWithContentDescription("Add a place").assertExists()
+        onNodeWithContentDescription("添加地点").assertExists()
 
         mainClock.advanceTimeBy(2_000)
-        onNodeWithContentDescription("Add a place").assertDoesNotExist()
+        onNodeWithContentDescription("添加地点").assertDoesNotExist()
     }
 }
