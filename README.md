@@ -22,6 +22,54 @@
 
 </div>
 
+> **简体中文** · [English README ↓](#english-readme)
+
+# 旅迹 · AdventureLog 中文定制版
+
+「旅迹」基于开源旅行记录项目 [AdventureLog](https://github.com/seanmorley15/AdventureLog) 的客户端深度本地化，面向国内出行场景，在保留上游全部能力的基础上补齐了 HyperOS 视觉、高德地图与全国足迹体验。
+
+## ✨ 亮点
+
+- **全站 Miuix 0.9.4 原生 HyperOS 视觉**：基于 `top.yukonga.miuix.kmp` 0.9.4 重构首页、地图、行程、世界等界面，支持深浅色与莫奈动态取色（可在设置中开关）。
+- **零 GMS**：F-Droid 构建变体不依赖 Google Play Services 与 Google Maps，国内网络环境可直接使用。
+- **高德底图与国内 POI 搜索**：内置高德栅格底图，自动完成 WGS-84 / GCJ-02 坐标转换；地点搜索走服务端高德代理，上游失败时自动降级到 OSM。
+- **多日行程、清单、CNY 预算与实时天气**：行程按天编排，支持交通、住宿、笔记、清单；旅行预算与费用以人民币（CNY，整数分）记账；目的地提供实时天气与穿衣建议。
+- **弱网离线快照**：行程、清单、预算、费用等只读浏览走本地离线快照；离线状态下写入操作会被明确拦截并给出中文提示。
+- **中国 34 省足迹点亮**：按省级行政区统计到访进度，支持景区、交通打卡与年度足迹报告。
+- **年度长图海报导出**：一键生成并分享年度足迹长图海报。
+
+## 📦 构建与签名
+
+克隆后无需任何私钥即可构建：未配置签名时 `release` 构建自动回退到 `debug` 签名，产物可直接真机安装验证。
+
+```bash
+git clone https://github.com/chenuzi63-ctrl/AdventureLog-Client-zh.git
+cd AdventureLog-Client-zh
+./gradlew :composeApp:assembleFdroidDebug     # 无 GMS 调试包
+./gradlew :composeApp:assembleFdroidRelease   # Release 包（默认 debug 签名兜底）
+```
+
+需要正式签名包时，在 GitHub Actions 手动触发 **Android CI → Manual Release Build**，并在仓库 Secrets 中配置以下四项：
+
+| Secret | 说明 |
+| --- | --- |
+| `KEYSTORE_BASE64` | 签名 keystore（`.jks`）的 Base64 内容 |
+| `RELEASE_STORE_PASSWORD` | keystore 密码 |
+| `RELEASE_KEY_ALIAS` | 密钥别名 |
+| `RELEASE_KEY_PASSWORD` | 密钥密码 |
+
+配置后 CI 会解码 keystore 并通过 `KEYSTORE_PATH` 传入 Gradle，自动使用正式签名并发布 GitHub Release；未配置时回退 debug 签名，仅上传 Artifact。
+
+## 🙏 上游致谢与协议
+
+本项目基于 [DesarrolloAntonio/AdventureLog-Client](https://github.com/DesarrolloAntonio/AdventureLog-Client) 二次开发，遵循上游 **MIT License**，完整协议与版权声明见 [LICENSE](LICENSE)。感谢上游作者 Antonio Corrales 与 AdventureLog 社区。
+
+---
+
+<a id="english-readme"></a>
+
+## English README
+
 A mobile client for [AdventureLog](https://github.com/seanmorley15/AdventureLog), the self-hosted travel journal. Log the places you have
 been, group them into trips, and see it all on a map, a calendar and a world of visited countries -
 on your own server.
