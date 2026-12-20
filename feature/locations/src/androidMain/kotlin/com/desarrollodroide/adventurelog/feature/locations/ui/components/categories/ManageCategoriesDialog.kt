@@ -31,6 +31,7 @@ import com.desarrollodroide.adventurelog.feature.locations.localizedCategoryDisp
 import com.desarrollodroide.adventurelog.feature.locations.ui.components.LocationsEmojiBadge
 import com.desarrollodroide.adventurelog.feature.locations.viewmodel.LocationsViewModel.CategoriesState
 import com.desarrollodroide.adventurelog.feature.ui.components.TopLevelBottomSheet
+import com.desarrollodroide.adventurelog.feature.ui.components.TopLevelDialog
 import com.desarrollodroide.adventurelog.feature.ui.icons.ChinaIcons
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
@@ -41,11 +42,10 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
- * 分类管理底部面板（纯 Miuix 0.9.4 `TopLevelBottomSheet` + `OverlayDialog`）。
+ * 分类管理底部面板（纯 Miuix 0.9.4 `TopLevelBottomSheet` + `TopLevelDialog`）。
  */
 @Composable
 fun ManageCategoriesDialog(
@@ -211,7 +211,7 @@ fun ManageCategoriesDialog(
     val deleting = categoryToDelete
     val deletingDisplay = deleting?.displayName?.let(::localizedCategoryDisplayName).orEmpty()
     val deletingPlaces = deleting?.numAdventures?.toIntOrNull() ?: 0
-    OverlayDialog(
+    TopLevelDialog(
         show = deleting != null,
         title = if (deleting != null) "确定删除“$deletingDisplay”吗？" else null,
         summary = if (deletingPlaces > 0) {

@@ -31,11 +31,11 @@ import com.desarrollodroide.adventurelog.feature.collections.ui.screens.AddEditC
 import com.desarrollodroide.adventurelog.feature.collections.ui.screens.CollectionDetailScreen
 import com.desarrollodroide.adventurelog.feature.collections.ui.screens.CollectionsScreen
 import com.desarrollodroide.adventurelog.feature.collections.viewmodel.AddEditCollectionViewModel
+import com.desarrollodroide.adventurelog.feature.ui.components.FloatingBottomBarSnackbarHost
 import kotlinx.serialization.json.Json
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 import top.yukonga.miuix.kmp.basic.Scaffold
-import top.yukonga.miuix.kmp.basic.SnackbarHost
 import top.yukonga.miuix.kmp.basic.SnackbarHostState
 
 /**
@@ -182,7 +182,7 @@ fun NavGraphBuilder.collectionsScreen(
         CollectionsThemeHost {
             Scaffold(
                 modifier = Modifier.fillMaxSize(),
-                snackbarHost = { SnackbarHost(state = snackbarHostState) },
+                snackbarHost = { FloatingBottomBarSnackbarHost(state = snackbarHostState) },
                 containerColor = Color.Transparent,
                 contentWindowInsets = WindowInsets(0),
             ) {
@@ -233,7 +233,7 @@ fun NavGraphBuilder.collectionsScreen(
         CollectionsThemeHost {
             Scaffold(
                 modifier = Modifier.fillMaxSize(),
-                snackbarHost = { SnackbarHost(state = snackbarHostState) },
+                snackbarHost = { FloatingBottomBarSnackbarHost(state = snackbarHostState) },
                 containerColor = Color.Transparent,
                 contentWindowInsets = WindowInsets(0),
             ) {

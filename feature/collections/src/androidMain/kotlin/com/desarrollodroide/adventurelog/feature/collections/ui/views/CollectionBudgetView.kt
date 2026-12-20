@@ -44,12 +44,12 @@ import com.desarrollodroide.adventurelog.feature.collections.ui.components.toBud
 import com.desarrollodroide.adventurelog.feature.collections.ui.components.toExpenseItemUiModel
 import com.desarrollodroide.adventurelog.feature.collections.ui.state.CollectionBudgetUiState
 import com.desarrollodroide.adventurelog.feature.ui.components.TopLevelBottomSheet
+import com.desarrollodroide.adventurelog.feature.ui.components.TopLevelDialog
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.squircle.squircleBackground
 import top.yukonga.miuix.kmp.squircle.squircleBorder
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -232,7 +232,7 @@ fun LazyListScope.collectionBudgetTabItems(
 }
 
 /**
- * F4 预算与费用的纯 Miuix 0.9.4 弹层宿主（`TopLevelBottomSheet` + `OverlayDialog` + Miuix 滚轮日期选择）。
+ * F4 预算与费用的纯 Miuix 0.9.4 弹层宿主（`TopLevelBottomSheet` + `TopLevelDialog` + Miuix 滚轮日期选择）。
  * 完整保留总预算与费用本地同步草稿（防光标回跳）。
  */
 @OptIn(ExperimentalLayoutApi::class)
@@ -501,9 +501,9 @@ fun CollectionBudgetOverlays(
         }
     }
 
-    // ── 3. 删除费用确认 OverlayDialog ──
+    // ── 3. 删除费用确认 TopLevelDialog ──
     val deleting = state.deletingExpense
-    OverlayDialog(
+    TopLevelDialog(
         show = deleting != null,
         title = "删除费用记录",
         summary = deleting?.let { "确定要删除“${it.title}”吗？删除后将实时刷新预算汇总。" },

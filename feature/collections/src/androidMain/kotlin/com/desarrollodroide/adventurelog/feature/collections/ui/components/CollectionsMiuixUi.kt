@@ -82,6 +82,7 @@ import com.desarrollodroide.adventurelog.core.model.MarkdownSpan
 import com.desarrollodroide.adventurelog.core.model.parseMarkdown
 import com.desarrollodroide.adventurelog.feature.collections.localizeCollectionMessage
 import com.desarrollodroide.adventurelog.feature.ui.components.TopLevelBottomSheet
+import com.desarrollodroide.adventurelog.feature.ui.components.TopLevelDialog
 import com.desarrollodroide.adventurelog.feature.ui.icons.ChinaIcons
 import com.desarrollodroide.adventurelog.feature.ui.platform.PlatformBackHandler
 import com.desarrollodroide.adventurelog.feature.ui.theme.ChinaMiuixTheme
@@ -106,7 +107,6 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.basic.TextFieldDefaults
-import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.squircle.squircleBackground
 import top.yukonga.miuix.kmp.squircle.squircleBorder
 import top.yukonga.miuix.kmp.squircle.squircleClip
@@ -440,7 +440,7 @@ internal fun CollectionsFormActionBar(
 }
 
 /**
- * 纯 Miuix 0.9.4 未保存修改返回拦截（[PlatformBackHandler] + [OverlayDialog]）。
+ * 纯 Miuix 0.9.4 未保存修改返回拦截（[PlatformBackHandler] + [TopLevelDialog]）。
  */
 @Composable
 internal fun rememberCollectionsDiscardGuard(
@@ -462,7 +462,7 @@ internal fun rememberCollectionsDiscardGuard(
         ask = true
     }
 
-    OverlayDialog(
+    TopLevelDialog(
         show = ask,
         title = if (isEditing) "放弃对${thing}的修改？" else "放弃新建${thing}？",
         summary = "当前表单中还有未保存的内容，退出后将会丢失。",

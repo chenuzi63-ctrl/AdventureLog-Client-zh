@@ -47,12 +47,12 @@ import com.desarrollodroide.adventurelog.feature.collections.ui.components.remem
 import com.desarrollodroide.adventurelog.feature.collections.viewmodel.AddEditLodgingViewModel
 import com.desarrollodroide.adventurelog.feature.collections.viewmodel.LodgingTypes
 import com.desarrollodroide.adventurelog.feature.ui.components.ContentColumn
+import com.desarrollodroide.adventurelog.feature.ui.components.FloatingBottomBarSnackbarHost
 import com.desarrollodroide.adventurelog.feature.ui.components.HideShellChrome
 import com.desarrollodroide.adventurelog.feature.ui.icons.ChinaIcons
 import org.koin.compose.viewmodel.koinViewModel
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Scaffold
-import top.yukonga.miuix.kmp.basic.SnackbarHost
 import top.yukonga.miuix.kmp.basic.SnackbarHostState
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
@@ -97,7 +97,7 @@ fun AddEditLodgingScreen(
         val colors = MiuixTheme.colorScheme
         Scaffold(
             modifier = modifier.fillMaxSize(),
-            snackbarHost = { SnackbarHost(state = snackbarHostState) },
+            snackbarHost = { FloatingBottomBarSnackbarHost(state = snackbarHostState) },
             containerColor = colors.surface,
             contentWindowInsets = WindowInsets(0),
         ) {

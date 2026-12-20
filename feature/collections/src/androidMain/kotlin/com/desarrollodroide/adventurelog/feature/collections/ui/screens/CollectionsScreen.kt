@@ -62,6 +62,8 @@ import com.desarrollodroide.adventurelog.feature.collections.ui.components.Statu
 import com.desarrollodroide.adventurelog.feature.collections.ui.state.collectionsLoadErrorMessage
 import com.desarrollodroide.adventurelog.feature.collections.viewmodel.CollectionsViewModel
 import com.desarrollodroide.adventurelog.feature.ui.components.ContentColumn
+import com.desarrollodroide.adventurelog.feature.ui.components.FloatingBottomBarSnackbarHost
+import com.desarrollodroide.adventurelog.feature.ui.components.TopLevelDialog
 import com.desarrollodroide.adventurelog.feature.ui.components.rememberShellAction
 import com.desarrollodroide.adventurelog.feature.ui.icons.ChinaIcons
 import com.desarrollodroide.adventurelog.feature.ui.session.rememberCurrentUserId
@@ -73,12 +75,10 @@ import top.yukonga.miuix.kmp.basic.FloatingActionButton
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.PullToRefresh
 import top.yukonga.miuix.kmp.basic.Scaffold
-import top.yukonga.miuix.kmp.basic.SnackbarHost
 import top.yukonga.miuix.kmp.basic.SnackbarHostState
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.rememberPullToRefreshState
-import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
@@ -219,7 +219,7 @@ fun CollectionsScreen(
                     onDismiss = viewModel::hideSortSheet,
                 )
 
-                OverlayDialog(
+                TopLevelDialog(
                     show = collectionToDelete != null,
                     title = "删除行程",
                     summary = collectionToDelete?.let { "确定要删除“${it.name}”吗？此操作无法撤销。" },
@@ -355,7 +355,7 @@ private fun CollectionsContent(
                 }
             }
         },
-        snackbarHost = { SnackbarHost(state = snackbarHostState) },
+        snackbarHost = { FloatingBottomBarSnackbarHost(state = snackbarHostState) },
         containerColor = Color.Transparent,
         contentWindowInsets = WindowInsets(0),
     ) { paddingValues ->
