@@ -2,6 +2,10 @@ package com.desarrollodroide.adventurelog.feature.collections
 
 import com.desarrollodroide.adventurelog.core.common.ApiResponse
 import com.desarrollodroide.adventurelog.core.common.Either
+import com.desarrollodroide.adventurelog.core.data.ChinaRepositoryImpl
+import com.desarrollodroide.adventurelog.core.data.CollectionsRepositoryImpl
+import com.desarrollodroide.adventurelog.core.data.cache.OfflineSnapshotCache
+import com.desarrollodroide.adventurelog.core.data.cache.OfflineSnapshotStore
 import com.desarrollodroide.adventurelog.core.domain.usecase.AddItineraryEntryUseCase
 import com.desarrollodroide.adventurelog.core.domain.usecase.AutoGenerateItineraryUseCase
 import com.desarrollodroide.adventurelog.core.domain.usecase.DeleteChecklistUseCase
@@ -57,6 +61,7 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import kotlinx.datetime.LocalDate
+import kotlinx.serialization.json.JsonPrimitive
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -84,6 +89,18 @@ class CollectionChinaFeaturesViewModelTest {
         override suspend fun open(bytes: ByteArray, fileName: String): Boolean = true
         override suspend fun share(bytes: ByteArray, fileName: String): Boolean = true
         override suspend fun delete() = Unit
+    }
+
+    private class MemorySnapshotStore : OfflineSnapshotStore {
+        val values = mutableMapOf<String, String>()
+        override fun readText(sanitizedKey: String): String? = values[sanitizedKey]
+        override fun writeTextAtomically(sanitizedKey: String, content: String) {
+            values[sanitizedKey] = content
+        }
+        override fun delete(sanitizedKey: String): Boolean = values.remove(sanitizedKey) != null
+        override fun deleteAll() {
+            values.clear()
+        }
     }
 
     private class FakeCollectionsRepo(
@@ -177,6 +194,9 @@ class CollectionChinaFeaturesViewModelTest {
         val expenses = mutableListOf<TripExpense>()
         var nextExpenseId = 1
         var lastPatchedExpenseRequest: TripExpenseUpdateRequest? = null
+        var createExpenseError: ApiResponse? = null
+        var patchBudgetError: ApiResponse? = null
+        var deleteExpenseError: ApiResponse? = null
 
         var weatherResponse: Either<ApiResponse, ChinaWeather> = Either.Right(
             ChinaWeather(
@@ -282,6 +302,7 @@ class CollectionChinaFeaturesViewModelTest {
             tripId: String,
             request: TripBudgetUpdateRequest,
         ): Either<ApiResponse, TripBudgetSummary> {
+            patchBudgetError?.let { return Either.Left(it) }
             request.totalBudgetCents?.let { totalBudgetCents = it }
             request.note?.let { budgetNote = it }
             return getTripBudget(tripId)
@@ -294,6 +315,7 @@ class CollectionChinaFeaturesViewModelTest {
             tripId: String,
             request: TripExpenseCreateRequest,
         ): Either<ApiResponse, TripExpense> {
+            createExpenseError?.let { return Either.Left(it) }
             val created = TripExpense(
                 id = "exp-${nextExpenseId++}",
                 title = request.title,
@@ -328,6 +350,7 @@ class CollectionChinaFeaturesViewModelTest {
         }
 
         override suspend fun deleteTripExpense(tripId: String, expenseId: String): Either<ApiResponse, Unit> {
+            deleteExpenseError?.let { return Either.Left(it) }
             expenses.removeAll { it.id == expenseId }
             return Either.Right(Unit)
         }
@@ -337,6 +360,7 @@ class CollectionChinaFeaturesViewModelTest {
         collectionsRepo: FakeCollectionsRepo,
         chinaRepo: FakeChinaCollectionRepo,
         today: LocalDate = LocalDate(2026, 12, 19),
+        snapshotCache: OfflineSnapshotCache? = null,
     ): CollectionDetailViewModel {
         val locationsRepo = object : LocationsRepositoryStub() {}
         val transportRepo = object : TransportationRepositoryStub() {}
@@ -360,6 +384,7 @@ class CollectionChinaFeaturesViewModelTest {
             chinaRepository = chinaRepo,
             saveChecklistUseCase = SaveChecklistUseCase(collectionsRepo),
             todayProvider = { today },
+            snapshotCache = snapshotCache,
         )
     }
 
@@ -603,5 +628,101 @@ class CollectionChinaFeaturesViewModelTest {
         assertEquals("532801", vm.weatherState.value.weather?.resolvedAdcode)
         assertFalse(vm.weatherState.value.isDegraded)
         assertNotNull(vm.uiState.value.collection)
+    }
+
+    @Test
+    fun `offline snapshot fallback flags offline mode without blocking browsing and blocks expense writes with Chinese tip`() = runTest(dispatcher) {
+        val checklist = Checklist(
+            id = "chk-1",
+            user = "u1",
+            name = "行前装备",
+            createdAt = "",
+            updatedAt = "",
+            items = listOf(
+                ChecklistItem("i1", "u1", "身份证", isChecked = true, checklist = "chk-1", createdAt = "", updatedAt = ""),
+            ),
+        )
+        val colRepo = FakeCollectionsRepo(sampleCollection(checklists = listOf(checklist)))
+        val chinaRepo = FakeChinaCollectionRepo().apply {
+            expenses += TripExpense(
+                id = "exp-1",
+                title = "往返高铁票",
+                amountCents = 32_050L,
+                category = "transport",
+                spentDate = "2026-12-20",
+            )
+        }
+        val cache = OfflineSnapshotCache(
+            store = MemorySnapshotStore(),
+            clock = { 1000L },
+            ioDispatcher = dispatcher,
+        )
+        // Pre-populate snapshots without writing again inside the fake repos -> simulates offline snapshot fallback
+        cache.put(CollectionsRepositoryImpl.tripDetailCacheKey("trip-1")!!, JsonPrimitive("cached-trip"))
+        cache.put(ChinaRepositoryImpl.tripBudgetCacheKey("trip-1")!!, JsonPrimitive("cached-budget"))
+        cache.put(ChinaRepositoryImpl.tripExpensesCacheKey("trip-1")!!, JsonPrimitive("cached-expenses"))
+
+        val vm = buildDetailViewModel(colRepo, chinaRepo, snapshotCache = cache)
+        vm.loadCollection("trip-1")
+        advanceUntilIdle()
+
+        // 1. 离线回退状态已标记，但不阻断行程、清单、预算与费用浏览
+        assertTrue(vm.uiState.value.isOfflineFallback)
+        assertTrue(vm.budgetState.value.isOfflineFallback)
+        assertTrue(vm.isOfflineMode)
+        assertNull(vm.uiState.value.errorMessage)
+        assertNull(vm.budgetState.value.errorMessage)
+        assertEquals("玉溪周末游", vm.uiState.value.collection?.name)
+        assertEquals(1, vm.uiState.value.collection?.checklists?.size)
+        assertEquals(100_000L, vm.budgetState.value.effectiveSummary.totalBudgetCents)
+        assertEquals(listOf("往返高铁票"), vm.budgetState.value.expenses.map { it.title })
+
+        // 2. 离线状态下点击写入操作（新增费用、编辑费用、编辑预算、删除费用）均拦截并提示清晰的简体中文
+        val existingExpense = vm.budgetState.value.expenses.single()
+
+        vm.openNewExpense()
+        assertFalse(vm.budgetState.value.showExpenseEditor)
+        assertEquals(CollectionDetailViewModel.OFFLINE_WRITE_BLOCKED_MESSAGE, vm.actionMessage.value)
+        vm.clearActionMessage()
+
+        vm.openEditExpense(existingExpense)
+        assertFalse(vm.budgetState.value.showExpenseEditor)
+        assertEquals(CollectionDetailViewModel.OFFLINE_WRITE_BLOCKED_MESSAGE, vm.actionMessage.value)
+        vm.clearActionMessage()
+
+        vm.openBudgetEditor()
+        assertFalse(vm.budgetState.value.showBudgetEditor)
+        assertEquals(CollectionDetailViewModel.OFFLINE_WRITE_BLOCKED_MESSAGE, vm.actionMessage.value)
+        vm.clearActionMessage()
+
+        vm.requestDeleteExpense(existingExpense)
+        assertNull(vm.budgetState.value.deletingExpense)
+        assertEquals(CollectionDetailViewModel.OFFLINE_WRITE_BLOCKED_MESSAGE, vm.actionMessage.value)
+    }
+
+    @Test
+    fun `mid-edit network failure on expense or budget save surfaces clear offline Chinese message`() = runTest(dispatcher) {
+        val colRepo = FakeCollectionsRepo(sampleCollection())
+        val chinaRepo = FakeChinaCollectionRepo()
+        val vm = buildDetailViewModel(colRepo, chinaRepo)
+
+        vm.loadCollection("trip-1")
+        advanceUntilIdle()
+        assertFalse(vm.isOfflineMode)
+
+        // 用户在线时打开新增费用弹层，但点击保存时遭遇断网（IOException）
+        vm.openNewExpense()
+        assertTrue(vm.budgetState.value.showExpenseEditor)
+        vm.onExpenseTitleChange("抚仙湖午餐")
+        vm.onExpenseAmountChange("128.50")
+        chinaRepo.createExpenseError = ApiResponse.IOException
+
+        vm.saveExpense()
+        advanceUntilIdle()
+
+        assertFalse(vm.budgetState.value.isSaving)
+        assertTrue(vm.budgetState.value.isOfflineFallback)
+        assertTrue(vm.isOfflineMode)
+        assertEquals(CollectionDetailViewModel.OFFLINE_WRITE_BLOCKED_MESSAGE, vm.actionMessage.value)
     }
 }

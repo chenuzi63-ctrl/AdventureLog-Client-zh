@@ -11,6 +11,7 @@ kotlin {
             api(projects.core.common)
             implementation(projects.core.model)
             api(projects.core.domain)
+            implementation(projects.core.data)
             implementation(projects.feature.detail)
             implementation(projects.feature.map)
             implementation(projects.feature.ui)

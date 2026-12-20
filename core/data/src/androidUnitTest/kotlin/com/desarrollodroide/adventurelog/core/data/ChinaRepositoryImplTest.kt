@@ -45,6 +45,8 @@ import com.desarrollodroide.adventurelog.core.network.model.china.TripExpenseCre
 import com.desarrollodroide.adventurelog.core.network.model.china.TripExpenseDTO
 import com.desarrollodroide.adventurelog.core.network.model.china.TripExpenseListResponseDTO
 import com.desarrollodroide.adventurelog.core.network.model.china.TripExpenseUpdateRequestDTO
+import com.desarrollodroide.adventurelog.core.network.model.response.CollectionDTO
+import com.desarrollodroide.adventurelog.core.testing.AdventureLogNetworkStub
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
 import kotlinx.io.IOException
@@ -352,12 +354,16 @@ class ChinaRepositoryImplTest {
         repo.getHomeDashboard()
         repo.getPackingTemplates()
         repo.getFootprintSummary()
+        repo.getTripBudget("trip-9")
+        repo.getTripExpenses("trip-9")
         assertTrue(store.entries.isNotEmpty())
 
         repo.clearAccountData()
         assertTrue(store.entries.isEmpty())
         assertNull(cache.get<ChinaHomeDashboardDTO>(ChinaRepositoryImpl.HOME_DASHBOARD_KEY))
         assertNull(cache.get<FootprintSummaryDTO>(ChinaRepositoryImpl.FOOTPRINT_SUMMARY_KEY))
+        assertNull(cache.get<TripBudgetSummaryDTO>(ChinaRepositoryImpl.tripBudgetCacheKey("trip-9")!!))
+        assertNull(cache.get<TripExpenseListResponseDTO>(ChinaRepositoryImpl.tripExpensesCacheKey("trip-9")!!))
     }
 
     @Test
@@ -786,5 +792,187 @@ class ChinaRepositoryImplTest {
         assertEquals("四川省", report.topProvinces.single().name)
         assertEquals(5, report.topProvinces.single().visitDays)
         assertEquals(7, report.topProvinces.single().visitCount)
+    }
+
+    @Test
+    fun `trip budget is network-first, falls back to latest snapshot offline, and never serves cache on 401 or 403`() = runTest(dispatcher) {
+        val store = MemoryStore()
+        val cache = OfflineSnapshotCache(store = store, clock = { 1000L }, ioDispatcher = dispatcher)
+        val api = FakeChinaApi()
+        val repo = ChinaRepositoryImpl(api, cache, dispatcher)
+
+        api.budgetResponder = {
+            TripBudgetSummaryDTO(
+                tripId = "trip-9",
+                totalBudgetCents = 50_000L,
+                totalSpentCents = 12_000L,
+                remainingCents = 38_000L,
+                note = "初版预算",
+            )
+        }
+        val first = assertIs<Either.Right<TripBudgetSummary>>(repo.getTripBudget("trip-9")).value
+        assertEquals(50_000L, first.totalBudgetCents)
+        assertEquals("初版预算", first.note)
+        assertEquals(1, api.budgetCalls)
+
+        // Network-first: second online call hits server and refreshes the stored snapshot
+        api.budgetResponder = {
+            TripBudgetSummaryDTO(
+                tripId = "trip-9",
+                totalBudgetCents = 88_000L,
+                totalSpentCents = 23_400L,
+                remainingCents = 64_600L,
+                note = "更新后预算",
+            )
+        }
+        val second = assertIs<Either.Right<TripBudgetSummary>>(repo.getTripBudget("trip-9")).value
+        assertEquals(88_000L, second.totalBudgetCents)
+        assertEquals("更新后预算", second.note)
+        assertEquals(2, api.budgetCalls)
+
+        // Offline IOException falls back to the latest snapshot
+        val probeBeforeOffline = cache.probe(ChinaRepositoryImpl.tripBudgetCacheKey("trip-9")!!)
+        api.budgetResponder = { throw IOException("offline") }
+        val offline = assertIs<Either.Right<TripBudgetSummary>>(repo.getTripBudget("trip-9")).value
+        assertEquals(3, api.budgetCalls)
+        assertEquals(88_000L, offline.totalBudgetCents)
+        assertEquals(23_400L, offline.totalSpentCents)
+        assertEquals("更新后预算", offline.note)
+        assertTrue(cache.didFallbackToSnapshot(probeBeforeOffline))
+
+        // Non-auth HTTP 502 error also degrades to the latest snapshot
+        api.budgetResponder = { throw HttpException(502, "bad gateway") }
+        val degradedHttp = assertIs<Either.Right<TripBudgetSummary>>(repo.getTripBudget("trip-9")).value
+        assertEquals(4, api.budgetCalls)
+        assertEquals(88_000L, degradedHttp.totalBudgetCents)
+
+        // Another trip without snapshot returns IOException without cross-trip cache leakage
+        api.budgetResponder = { throw IOException("offline") }
+        val otherTrip = assertIs<Either.Left<ApiResponse>>(repo.getTripBudget("trip-other"))
+        assertEquals(ApiResponse.IOException, otherTrip.value)
+
+        // 401 and 403 MUST NEVER fall back to cached budget snapshot
+        api.budgetResponder = { throw HttpException(401, "unauthorized") }
+        val unauthorized = assertIs<Either.Left<ApiResponse>>(repo.getTripBudget("trip-9"))
+        assertEquals(ApiResponse.InvalidCredentials, unauthorized.value)
+
+        api.budgetResponder = { throw HttpException(403, "forbidden") }
+        val forbidden = assertIs<Either.Left<ApiResponse>>(repo.getTripBudget("trip-9"))
+        assertEquals(ApiResponse.Forbidden, forbidden.value)
+    }
+
+    @Test
+    fun `trip expenses list is network-first, falls back to latest snapshot offline, and never serves cache on 401 or 403`() = runTest(dispatcher) {
+        val store = MemoryStore()
+        val cache = OfflineSnapshotCache(store = store, clock = { 1000L }, ioDispatcher = dispatcher)
+        val api = FakeChinaApi()
+        val repo = ChinaRepositoryImpl(api, cache, dispatcher)
+
+        api.expensesResponder = {
+            TripExpenseListResponseDTO(
+                tripId = "trip-9",
+                count = 1,
+                results = listOf(
+                    TripExpenseDTO(
+                        id = 10L,
+                        tripId = "trip-9",
+                        title = "高铁票",
+                        amountCents = 12_300L,
+                        category = "transport",
+                        spentDate = "2026-12-20",
+                    ),
+                ),
+            )
+        }
+        val first = assertIs<Either.Right<List<TripExpense>>>(repo.getTripExpenses("trip-9")).value
+        assertEquals(listOf("高铁票"), first.map { it.title })
+        assertEquals(1, api.expenseListCalls)
+
+        // Network-first: second online call refreshes the stored snapshot
+        api.expensesResponder = {
+            TripExpenseListResponseDTO(
+                tripId = "trip-9",
+                count = 2,
+                results = listOf(
+                    TripExpenseDTO(
+                        id = 10L,
+                        tripId = "trip-9",
+                        title = "高铁票",
+                        amountCents = 12_300L,
+                        category = "transport",
+                        spentDate = "2026-12-20",
+                    ),
+                    TripExpenseDTO(
+                        id = 11L,
+                        tripId = "trip-9",
+                        title = "洱海民宿",
+                        amountCents = 45_000L,
+                        category = "lodging",
+                        spentDate = "2026-12-20",
+                    ),
+                ),
+            )
+        }
+        val second = assertIs<Either.Right<List<TripExpense>>>(repo.getTripExpenses("trip-9")).value
+        assertEquals(listOf("高铁票", "洱海民宿"), second.map { it.title })
+        assertEquals(2, api.expenseListCalls)
+
+        // Offline IOException falls back to the latest 2-item snapshot
+        val probeBeforeOffline = cache.probe(ChinaRepositoryImpl.tripExpensesCacheKey("trip-9")!!)
+        api.expensesResponder = { throw IOException("offline") }
+        val offline = assertIs<Either.Right<List<TripExpense>>>(repo.getTripExpenses("trip-9")).value
+        assertEquals(3, api.expenseListCalls)
+        assertEquals(listOf("高铁票", "洱海民宿"), offline.map { it.title })
+        assertEquals(57_300L, offline.sumOf { it.amountCents })
+        assertTrue(cache.didFallbackToSnapshot(probeBeforeOffline))
+
+        // Non-auth HTTP 500 error also falls back to snapshot
+        api.expensesResponder = { throw HttpException(500, "internal error") }
+        val degradedHttp = assertIs<Either.Right<List<TripExpense>>>(repo.getTripExpenses("trip-9")).value
+        assertEquals(2, degradedHttp.size)
+
+        // Another trip without snapshot returns IOException
+        api.expensesResponder = { throw IOException("offline") }
+        val otherTrip = assertIs<Either.Left<ApiResponse>>(repo.getTripExpenses("trip-other"))
+        assertEquals(ApiResponse.IOException, otherTrip.value)
+
+        // 401 and 403 MUST NEVER fall back to cached expenses snapshot
+        api.expensesResponder = { throw HttpException(401, "unauthorized") }
+        val unauthorized = assertIs<Either.Left<ApiResponse>>(repo.getTripExpenses("trip-9"))
+        assertEquals(ApiResponse.InvalidCredentials, unauthorized.value)
+
+        api.expensesResponder = { throw HttpException(403, "forbidden") }
+        val forbidden = assertIs<Either.Left<ApiResponse>>(repo.getTripExpenses("trip-9"))
+        assertEquals(ApiResponse.Forbidden, forbidden.value)
+    }
+
+    @Test
+    fun `collection detail falls back to offline snapshot on IO error but never on 401 or 403`() = runTest(dispatcher) {
+        val store = MemoryStore()
+        val cache = OfflineSnapshotCache(store = store, clock = { 1000L }, ioDispatcher = dispatcher)
+        var responder: () -> CollectionDTO = {
+            CollectionDTO(id = "trip-9", name = "大理五日游", description = "初版行程")
+        }
+        val network = object : AdventureLogNetworkStub() {
+            override suspend fun getCollectionDetail(collectionId: String): CollectionDTO = responder()
+        }
+        val repo = CollectionsRepositoryImpl(networkDataSource = network, snapshotCache = cache)
+
+        val first = assertIs<Either.Right<*>>(repo.getCollection("trip-9"))
+        assertTrue(first.value.toString().contains("初版行程"))
+
+        responder = { CollectionDTO(id = "trip-9", name = "大理五日游", description = "更新版行程") }
+        val second = assertIs<Either.Right<*>>(repo.getCollection("trip-9"))
+        assertTrue(second.value.toString().contains("更新版行程"))
+
+        responder = { throw IOException("offline") }
+        val offline = assertIs<Either.Right<*>>(repo.getCollection("trip-9"))
+        assertTrue(offline.value.toString().contains("更新版行程"))
+
+        responder = { throw HttpException(401, "unauthorized") }
+        assertEquals(ApiResponse.InvalidCredentials, assertIs<Either.Left<ApiResponse>>(repo.getCollection("trip-9")).value)
+
+        responder = { throw HttpException(403, "forbidden") }
+        assertEquals(ApiResponse.Forbidden, assertIs<Either.Left<ApiResponse>>(repo.getCollection("trip-9")).value)
     }
 }
