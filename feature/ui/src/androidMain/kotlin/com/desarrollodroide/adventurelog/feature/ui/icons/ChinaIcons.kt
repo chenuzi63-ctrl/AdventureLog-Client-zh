@@ -45,6 +45,7 @@ import top.yukonga.miuix.kmp.icon.extended.Photos
 import top.yukonga.miuix.kmp.icon.extended.Pin
 import top.yukonga.miuix.kmp.icon.extended.Refresh
 import top.yukonga.miuix.kmp.icon.extended.Search
+import top.yukonga.miuix.kmp.icon.extended.Send
 import top.yukonga.miuix.kmp.icon.extended.Settings
 import top.yukonga.miuix.kmp.icon.extended.Share
 import top.yukonga.miuix.kmp.icon.extended.Show
@@ -56,7 +57,6 @@ import top.yukonga.miuix.kmp.icon.extended.Tune
 import top.yukonga.miuix.kmp.icon.extended.Unlock
 import top.yukonga.miuix.kmp.icon.extended.Unpin
 import top.yukonga.miuix.kmp.icon.extended.UploadCloud
-import top.yukonga.miuix.kmp.icon.extended.WorldClock
 
 /**
  * Minimal icon facade delegating common icons to `miuix-icons` 0.9.4.
@@ -106,7 +106,9 @@ object ChinaIcons {
     val Folder: ImageVector get() = MiuixIcons.Folder
     val FolderFill: ImageVector get() = MiuixIcons.FolderFill
     val Calendar: ImageVector get() = MiuixIcons.Months
-    val World: ImageVector get() = MiuixIcons.WorldClock
+    // miuix-icons 0.9.4 没有地球/指南针/足迹图标；WorldClock 会被渲染成时钟，
+    // 改用纸飞机（出行/导航指向）语义的 Send，保持底栏「足迹」Tab 清晰可辨。
+    val World: ImageVector get() = MiuixIcons.Send
     val Timer: ImageVector get() = MiuixIcons.Timer
     val Notes: ImageVector get() = MiuixIcons.Notes
     val Tasks: ImageVector get() = MiuixIcons.Tasks
