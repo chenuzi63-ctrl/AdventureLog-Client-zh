@@ -72,6 +72,7 @@ import com.desarrollodroide.adventurelog.feature.login.ui.components.ServerUrlTe
 import com.desarrollodroide.adventurelog.feature.login.ui.components.UserTextField
 import com.desarrollodroide.adventurelog.feature.login.ui.navigation.LoginNavigator
 import com.desarrollodroide.adventurelog.feature.login.viewmodel.LoginViewModel
+import com.desarrollodroide.adventurelog.feature.ui.components.LvjiBrandIcon
 import com.desarrollodroide.adventurelog.feature.ui.icons.ChinaIcons
 import com.desarrollodroide.adventurelog.feature.ui.network.pointsAtLocalNetwork
 import com.desarrollodroide.adventurelog.feature.ui.network.rememberLocalNetworkAccess
@@ -94,7 +95,6 @@ import top.yukonga.miuix.kmp.basic.SnackbarHostState
 import top.yukonga.miuix.kmp.basic.Surface
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.squircle.squircleBackground
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 
@@ -611,21 +611,13 @@ private fun FjordHero(modifier: Modifier = Modifier) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Box(
-                modifier = Modifier
-                    .size(26.dp)
-                    .squircleBackground(color = colors.primary, cornerRadius = 9.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = ChinaIcons.Location,
-                    contentDescription = null,
-                    tint = colors.onPrimary,
-                    modifier = Modifier.size(15.dp),
-                )
-            }
+            LvjiBrandIcon(
+                size = 26.dp,
+                cornerRadius = 8.dp,
+                contentDescription = null,
+            )
             Text(
-                text = "AdventureLog",
+                text = "旅迹",
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Bold,
                 color = colors.onSurfaceContainer,

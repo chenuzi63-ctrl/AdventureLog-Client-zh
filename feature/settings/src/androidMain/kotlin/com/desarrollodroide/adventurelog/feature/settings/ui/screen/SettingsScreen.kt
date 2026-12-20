@@ -481,7 +481,7 @@ private fun SignOutCard(
             summary = "清除当前设备登录凭证",
             startAction = {
                 SettingsIconBadge(
-                    icon = ChinaIcons.Delete,
+                    icon = ChinaIcons.Logout,
                     tint = errorColor,
                     containerColor = errorColor.copy(alpha = 0.14f),
                 )

@@ -76,7 +76,7 @@ fun ticketStub(start: String?, end: String?, today: LocalDate, places: Int): Tic
 
 private fun stamp(date: LocalDate) = "${date.monthNumber}月${date.dayOfMonth}日"
 
-/** 紧凑单行中文日期跨度（同月合并月份，避免折行）。 */
+/** 紧凑单行中文日期跨度（同月合并月份，跨月收紧为 `12/31→1/3` 避免窄屏截断）。 */
 fun arrowDates(start: String?, end: String?): String? {
     val from = day(start) ?: return null
     val to = day(end)
@@ -84,7 +84,7 @@ fun arrowDates(start: String?, end: String?): String? {
         to == null || to == from -> stamp(from)
         to.monthNumber == from.monthNumber && to.year == from.year ->
             "${from.monthNumber}月${from.dayOfMonth}–${to.dayOfMonth}日"
-        else -> "${stamp(from)}→${stamp(to)}"
+        else -> "${from.monthNumber}/${from.dayOfMonth}→${to.monthNumber}/${to.dayOfMonth}"
     }
 }
 

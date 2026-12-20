@@ -79,8 +79,6 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.basic.TextFieldDefaults
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Remove
 import top.yukonga.miuix.kmp.overlay.OverlayBottomSheet
 import top.yukonga.miuix.kmp.squircle.squircleBackground
 import top.yukonga.miuix.kmp.squircle.squircleClip
@@ -523,7 +521,7 @@ internal fun MapAuxiliaryControls(
                     minHeight = 44.dp,
                 ) {
                     Icon(
-                        imageVector = MiuixIcons.Remove,
+                        imageVector = ChinaIcons.Minus,
                         contentDescription = "缩小",
                         tint = colors.onSurfaceContainer,
                         modifier = Modifier.size(20.dp),
