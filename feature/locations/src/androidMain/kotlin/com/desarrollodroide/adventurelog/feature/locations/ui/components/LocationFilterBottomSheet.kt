@@ -32,6 +32,7 @@ import com.desarrollodroide.adventurelog.feature.locations.ui.components.filters
 import com.desarrollodroide.adventurelog.feature.locations.ui.components.filters.TagFilterChips
 import com.desarrollodroide.adventurelog.feature.locations.viewmodel.LocationsViewModel.CategoriesState
 import com.desarrollodroide.adventurelog.feature.locations.viewmodel.LocationsViewModel.TagsState
+import com.desarrollodroide.adventurelog.feature.ui.components.TopLevelBottomSheet
 import com.desarrollodroide.adventurelog.feature.ui.icons.ChinaIcons
 import com.desarrollodroide.adventurelog.feature.ui.theme.ChinaMiuixTheme
 import org.jetbrains.compose.ui.tooling.preview.Preview
@@ -45,12 +46,11 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Reset
-import top.yukonga.miuix.kmp.overlay.OverlayBottomSheet
 import top.yukonga.miuix.kmp.theme.ColorSchemeMode
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
- * 地点筛选底部面板（纯 Miuix 0.9.4 `OverlayBottomSheet`）。
+ * 地点筛选底部面板（纯 Miuix 0.9.4 `TopLevelBottomSheet`）。
  */
 @Composable
 fun LocationsFilterBottomSheet(
@@ -70,7 +70,7 @@ fun LocationsFilterBottomSheet(
     var localFilters by remember(filters, show) { mutableStateOf(filters) }
     var showManageCategoriesDialog by remember { mutableStateOf(false) }
 
-    OverlayBottomSheet(
+    TopLevelBottomSheet(
         show = show,
         title = "筛选",
         onDismissRequest = onDismiss,

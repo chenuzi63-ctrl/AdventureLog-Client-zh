@@ -4,6 +4,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -17,6 +19,7 @@ import com.desarrollodroide.adventurelog.feature.locations.ui.components.filters
 import com.desarrollodroide.adventurelog.feature.locations.ui.components.filters.directionLabels
 import com.desarrollodroide.adventurelog.feature.locations.ui.components.filters.fieldLabel
 import com.desarrollodroide.adventurelog.feature.locations.ui.components.filters.naturalDirection
+import com.desarrollodroide.adventurelog.feature.ui.components.TopLevelBottomSheet
 import com.desarrollodroide.adventurelog.feature.ui.icons.ChinaIcons
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
@@ -25,13 +28,12 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Update
-import top.yukonga.miuix.kmp.overlay.OverlayBottomSheet
 import top.yukonga.miuix.kmp.preference.RadioButtonLocation
 import top.yukonga.miuix.kmp.preference.RadioButtonPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
- * 地点排序底部面板（纯 Miuix 0.9.4 `OverlayBottomSheet` + `Card` + `RadioButtonPreference`）。
+ * 地点排序底部面板（纯 Miuix 0.9.4 `TopLevelBottomSheet` + `Card` + `RadioButtonPreference`）。
  */
 @Composable
 internal fun PlacesSortSheet(
@@ -43,7 +45,7 @@ internal fun PlacesSortSheet(
     show: Boolean = true,
 ) {
     val colors = MiuixTheme.colorScheme
-    OverlayBottomSheet(
+    TopLevelBottomSheet(
         show = show,
         title = "排序",
         onDismissRequest = onDismiss,
@@ -52,6 +54,7 @@ internal fun PlacesSortSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
                 .padding(bottom = 20.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {

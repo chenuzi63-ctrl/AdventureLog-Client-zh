@@ -25,11 +25,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -54,13 +56,13 @@ import androidx.compose.ui.unit.sp
 import com.desarrollodroide.adventurelog.core.model.Category
 import com.desarrollodroide.adventurelog.feature.locations.localizedCategoryDisplayName
 import com.desarrollodroide.adventurelog.feature.locations.ui.components.LocationsTextField
+import com.desarrollodroide.adventurelog.feature.ui.components.TopLevelBottomSheet
 import com.desarrollodroide.adventurelog.feature.ui.icons.ChinaIcons
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Surface
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.overlay.OverlayBottomSheet
 import top.yukonga.miuix.kmp.squircle.squircleBackground
 import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -71,7 +73,7 @@ private val SuggestedIcons = listOf("🌍", "🏔️", "🏖️", "🏛️", "�
 private const val TilesPerRow = 6
 
 /**
- * 新建/编辑分类底部面板（纯 Miuix 0.9.4 `OverlayBottomSheet` + 本地同步草稿输入框）。
+ * 新建/编辑分类底部面板（纯 Miuix 0.9.4 `TopLevelBottomSheet` + 本地同步草稿输入框）。
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -95,7 +97,7 @@ fun AddEditCategorySheet(
         }
     }
 
-    OverlayBottomSheet(
+    TopLevelBottomSheet(
         show = show,
         title = if (category == null) "新建分类" else "编辑分类",
         onDismissRequest = onDismiss,
@@ -108,6 +110,7 @@ fun AddEditCategorySheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
                 .padding(bottom = 20.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {

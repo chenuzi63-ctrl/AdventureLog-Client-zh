@@ -549,7 +549,7 @@ private fun AdventureListContent(
             }
         }
 
-        // 所有 OverlayBottomSheet / OverlayDialog 渲染在 Miuix Scaffold 内部，确保 MiuixPopupHost 完整接管
+        // TopLevelBottomSheet 使用独立 Dialog 宿主；OverlayDialog 仍由当前 Miuix Scaffold 接管
         overlays()
     }
 }
