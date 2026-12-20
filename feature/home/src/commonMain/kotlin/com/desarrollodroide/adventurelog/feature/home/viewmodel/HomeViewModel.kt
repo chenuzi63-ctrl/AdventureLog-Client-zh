@@ -28,8 +28,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.datetime.Clock
 import kotlinx.serialization.json.JsonElement
+import kotlin.time.Clock
 
 class HomeViewModel(
     private val getLocationsUseCase: GetLocationsUseCase,
