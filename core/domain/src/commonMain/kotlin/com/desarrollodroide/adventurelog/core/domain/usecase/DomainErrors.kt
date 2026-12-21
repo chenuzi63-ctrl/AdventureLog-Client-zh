@@ -2,7 +2,8 @@ package com.desarrollodroide.adventurelog.core.domain.usecase
 
 import com.desarrollodroide.adventurelog.core.common.ApiResponse
 
-internal const val CANT_REACH_SERVER = "无法连接服务器，请检查网络连接。"
+// Public: existing collection/location UI state imports this shared value directly.
+const val CANT_REACH_SERVER = "无法连接服务器，请检查网络连接。"
 internal const val DECODE_AFTER_SUCCESS_MESSAGE = "数据可能已保存，但返回解析异常，请刷新列表确认，请勿重复提交"
 
 /** A write that returned 2xx must never be presented as a rejected write. */
