@@ -289,11 +289,12 @@ class CollectionsRepositoryImpl(
 
     override suspend fun exportCollection(
         collectionId: String,
-        what: CollectionExport
+        what: CollectionExport,
+        includeQr: Boolean?
     ): Either<ApiResponse, ByteArray> = guard {
         when (what) {
             CollectionExport.SHARE_CARD ->
-                networkDataSource.getCollectionShareImage(collectionId, "square")
+                networkDataSource.getCollectionShareImage(collectionId, "square", includeQr)
             CollectionExport.PDF -> networkDataSource.exportCollectionPdf(collectionId)
             CollectionExport.ZIP -> networkDataSource.exportCollectionZip(collectionId)
         }

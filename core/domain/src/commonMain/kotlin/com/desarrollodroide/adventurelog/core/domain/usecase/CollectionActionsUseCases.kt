@@ -33,9 +33,10 @@ class ExportCollectionUseCase(
 ) {
     suspend operator fun invoke(
         collectionId: String,
-        what: CollectionExport
+        what: CollectionExport,
+        includeQr: Boolean? = null
     ): Either<String, ByteArray> = collectionsRepository
-        .exportCollection(collectionId, what)
+        .exportCollection(collectionId, what, includeQr)
         .mapError(
             when (what) {
                 CollectionExport.SHARE_CARD -> "生成分享图片"

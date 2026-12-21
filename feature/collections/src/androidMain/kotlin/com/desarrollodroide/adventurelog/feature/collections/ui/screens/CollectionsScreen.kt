@@ -120,6 +120,9 @@ fun CollectionsScreen(
     }
 
     var collectionToDelete by remember { mutableStateOf<UltraSlimCollection?>(null) }
+    // A private trip's share link answers 404 for whoever scans it, so the card is asked for
+    // before it is made rather than after somebody has tried the code.
+    var privateShareTarget by remember { mutableStateOf<UltraSlimCollection?>(null) }
     val snackbarHostState = remember { SnackbarHostState() }
     val currentUserId = rememberCurrentUserId()
 
@@ -181,7 +184,13 @@ fun CollectionsScreen(
             onTabSelected = viewModel::onTabSelected,
             tabContent = tabContent,
             onRespondToInvite = viewModel::respondToInvite,
-            onShareCollection = { viewModel.exportCollection(it, CollectionExport.SHARE_CARD) },
+            onShareCollection = { collection ->
+                if (collection.isPublic) {
+                    viewModel.exportCollection(collection, CollectionExport.SHARE_CARD)
+                } else {
+                    privateShareTarget = collection
+                }
+            },
             onShareWithPeople = viewModel::openSharing,
             onDuplicateCollection = viewModel::duplicateCollection,
             onArchiveCollection = { viewModel.setArchived(it, !it.isArchived) },
@@ -219,6 +228,47 @@ fun CollectionsScreen(
                     },
                     onDismiss = viewModel::hideSortSheet,
                 )
+
+                TopLevelDialog(
+                    show = privateShareTarget != null,
+                    title = "当前行程为私密",
+                    summary = "当前行程为私密，他人扫码将无法打开网页。",
+                    onDismissRequest = { privateShareTarget = null },
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        TextButton(
+                            text = "生成纯图文卡片（不含二维码，推荐）",
+                            onClick = {
+                                val target = privateShareTarget
+                                privateShareTarget = null
+                                target?.let {
+                                    viewModel.exportCollection(it, CollectionExport.SHARE_CARD, includeQr = false)
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.textButtonColorsPrimary(),
+                        )
+                        TextButton(
+                            text = "仍附带链接二维码",
+                            onClick = {
+                                val target = privateShareTarget
+                                privateShareTarget = null
+                                target?.let {
+                                    viewModel.exportCollection(it, CollectionExport.SHARE_CARD, includeQr = true)
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        TextButton(
+                            text = "取消",
+                            onClick = { privateShareTarget = null },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                }
 
                 TopLevelDialog(
                     show = collectionToDelete != null,

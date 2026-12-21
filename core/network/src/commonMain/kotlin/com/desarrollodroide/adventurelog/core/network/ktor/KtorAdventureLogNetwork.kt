@@ -774,10 +774,11 @@ class KtorAdventureLogNetwork(
 
     override suspend fun getCollectionShareImage(
         collectionId: String,
-        aspect: String
+        aspect: String,
+        qr: Boolean?
     ): ByteArray {
         ensureInitialized()
-        return collectionDataSource.getShareImage(collectionId, aspect)
+        return collectionDataSource.getShareImage(collectionId, aspect, qr)
     }
 
     override suspend fun exportCollectionPdf(collectionId: String): ByteArray {

@@ -59,8 +59,13 @@ interface CollectionApi {
     /** Moves a collection in or out of the archive. */
     suspend fun setArchived(collectionId: String, archived: Boolean): CollectionDTO
 
-    /** A rendered PNG share card. [aspect] is one of square, story or landscape. */
-    suspend fun getShareImage(collectionId: String, aspect: String): ByteArray
+    /**
+     * A rendered PNG share card. [aspect] is one of square, story or landscape.
+     *
+     * [qr] asks for the link QR code or leaves it out; null lets the server decide, which means
+     * a code for a public collection and none for a private one whose link nobody else can open.
+     */
+    suspend fun getShareImage(collectionId: String, aspect: String, qr: Boolean? = null): ByteArray
 
     /** The day-by-day itinerary as a printable PDF. */
     suspend fun exportPdf(collectionId: String): ByteArray
