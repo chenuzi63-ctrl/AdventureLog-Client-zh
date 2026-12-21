@@ -32,15 +32,16 @@ data class UpdateLocationRequest(
     val rating: Double,
     @SerialName("tags")
     val tags: List<String>,
-    val location: String,
+    // These three are always sent by the edit form. JsonNull clears them despite explicitNulls=false.
+    val location: JsonElement? = null,
     @SerialName("is_public")
     val isPublic: Boolean,
     // Null is left out of the body, and the server only replaces a place's collections when the
     // key is there. `[]` took the place out of every collection.
     val collections: List<String>? = null,
     val link: String,
-    val longitude: String? = null,
-    val latitude: String? = null,
+    val longitude: JsonElement? = null,
+    val latitude: JsonElement? = null,
     val visits: List<VisitRequest>? = null,
     val category: CategoryRequest? = null,
     val city: Map<String, String> = emptyMap(),
