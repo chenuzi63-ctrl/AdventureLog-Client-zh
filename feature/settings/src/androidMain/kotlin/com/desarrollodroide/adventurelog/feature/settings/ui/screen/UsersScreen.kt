@@ -56,7 +56,7 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.basic.TopAppBar
-import top.yukonga.miuix.kmp.overlay.OverlayBottomSheet
+import com.desarrollodroide.adventurelog.feature.ui.components.TopLevelBottomSheet
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.squircle.squircleBackground
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -328,7 +328,7 @@ private fun ProfileSheet(
     onRetry: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    OverlayBottomSheet(
+    TopLevelBottomSheet(
         show = profile != null,
         title = "公开主页概览",
         onDismissRequest = onDismiss,

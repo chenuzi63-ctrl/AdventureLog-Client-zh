@@ -6,9 +6,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -28,11 +31,11 @@ import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
-import top.yukonga.miuix.kmp.overlay.OverlayDialog
+import com.desarrollodroide.adventurelog.feature.ui.components.TopLevelDialog
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
- * 修改/设置密码弹窗（基于 Miuix 0.9.4 `OverlayDialog`）。
+ * 修改/设置密码弹窗（基于 Miuix 0.9.4 `TopLevelDialog`）。
  */
 @Composable
 fun ChangePasswordDialog(
@@ -62,13 +65,18 @@ fun ChangePasswordDialog(
         (!requiresCurrentPassword || current.isNotEmpty()) &&
         !isSaving
 
-    OverlayDialog(
+    TopLevelDialog(
         show = show,
         title = if (requiresCurrentPassword) "修改密码" else "设置密码",
         summary = "设置完成后，下次登录请使用新密码。",
         onDismissRequest = { if (!isSaving) onDismiss() },
     ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .imePadding()
+                .verticalScroll(rememberScrollState()),
+        ) {
             if (requiresCurrentPassword) {
                 PasswordField(
                     value = current,

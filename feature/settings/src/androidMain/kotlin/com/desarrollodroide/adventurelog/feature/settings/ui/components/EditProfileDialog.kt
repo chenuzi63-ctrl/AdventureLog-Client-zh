@@ -6,9 +6,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -26,11 +29,11 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
-import top.yukonga.miuix.kmp.overlay.OverlayDialog
+import com.desarrollodroide.adventurelog.feature.ui.components.TopLevelDialog
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
- * 编辑个人资料弹窗（基于 Miuix 0.9.4 `OverlayDialog`）。
+ * 编辑个人资料弹窗（基于 Miuix 0.9.4 `TopLevelDialog`）。
  */
 @Composable
 fun EditProfileDialog(
@@ -58,13 +61,18 @@ fun EditProfileDialog(
         firstName != initial.firstName ||
         lastName != initial.lastName
 
-    OverlayDialog(
+    TopLevelDialog(
         show = show,
         title = "编辑资料",
         summary = "其他用户可通过用户名搜索你的公开主页。",
         onDismissRequest = { if (!isSaving) onDismiss() },
     ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .imePadding()
+                .verticalScroll(rememberScrollState()),
+        ) {
             if (!error.isNullOrBlank()) {
                 Text(
                     text = localizeSettingsMessage(error),
