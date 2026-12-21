@@ -59,6 +59,17 @@ fun localizeCollectionMessage(raw: String?): String {
             "无法加载行程列表，请重试。"
         text == "Failed to save collection" ->
             "保存行程失败，请稍后重试。"
+        text == "Failed to delete location. Please try again." ||
+            text == "Failed to delete collection. Please try again." ->
+            "删除失败，请稍后重试。"
+        text.startsWith("Failed to delete location with HTTP ") -> {
+            val status = text.removePrefix("Failed to delete location with HTTP ").trim().trimEnd('.')
+            "删除失败（HTTP $status），请稍后重试。"
+        }
+        text == "That place belongs to someone else, so it cannot be deleted from here." ->
+            "该地点属于其他用户，你无法删除。"
+        text == "That collection belongs to someone else, so only its owner can delete it." ->
+            "该行程属于其他用户，只有所有者可以删除。"
         text == "Duplicating…" ->
             "正在复制行程…"
         text.startsWith("Duplicated as \"") && text.endsWith("\"") -> {

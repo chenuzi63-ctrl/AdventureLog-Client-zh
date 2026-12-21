@@ -486,7 +486,7 @@ class WorldViewModel(
 
     private fun ApiResponse.userMessage(): String = when (this) {
         ApiResponse.IOException -> "网络连接失败，请检查网络后重试"
-        ApiResponse.HttpError -> "服务暂时不可用，请稍后重试"
+        is ApiResponse.HttpError -> "服务暂时不可用，请稍后重试"
         ApiResponse.InvalidCredentials -> "登录已过期，请重新登录"
         ApiResponse.Forbidden -> "没有权限执行该操作"
     }

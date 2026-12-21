@@ -76,11 +76,11 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
-import top.yukonga.miuix.kmp.basic.SnackbarHost
+import com.desarrollodroide.adventurelog.feature.ui.components.FloatingBottomBarSnackbarHost
 import top.yukonga.miuix.kmp.basic.SnackbarHostState
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TopAppBar
-import top.yukonga.miuix.kmp.overlay.OverlayDialog
+import com.desarrollodroide.adventurelog.feature.ui.components.TopLevelDialog
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
@@ -207,7 +207,12 @@ fun SettingsContent(
 
         Scaffold(
             modifier = Modifier.fillMaxSize(),
-            snackbarHost = { SnackbarHost(state = snackbarHostState) },
+            snackbarHost = {
+                FloatingBottomBarSnackbarHost(
+                    state = snackbarHostState,
+                    bottomBarClearance = 0.dp,
+                )
+            },
             topBar = {
                 if (showMiuixTopBar) {
                     TopAppBar(
@@ -400,7 +405,7 @@ fun SettingsContent(
             },
         )
 
-        OverlayDialog(
+        TopLevelDialog(
             show = confirmLogout,
             title = "确定退出登录吗？",
             summary = "退出后将清除本机登录会话，重新登录时需要再次验证密码。",

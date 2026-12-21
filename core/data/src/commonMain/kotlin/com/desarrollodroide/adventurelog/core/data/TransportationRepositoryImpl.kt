@@ -4,6 +4,7 @@ import com.desarrollodroide.adventurelog.core.common.Either
 import com.desarrollodroide.adventurelog.core.domain.repository.TransportationRepository
 import com.desarrollodroide.adventurelog.core.model.Transportation
 import com.desarrollodroide.adventurelog.core.network.datasource.AdventureLogNetwork
+import kotlinx.coroutines.CancellationException
 
 class TransportationRepositoryImpl(
     private val networkDataSource: AdventureLogNetwork
@@ -58,6 +59,7 @@ class TransportationRepositoryImpl(
             )
             Either.Right(transportation)
         } catch (e: Exception) {
+            if (e is CancellationException) throw e
             Either.Left(e.message ?: "Failed to create transportation")
         }
     }
@@ -113,6 +115,7 @@ class TransportationRepositoryImpl(
             )
             Either.Right(transportation)
         } catch (e: Exception) {
+            if (e is CancellationException) throw e
             Either.Left(e.message ?: "Failed to update transportation")
         }
     }
@@ -122,6 +125,7 @@ class TransportationRepositoryImpl(
             val transportation = networkDataSource.getTransportation(transportationId)
             Either.Right(transportation)
         } catch (e: Exception) {
+            if (e is CancellationException) throw e
             Either.Left(e.message ?: "Failed to get transportation")
         }
     }
@@ -131,6 +135,7 @@ class TransportationRepositoryImpl(
             networkDataSource.deleteTransportation(transportationId)
             Either.Right(Unit)
         } catch (e: Exception) {
+            if (e is CancellationException) throw e
             Either.Left(e.message ?: "Failed to delete transportation")
         }
     }

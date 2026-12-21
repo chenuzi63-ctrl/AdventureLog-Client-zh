@@ -104,15 +104,12 @@ class CollectionsRepositoryImpl(
             Either.Right(collections)
         } catch (e: HttpException) {
             logger.e { "HTTP Error during getCollections: ${e.code}" }
-            when (e.code) {
-                401 -> Either.Left(ApiResponse.InvalidCredentials)
-                403 -> Either.Left(ApiResponse.Forbidden)
-                else -> Either.Left(ApiResponse.HttpError)
-            }
+            Either.Left(e.toApiResponse())
         } catch (e: IOException) {
             logger.e { "IO Error during getCollections: ${e.message}" }
             Either.Left(ApiResponse.IOException)
         } catch (e: Exception) {
+            if (e is CancellationException) throw e
             logger.e { "Unexpected error during getCollections: ${e.message}" }
             Either.Left(ApiResponse.HttpError)
         }
@@ -131,15 +128,12 @@ class CollectionsRepositoryImpl(
             Either.Right(collections)
         } catch (e: HttpException) {
             logger.e { "HTTP Error during getAllCollections: ${e.code}" }
-            when (e.code) {
-                401 -> Either.Left(ApiResponse.InvalidCredentials)
-                403 -> Either.Left(ApiResponse.Forbidden)
-                else -> Either.Left(ApiResponse.HttpError)
-            }
+            Either.Left(e.toApiResponse())
         } catch (e: IOException) {
             logger.e { "IO Error during getAllCollections: ${e.message}" }
             Either.Left(ApiResponse.IOException)
         } catch (e: Exception) {
+            if (e is CancellationException) throw e
             logger.e { "Unexpected error during getAllCollections: ${e.message}" }
             Either.Left(ApiResponse.HttpError)
         }
@@ -157,22 +151,19 @@ class CollectionsRepositoryImpl(
             throw e
         } catch (e: HttpException) {
             logger.e { "HTTP Error during getCollection: ${e.code}" }
-            when (e.code) {
-                401 -> Either.Left(ApiResponse.InvalidCredentials)
-                403 -> Either.Left(ApiResponse.Forbidden)
-                else -> Either.Left(ApiResponse.HttpError)
-            }
+            Either.Left(e.toApiResponse())
         } catch (e: IOException) {
             logger.e { "IO Error during getCollection: ${e.message}" }
             Either.Left(ApiResponse.IOException)
         } catch (e: Exception) {
+            if (e is CancellationException) throw e
             logger.e { "Unexpected error during getCollection: ${e.message}" }
             Either.Left(ApiResponse.HttpError)
         }
 
         if (
             result is Either.Left &&
-            (result.value == ApiResponse.IOException || result.value == ApiResponse.HttpError) &&
+            (result.value == ApiResponse.IOException || result.value is ApiResponse.HttpError) &&
             cacheKey != null
         ) {
             val cached = snapshotCache?.get(cacheKey, CollectionDTO.serializer(), ttlMs = null)
@@ -212,15 +203,12 @@ class CollectionsRepositoryImpl(
             Either.Right(collection)
         } catch (e: HttpException) {
             logger.e { "HTTP Error during createCollection: ${e.code}" }
-            when (e.code) {
-                401 -> Either.Left(ApiResponse.InvalidCredentials)
-                403 -> Either.Left(ApiResponse.Forbidden)
-                else -> Either.Left(ApiResponse.HttpError)
-            }
+            Either.Left(e.toApiResponse())
         } catch (e: IOException) {
             logger.e { "IO Error during createCollection: ${e.message}" }
             Either.Left(ApiResponse.IOException)
         } catch (e: Exception) {
+            if (e is CancellationException) throw e
             logger.e { "Unexpected error during createCollection: ${e.message}" }
             Either.Left(ApiResponse.HttpError)
         }
@@ -241,15 +229,12 @@ class CollectionsRepositoryImpl(
             Either.Right(collections)
         } catch (e: HttpException) {
             logger.e { "HTTP Error during refreshCollections: ${e.code}" }
-            when (e.code) {
-                401 -> Either.Left(ApiResponse.InvalidCredentials)
-                403 -> Either.Left(ApiResponse.Forbidden)
-                else -> Either.Left(ApiResponse.HttpError)
-            }
+            Either.Left(e.toApiResponse())
         } catch (e: IOException) {
             logger.e { "IO Error during refreshCollections: ${e.message}" }
             Either.Left(ApiResponse.IOException)
         } catch (e: Exception) {
+            if (e is CancellationException) throw e
             logger.e { "Unexpected error during refreshCollections: ${e.message}" }
             Either.Left(ApiResponse.HttpError)
         }
@@ -266,15 +251,12 @@ class CollectionsRepositoryImpl(
             Either.Right(Unit)
         } catch (e: HttpException) {
             logger.e { "HTTP Error during deleteCollection: ${e.code}" }
-            when (e.code) {
-                401 -> Either.Left(ApiResponse.InvalidCredentials)
-                403 -> Either.Left(ApiResponse.Forbidden)
-                else -> Either.Left(ApiResponse.HttpError)
-            }
+            Either.Left(e.toApiResponse())
         } catch (e: IOException) {
             logger.e { "IO Error during deleteCollection: ${e.message}" }
             Either.Left(ApiResponse.IOException)
         } catch (e: Exception) {
+            if (e is CancellationException) throw e
             logger.e { "Unexpected error during deleteCollection: ${e.message}" }
             Either.Left(ApiResponse.HttpError)
         }
@@ -336,14 +318,11 @@ class CollectionsRepositoryImpl(
     private inline fun <T> guard(block: () -> T): Either<ApiResponse, T> = try {
         Either.Right(block())
     } catch (e: HttpException) {
-        when (e.code) {
-            401 -> Either.Left(ApiResponse.InvalidCredentials)
-            403 -> Either.Left(ApiResponse.Forbidden)
-            else -> Either.Left(ApiResponse.HttpError)
-        }
+        Either.Left(e.toApiResponse())
     } catch (e: IOException) {
         Either.Left(ApiResponse.IOException)
     } catch (e: Exception) {
+        if (e is CancellationException) throw e
         Either.Left(ApiResponse.HttpError)
     }
 
@@ -379,15 +358,12 @@ class CollectionsRepositoryImpl(
             Either.Right(collection)
         } catch (e: HttpException) {
             logger.e { "HTTP Error during updateCollection: ${e.code}" }
-            when (e.code) {
-                401 -> Either.Left(ApiResponse.InvalidCredentials)
-                403 -> Either.Left(ApiResponse.Forbidden)
-                else -> Either.Left(ApiResponse.HttpError)
-            }
+            Either.Left(e.toApiResponse())
         } catch (e: IOException) {
             logger.e { "IO Error during updateCollection: ${e.message}" }
             Either.Left(ApiResponse.IOException)
         } catch (e: Exception) {
+            if (e is CancellationException) throw e
             logger.e { "Unexpected error during updateCollection: ${e.message}" }
             Either.Left(ApiResponse.HttpError)
         }
@@ -523,15 +499,12 @@ class CollectionsRepositoryImpl(
             Either.Right(result)
         } catch (e: HttpException) {
             logger.e { "HTTP Error on a note call: ${e.code}" }
-            when (e.code) {
-                401 -> Either.Left(ApiResponse.InvalidCredentials)
-                403 -> Either.Left(ApiResponse.Forbidden)
-                else -> Either.Left(ApiResponse.HttpError)
-            }
+            Either.Left(e.toApiResponse())
         } catch (e: IOException) {
             logger.e { "IO Error on a note call: ${e.message}" }
             Either.Left(ApiResponse.IOException)
         } catch (e: Exception) {
+            if (e is CancellationException) throw e
             logger.e { "Unexpected error on a note call: ${e.message}" }
             Either.Left(ApiResponse.HttpError)
         }

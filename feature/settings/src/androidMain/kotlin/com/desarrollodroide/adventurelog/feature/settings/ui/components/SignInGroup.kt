@@ -6,8 +6,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -30,7 +33,7 @@ import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Email
-import top.yukonga.miuix.kmp.overlay.OverlayDialog
+import com.desarrollodroide.adventurelog.feature.ui.components.TopLevelDialog
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -156,7 +159,7 @@ fun SignInGroup(
 
     val activeEmail = selectedEmailForActions
     val canRemoveActive = activeEmail != null && !activeEmail.primary && emails.addresses.size > 1
-    OverlayDialog(
+    TopLevelDialog(
         show = activeEmail != null,
         title = activeEmail?.email ?: "邮箱操作",
         summary = "请选择要对该邮箱执行的操作",
@@ -212,7 +215,7 @@ fun SignInGroup(
         }
     }
 
-    OverlayDialog(
+    TopLevelDialog(
         show = pendingRemoval != null,
         title = "确定移除该邮箱地址吗？",
         summary = pendingRemoval?.let { "$it 将不再接收来自此服务器的邮件。" },
@@ -304,13 +307,18 @@ private fun AddEmailDialog(
     }
     val looksLikeAnAddress = address.contains('@') && address.substringAfter('@').contains('.')
 
-    OverlayDialog(
+    TopLevelDialog(
         show = show,
         title = "添加邮箱地址",
         summary = "添加后服务器将立即向该地址发送验证邮件。",
         onDismissRequest = { if (!isSaving) onDismiss() },
     ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .imePadding()
+                .verticalScroll(rememberScrollState()),
+        ) {
             TextField(
                 value = address,
                 onValueChange = { address = it.trim() },

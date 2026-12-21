@@ -17,6 +17,14 @@ fun localizeLocationMessage(raw: String?): String {
             "无法连接服务器，请检查网络连接。"
         text == "Your places could not be loaded. Please try again." ->
             "无法加载地点列表，请重试。"
+        text == "Failed to delete location. Please try again." ->
+            "删除失败，请稍后重试。"
+        text.startsWith("Failed to delete location with HTTP ") -> {
+            val status = text.removePrefix("Failed to delete location with HTTP ").trim().trimEnd('.')
+            "删除失败（HTTP $status），请稍后重试。"
+        }
+        text == "That place belongs to someone else, so it cannot be deleted from here." ->
+            "该地点属于其他用户，你无法删除。"
         text == "Nothing on this device can share an image." ->
             "当前设备不支持分享图片。"
         text.startsWith("Duplicated as \"") && text.endsWith("\"") -> {

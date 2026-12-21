@@ -20,7 +20,7 @@ import androidx.compose.ui.unit.dp
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.overlay.OverlayBottomSheet
+import com.desarrollodroide.adventurelog.feature.ui.components.TopLevelBottomSheet
 import top.yukonga.miuix.kmp.preference.RadioButtonLocation
 import top.yukonga.miuix.kmp.preference.RadioButtonPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -43,7 +43,7 @@ private data class ChoiceGroupBlock(
 )
 
 /**
- * HyperOS 风格底部单选面板（基于 Miuix 0.9.4 `OverlayBottomSheet` + `Card` + `RadioButtonPreference`）。
+ * HyperOS 风格底部单选面板（基于 Miuix 0.9.4 `TopLevelBottomSheet` + `Card` + `RadioButtonPreference`）。
  */
 @Composable
 fun SettingsChoiceSheet(
@@ -68,7 +68,7 @@ fun SettingsChoiceSheet(
         }
     }
 
-    OverlayBottomSheet(
+    TopLevelBottomSheet(
         show = show,
         modifier = modifier,
         title = title,

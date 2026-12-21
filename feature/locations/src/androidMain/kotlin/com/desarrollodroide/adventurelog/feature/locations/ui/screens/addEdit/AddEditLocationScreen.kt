@@ -75,7 +75,7 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.SmallTopAppBar
-import top.yukonga.miuix.kmp.basic.SnackbarHost
+import com.desarrollodroide.adventurelog.feature.ui.components.FloatingBottomBarSnackbarHost
 import top.yukonga.miuix.kmp.basic.SnackbarHostState
 import top.yukonga.miuix.kmp.basic.Surface
 import top.yukonga.miuix.kmp.basic.Text
@@ -372,7 +372,12 @@ fun AddEditLocationContent(
                 }
             }
         },
-        snackbarHost = { SnackbarHost(state = resolvedSnackbarState) },
+        snackbarHost = {
+            FloatingBottomBarSnackbarHost(
+                state = resolvedSnackbarState,
+                bottomBarClearance = 0.dp,
+            )
+        },
     ) { paddingValues ->
         ContentColumn(
             modifier = Modifier

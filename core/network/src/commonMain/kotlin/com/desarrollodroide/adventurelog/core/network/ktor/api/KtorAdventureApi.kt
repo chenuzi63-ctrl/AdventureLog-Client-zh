@@ -1,7 +1,9 @@
 package com.desarrollodroide.adventurelog.core.network.ktor.api
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
 import co.touchlab.kermit.Logger
 import com.desarrollodroide.adventurelog.core.model.Category
 import com.desarrollodroide.adventurelog.core.network.api.AdventureApi
@@ -34,6 +36,20 @@ import io.ktor.http.ContentType
 import io.ktor.http.contentType
 import io.ktor.http.isSuccess
 import kotlinx.serialization.json.Json
+
+private const val MAX_ERROR_DETAIL_LENGTH = 240
+
+/** Only a JSON string detail is user-facing; HTML error pages and other body shapes are discarded. */
+private fun safeErrorDetail(body: String, json: Json): String? {
+    val root = runCatching { json.parseToJsonElement(body) }.getOrNull() as? JsonObject ?: return null
+    val detail = (root["detail"] as? JsonPrimitive)
+        ?.takeIf { it.isString && it !is JsonNull }
+        ?.content
+        ?.trim()
+        ?.replace(Regex("\\s+"), " ")
+        ?.takeIf { it.isNotEmpty() && '<' !in it && '>' !in it }
+    return detail?.take(MAX_ERROR_DETAIL_LENGTH)
+}
 
 internal class KtorAdventureApi(
     private val httpClient: HttpClient,
@@ -508,9 +524,17 @@ internal class KtorAdventureApi(
         }
 
         if (!response.status.isSuccess()) {
+            val errorBody = try {
+                response.body<String>()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                ""
+            }
             throw HttpException(
-                response.status.value,
-                "Failed to delete location with status: ${response.status}"
+                code = response.status.value,
+                message = "Failed to delete location with HTTP ${response.status.value}",
+                detail = safeErrorDetail(errorBody, json),
             )
         }
     }

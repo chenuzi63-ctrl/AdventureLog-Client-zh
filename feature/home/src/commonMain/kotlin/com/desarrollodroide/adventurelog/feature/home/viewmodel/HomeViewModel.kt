@@ -306,5 +306,5 @@ internal fun dashboardErrorMessage(error: ApiResponse): String = when (error) {
     ApiResponse.IOException -> "网络连接不可用，且没有可用的离线快照。"
     ApiResponse.InvalidCredentials -> "登录状态已失效，请重新登录。"
     ApiResponse.Forbidden -> "当前账号没有查看首页的权限。"
-    ApiResponse.HttpError -> "首页暂时无法加载，请稍后重试。"
+    is ApiResponse.HttpError -> "首页暂时无法加载，请稍后重试。"
 }
