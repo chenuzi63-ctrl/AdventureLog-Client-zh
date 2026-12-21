@@ -191,7 +191,7 @@ class WorldViewModelTest {
     )
 
     @Test
-    fun loadsFootprintSummaryAndTheFourSections() = runTest(dispatcher) {
+    fun loadsSummaryAndDefaultSectionThenLazyLoadsAndCachesOtherSections() = runTest(dispatcher) {
         val repo = FakeFootprintRepository()
         val vm = viewModel(repo)
         advanceUntilIdle()
@@ -201,32 +201,44 @@ class WorldViewModelTest {
         assertEquals(34, state.summary?.provincesTotal)
         assertEquals(5, state.summary?.citiesCount)
         assertEquals(8, state.summary?.districtsCount)
-        assertEquals(1, state.summary?.scenic5aCount)
-        assertEquals(1, state.summary?.scenic4aCount)
-        assertEquals(1, state.summary?.railLinesCount)
-        assertEquals(1, state.summary?.nationalRoadsCount)
-
         assertEquals(4, state.scenicSpots.size)
-        assertEquals(2, state.railLines.size)
-        assertEquals(2, state.nationalRoads.size)
-        assertEquals(14, state.annualReport?.travelDays)
-
+        assertTrue(state.railLines.isEmpty())
+        assertTrue(state.nationalRoads.isEmpty())
+        assertNull(state.annualReport)
         assertEquals(Triple<String?, String?, Boolean?>(null, null, null), repo.scenicCalls.single())
-        assertEquals(listOf("rail_line", "national_road"), repo.transportKinds)
-        assertEquals<List<Int?>>(listOf(2026), repo.annualYears)
-        assertEquals(2026, state.reportYear)
-        assertEquals(2026, state.currentYear)
+        assertTrue(repo.transportKinds.isEmpty())
+        assertTrue(repo.annualYears.isEmpty())
 
-        assertFalse(state.summaryLoading)
-        assertFalse(state.scenicLoading)
-        assertFalse(state.railLoading)
-        assertFalse(state.nationalRoadsLoading)
-        assertFalse(state.annualLoading)
-        assertNull(state.summaryError)
-        assertNull(state.scenicError)
-        assertNull(state.railError)
-        assertNull(state.nationalRoadsError)
-        assertNull(state.annualError)
+        vm.onSectionSelected(FootprintSection.RAIL)
+        advanceUntilIdle()
+        assertEquals(2, vm.uiState.value.railLines.size)
+        assertEquals(listOf("rail_line"), repo.transportKinds)
+
+        vm.onSectionSelected(FootprintSection.ROAD)
+        advanceUntilIdle()
+        assertEquals(2, vm.uiState.value.nationalRoads.size)
+        assertEquals(listOf("rail_line", "national_road"), repo.transportKinds)
+
+        vm.onSectionSelected(FootprintSection.ANNUAL)
+        advanceUntilIdle()
+        assertEquals(14, vm.uiState.value.annualReport?.travelDays)
+        assertEquals<List<Int?>>(listOf(2026), repo.annualYears)
+
+        vm.onSectionSelected(FootprintSection.RAIL)
+        advanceUntilIdle()
+        assertEquals(listOf("rail_line", "national_road"), repo.transportKinds)
+
+        val current = vm.uiState.value
+        assertFalse(current.summaryLoading)
+        assertFalse(current.scenicLoading)
+        assertFalse(current.railLoading)
+        assertFalse(current.nationalRoadsLoading)
+        assertFalse(current.annualLoading)
+        assertNull(current.summaryError)
+        assertNull(current.scenicError)
+        assertNull(current.railError)
+        assertNull(current.nationalRoadsError)
+        assertNull(current.annualError)
     }
 
     @Test
@@ -272,6 +284,7 @@ class WorldViewModelTest {
         assertEquals(FootprintSection.ROAD, vm.uiState.value.selectedSection)
         vm.onSectionSelected(FootprintSection.ANNUAL)
         assertEquals(FootprintSection.ANNUAL, vm.uiState.value.selectedSection)
+        advanceUntilIdle()
     }
 
     @Test
@@ -337,6 +350,10 @@ class WorldViewModelTest {
         val repo = FakeFootprintRepository()
         val vm = viewModel(repo)
         advanceUntilIdle()
+        vm.onSectionSelected(FootprintSection.RAIL)
+        advanceUntilIdle()
+        vm.onSectionSelected(FootprintSection.ROAD)
+        advanceUntilIdle()
         val rail = vm.uiState.value.railLines.first { it.code == "HSR_CHENGYU" }
         val road = vm.uiState.value.nationalRoads.first { it.code == "G317" }
         assertFalse(rail.checkedIn)
@@ -377,6 +394,8 @@ class WorldViewModelTest {
     fun switchingYearsReloadsTheAnnualReport() = runTest(dispatcher) {
         val repo = FakeFootprintRepository()
         val vm = viewModel(repo, year = 2026)
+        advanceUntilIdle()
+        vm.onSectionSelected(FootprintSection.ANNUAL)
         advanceUntilIdle()
         assertEquals(2026, vm.uiState.value.reportYear)
         assertEquals(2026, vm.uiState.value.annualReport?.year)
@@ -440,26 +459,22 @@ class WorldViewModelTest {
     }
 
     @Test
-    fun refreshReloadsEverySection() = runTest(dispatcher) {
+    fun refreshReloadsOnlyOverviewAndCurrentSection() = runTest(dispatcher) {
         val repo = FakeFootprintRepository()
         val vm = viewModel(repo)
         advanceUntilIdle()
         val scenicCallsAfterInit = repo.scenicCalls.size
-        val annualYearsAfterInit = repo.annualYears.size
 
         vm.onRefresh()
         advanceUntilIdle()
 
         assertFalse(vm.uiState.value.isRefreshing)
         assertEquals(scenicCallsAfterInit + 1, repo.scenicCalls.size)
-        assertEquals(annualYearsAfterInit + 1, repo.annualYears.size)
-        assertEquals(
-            listOf("rail_line", "national_road", "rail_line", "national_road"),
-            repo.transportKinds,
-        )
+        assertTrue(repo.annualYears.isEmpty())
+        assertTrue(repo.transportKinds.isEmpty())
         assertEquals(4, vm.uiState.value.scenicSpots.size)
-        assertEquals(2, vm.uiState.value.railLines.size)
-        assertEquals(2, vm.uiState.value.nationalRoads.size)
+        assertTrue(vm.uiState.value.railLines.isEmpty())
+        assertTrue(vm.uiState.value.nationalRoads.isEmpty())
     }
 
     @Test

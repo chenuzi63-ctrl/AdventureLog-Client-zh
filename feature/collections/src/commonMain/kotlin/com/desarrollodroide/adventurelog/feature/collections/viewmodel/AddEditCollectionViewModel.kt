@@ -34,6 +34,8 @@ class AddEditCollectionViewModel(
     private val updateCollectionUseCase: UpdateCollectionUseCase
 ) : ViewModel() {
     
+    private var saveInProgress = false
+
     private val _uiState = MutableStateFlow(AddEditCollectionUiState())
     val uiState: StateFlow<AddEditCollectionUiState> = _uiState.asStateFlow()
     
@@ -72,8 +74,10 @@ class AddEditCollectionViewModel(
     }
     
     fun saveCollection(formData: CollectionFormData) {
+        if (saveInProgress) return
+        saveInProgress = true
+        _uiState.value = _uiState.value.copy(isSaving = true, errorMessage = null)
         viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(isSaving = true, errorMessage = null)
             try {
                 val result = if (collectionId != null) {
                     // Update existing collection
@@ -116,8 +120,13 @@ class AddEditCollectionViewModel(
                 if (e is CancellationException) throw e
                 _uiState.value = _uiState.value.copy(
                     isSaving = false,
-                    errorMessage = e.message ?: "Failed to save collection"
+                    errorMessage = e.message ?: "保存行程失败，请稍后重试。"
                 )
+            } finally {
+                saveInProgress = false
+                if (_uiState.value.isSaving) {
+                    _uiState.value = _uiState.value.copy(isSaving = false)
+                }
             }
         }
     }

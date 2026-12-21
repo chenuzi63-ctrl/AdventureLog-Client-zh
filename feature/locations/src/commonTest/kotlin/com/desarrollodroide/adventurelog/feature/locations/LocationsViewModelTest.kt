@@ -383,7 +383,7 @@ class LocationsViewModelTest {
         vm.shareLocation(place)
         testScheduler.advanceUntilIdle()
 
-        assertEquals("Nothing on this device can share an image.", vm.actionMessage.value)
+        assertEquals("当前设备没有可分享图片的应用。", vm.actionMessage.value)
     }
 
     @Test
@@ -438,7 +438,7 @@ class LocationsViewModelTest {
         vm.duplicateLocation(place)
         testScheduler.advanceUntilIdle()
 
-        assertEquals("Duplicated as \"Copy of Prado\"", vm.actionMessage.value)
+        assertEquals("已创建副本「Copy of Prado」", vm.actionMessage.value)
         assertNull(vm.busyLocationId.value)
     }
 
@@ -602,9 +602,14 @@ class LocationsViewModelTest {
             ready.tags
         )
 
-        // Opened again after a place got a new tag: the sheet reads the library again, and the
-        // tags it had stay on show meanwhile.
+        // Opening the sheet again inside the cooldown reuses the snapshot.
         vm.loadTags()
+        assertTrue(vm.tags.value is LocationsViewModel.TagsState.Ready)
+        testScheduler.advanceUntilIdle()
+        assertEquals(1, allCalls)
+
+        // An explicit refresh bypasses the cooldown and picks up tags added since the last read.
+        vm.refresh()
         assertTrue(vm.tags.value is LocationsViewModel.TagsState.Ready)
         testScheduler.advanceUntilIdle()
 

@@ -14,6 +14,7 @@ import com.desarrollodroide.adventurelog.core.model.UltraSlimCollection
 import com.desarrollodroide.adventurelog.core.model.SortDirection
 import com.desarrollodroide.adventurelog.feature.collections.model.CollectionSortOptions
 import com.desarrollodroide.adventurelog.feature.collections.model.CollectionSortField
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -479,14 +480,25 @@ class CollectionsViewModel(
     }
 
     fun deleteCollection(collectionId: String) {
+        if (_deleteState.value is DeleteState.Loading) return
+        _deleteState.value = DeleteState.Loading
         viewModelScope.launch {
-            _deleteState.value = DeleteState.Loading
-            when (val result = deleteCollectionUseCase(collectionId)) {
-                is Either.Left -> {
-                    _deleteState.value = DeleteState.Error(result.value)
+            try {
+                when (val result = deleteCollectionUseCase(collectionId)) {
+                    is Either.Left -> {
+                        _deleteState.value = DeleteState.Error(result.value)
+                    }
+                    is Either.Right -> {
+                        _deleteState.value = DeleteState.Success(collectionId)
+                    }
                 }
-                is Either.Right -> {
-                    _deleteState.value = DeleteState.Success(collectionId)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _deleteState.value = DeleteState.Error(e.message ?: "删除行程失败，请稍后重试。")
+            } finally {
+                if (_deleteState.value is DeleteState.Loading) {
+                    _deleteState.value = DeleteState.Idle
                 }
             }
         }

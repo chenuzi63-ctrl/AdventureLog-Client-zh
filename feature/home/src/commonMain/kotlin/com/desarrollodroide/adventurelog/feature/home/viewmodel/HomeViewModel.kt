@@ -148,7 +148,15 @@ class HomeViewModel(
                             ?.let { it.totalLocations == null } == true,
                         isWeatherLoading = loadedDashboard.nextTrip != null && !reuseWeather,
                     )
-                    val locations = (getLocationsUseCase.getAllLocations() as? Either.Right)?.value
+                    val needsLocationCount = loadedDashboard.footprintSummary?.totalLocations == null
+                    val needsWeatherCoordinates = !reuseWeather &&
+                        loadedDashboard.nextTrip != null &&
+                        loadedDashboard.nextTrip.weatherQueryOrNull()?.adcode == null
+                    val locations = if (needsLocationCount || needsWeatherCoordinates) {
+                        (getLocationsUseCase.getAllLocations() as? Either.Right)?.value
+                    } else {
+                        null
+                    }
                     _uiState.update { current ->
                         if (current is HomeUiState.Success && current.dashboard.nextTrip?.tripId == loadedDashboard.nextTrip?.tripId) {
                             current.copy(
@@ -158,7 +166,10 @@ class HomeViewModel(
                         } else current
                     }
                     if (!reuseWeather) {
-                        startWeatherLoad(loadedDashboard.nextTrip, locations.orEmpty())
+                        startWeatherLoad(
+                            loadedDashboard.nextTrip,
+                            if (needsLocationCount || needsWeatherCoordinates) locations.orEmpty() else null,
+                        )
                     }
                 }
             }

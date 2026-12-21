@@ -15,8 +15,8 @@ import com.desarrollodroide.adventurelog.feature.world.ui.state.FootprintSection
 import com.desarrollodroide.adventurelog.feature.world.ui.state.ScenicFilter
 import com.desarrollodroide.adventurelog.feature.world.ui.state.WorldUiState
 import kotlin.time.Clock
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -39,6 +39,16 @@ class WorldViewModel(
 ) : ViewModel() {
 
     private val thisYear: Int = currentYearProvider()
+    private val loadedSections = mutableSetOf<FootprintSection>()
+    private var scenicLoadedFilter: ScenicFilter? = null
+    private var scenicRequestedFilter: ScenicFilter? = null
+    private var annualLoadedYear: Int? = null
+    private var annualRequestedYear: Int? = null
+    private var summaryJob: Job? = null
+    private var scenicJob: Job? = null
+    private var railJob: Job? = null
+    private var roadJob: Job? = null
+    private var annualJob: Job? = null
 
     private val _uiState = MutableStateFlow(
         WorldUiState(
@@ -50,14 +60,29 @@ class WorldViewModel(
 
     init {
         loadSummary()
-        loadScenic()
-        loadTransportLines(FootprintKind.RAIL_LINE)
-        loadTransportLines(FootprintKind.NATIONAL_ROAD)
-        loadAnnualReport()
+        loadSectionIfNeeded(_uiState.value.selectedSection)
     }
 
     fun onSectionSelected(section: FootprintSection) {
         _uiState.update { it.copy(selectedSection = section) }
+        loadSectionIfNeeded(section)
+    }
+
+    private fun loadSectionIfNeeded(section: FootprintSection) {
+        when (section) {
+            FootprintSection.SCENIC -> {
+                if (scenicLoadedFilter != _uiState.value.scenicFilter) loadScenic()
+            }
+            FootprintSection.RAIL -> if (section !in loadedSections) {
+                loadTransportLines(FootprintKind.RAIL_LINE)
+            }
+            FootprintSection.ROAD -> if (section !in loadedSections) {
+                loadTransportLines(FootprintKind.NATIONAL_ROAD)
+            }
+            FootprintSection.ANNUAL -> if (annualLoadedYear != _uiState.value.reportYear) {
+                loadAnnualReport()
+            }
+        }
     }
 
     /** 点击顶部总览卡：回到景区「全部」视图。 */
@@ -116,81 +141,19 @@ class WorldViewModel(
 
     fun onRefresh() {
         if (_uiState.value.isRefreshing) return
+        _uiState.update { it.copy(isRefreshing = true, notice = null) }
+        val jobs = listOf(
+            loadSummary(),
+            when (_uiState.value.selectedSection) {
+                FootprintSection.SCENIC -> loadScenic()
+                FootprintSection.RAIL -> loadTransportLines(FootprintKind.RAIL_LINE)
+                FootprintSection.ROAD -> loadTransportLines(FootprintKind.NATIONAL_ROAD)
+                FootprintSection.ANNUAL -> loadAnnualReport()
+            },
+        )
         viewModelScope.launch {
-            _uiState.update { it.copy(isRefreshing = true, notice = null) }
-            val filter = _uiState.value.scenicFilter
-            val year = _uiState.value.reportYear
             try {
-                coroutineScope {
-                    val summaryDeferred = async { chinaRepository.getFootprintSummary() }
-                    val scenicDeferred = async {
-                        chinaRepository.getScenicFootprints(
-                            level = filter.level,
-                            province = null,
-                            checkedIn = filter.checkedIn,
-                        )
-                    }
-                    val railDeferred = async { chinaRepository.getTransportFootprints(FootprintKind.RAIL_LINE) }
-                    val roadDeferred = async { chinaRepository.getTransportFootprints(FootprintKind.NATIONAL_ROAD) }
-                    val annualDeferred = async { chinaRepository.getAnnualFootprintReport(year) }
-
-                    when (val summary = summaryDeferred.await()) {
-                        is Either.Right -> _uiState.update {
-                            it.copy(summary = summary.value, summaryLoading = false, summaryError = null)
-                        }
-                        is Either.Left -> _uiState.update {
-                            it.copy(summaryLoading = false, summaryError = summary.value.userMessage())
-                        }
-                    }
-                    when (val scenic = scenicDeferred.await()) {
-                        is Either.Right -> if (_uiState.value.scenicFilter == filter) {
-                            _uiState.update {
-                                it.copy(
-                                    scenicSpots = scenic.value.filter { spot -> filter.matches(spot) },
-                                    scenicLoading = false,
-                                    scenicError = null,
-                                )
-                            }
-                        }
-                        is Either.Left -> if (_uiState.value.scenicFilter == filter) {
-                            _uiState.update {
-                                it.copy(scenicLoading = false, scenicError = scenic.value.userMessage())
-                            }
-                        }
-                    }
-                    when (val rail = railDeferred.await()) {
-                        is Either.Right -> _uiState.update {
-                            it.copy(railLines = rail.value, railLoading = false, railError = null)
-                        }
-                        is Either.Left -> _uiState.update {
-                            it.copy(railLoading = false, railError = rail.value.userMessage())
-                        }
-                    }
-                    when (val road = roadDeferred.await()) {
-                        is Either.Right -> _uiState.update {
-                            it.copy(
-                                nationalRoads = road.value,
-                                nationalRoadsLoading = false,
-                                nationalRoadsError = null,
-                            )
-                        }
-                        is Either.Left -> _uiState.update {
-                            it.copy(nationalRoadsLoading = false, nationalRoadsError = road.value.userMessage())
-                        }
-                    }
-                    when (val annual = annualDeferred.await()) {
-                        is Either.Right -> if (_uiState.value.reportYear == year) {
-                            _uiState.update {
-                                it.copy(annualReport = annual.value, annualLoading = false, annualError = null)
-                            }
-                        }
-                        is Either.Left -> if (_uiState.value.reportYear == year) {
-                            _uiState.update {
-                                it.copy(annualLoading = false, annualError = annual.value.userMessage())
-                            }
-                        }
-                    }
-                }
+                jobs.joinAll()
             } finally {
                 _uiState.update { it.copy(isRefreshing = false) }
             }
@@ -396,8 +359,9 @@ class WorldViewModel(
 
     // ── 数据加载 ──
 
-    private fun loadSummary() {
-        viewModelScope.launch {
+    private fun loadSummary(): Job {
+        summaryJob?.takeIf { it.isActive }?.let { return it }
+        return viewModelScope.launch {
             _uiState.update { it.copy(summaryLoading = true, summaryError = null) }
             when (val result = chinaRepository.getFootprintSummary()) {
                 is Either.Right -> _uiState.update {
@@ -407,12 +371,15 @@ class WorldViewModel(
                     it.copy(summaryLoading = false, summaryError = result.value.userMessage())
                 }
             }
-        }
+        }.also { summaryJob = it }
     }
 
-    private fun loadScenic() {
+    private fun loadScenic(): Job {
         val filter = _uiState.value.scenicFilter
-        viewModelScope.launch {
+        scenicJob?.takeIf { it.isActive && scenicRequestedFilter == filter }?.let { return it }
+        scenicJob?.cancel()
+        scenicRequestedFilter = filter
+        return viewModelScope.launch {
             _uiState.update { it.copy(scenicLoading = true, scenicError = null) }
             when (
                 val result = chinaRepository.getScenicFootprints(
@@ -422,6 +389,7 @@ class WorldViewModel(
                 )
             ) {
                 is Either.Right -> if (_uiState.value.scenicFilter == filter) {
+                    scenicLoadedFilter = filter
                     _uiState.update {
                         it.copy(
                             scenicSpots = result.value.filter { spot -> filter.matches(spot) },
@@ -436,11 +404,13 @@ class WorldViewModel(
                     }
                 }
             }
-        }
+        }.also { scenicJob = it }
     }
 
-    private fun loadTransportLines(kind: String) {
-        viewModelScope.launch {
+    private fun loadTransportLines(kind: String): Job {
+        val activeJob = if (kind == FootprintKind.RAIL_LINE) railJob else roadJob
+        activeJob?.takeIf { it.isActive }?.let { return it }
+        return viewModelScope.launch {
             if (kind == FootprintKind.RAIL_LINE) {
                 _uiState.update { it.copy(railLoading = true, railError = null) }
             } else {
@@ -448,8 +418,10 @@ class WorldViewModel(
             }
             when (val result = chinaRepository.getTransportFootprints(kind)) {
                 is Either.Right -> if (kind == FootprintKind.RAIL_LINE) {
+                    loadedSections += FootprintSection.RAIL
                     _uiState.update { it.copy(railLines = result.value, railLoading = false, railError = null) }
                 } else {
+                    loadedSections += FootprintSection.ROAD
                     _uiState.update {
                         it.copy(nationalRoads = result.value, nationalRoadsLoading = false, nationalRoadsError = null)
                     }
@@ -462,15 +434,19 @@ class WorldViewModel(
                     }
                 }
             }
-        }
+        }.also { if (kind == FootprintKind.RAIL_LINE) railJob = it else roadJob = it }
     }
 
-    private fun loadAnnualReport() {
+    private fun loadAnnualReport(): Job {
         val year = _uiState.value.reportYear
-        viewModelScope.launch {
+        annualJob?.takeIf { it.isActive && annualRequestedYear == year }?.let { return it }
+        annualJob?.cancel()
+        annualRequestedYear = year
+        return viewModelScope.launch {
             _uiState.update { it.copy(annualLoading = true, annualError = null) }
             when (val result = chinaRepository.getAnnualFootprintReport(year)) {
                 is Either.Right -> if (_uiState.value.reportYear == year) {
+                    annualLoadedYear = year
                     _uiState.update {
                         it.copy(annualReport = result.value, annualLoading = false, annualError = null)
                     }
@@ -481,7 +457,7 @@ class WorldViewModel(
                     }
                 }
             }
-        }
+        }.also { annualJob = it }
     }
 
     private fun ApiResponse.userMessage(): String = when (this) {

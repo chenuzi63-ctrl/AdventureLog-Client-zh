@@ -9,19 +9,24 @@ import com.desarrollodroide.adventurelog.core.domain.repository.ChinaRepository
 import com.desarrollodroide.adventurelog.core.domain.usecase.CreateTransportationUseCase
 import com.desarrollodroide.adventurelog.core.domain.usecase.UpdateTransportationUseCase
 import com.desarrollodroide.adventurelog.core.domain.usecase.GetTransportationUseCase
+import com.desarrollodroide.adventurelog.core.domain.usecase.UploadImageUseCase
 import com.desarrollodroide.adventurelog.core.domain.usecase.SearchLocationsUseCase
 import com.desarrollodroide.adventurelog.core.model.ChinaTripExtData
 import com.desarrollodroide.adventurelog.core.model.ChinaTripExtKind
 import com.desarrollodroide.adventurelog.core.model.GeocodeSearchResult
 import com.desarrollodroide.adventurelog.core.model.Transportation
 import com.desarrollodroide.adventurelog.feature.collections.ui.screens.addEditTransportation.data.TransportationFormData
+import com.desarrollodroide.adventurelog.feature.ui.data.ImageFormData
 import com.desarrollodroide.adventurelog.feature.ui.data.ImageType
+import com.desarrollodroide.adventurelog.feature.ui.util.ImageBytesProvider
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import org.koin.mp.KoinPlatformTools
 
 data class AddEditTransportationUiState(
     val isLoading: Boolean = false,
@@ -54,6 +59,17 @@ class AddEditTransportationViewModel(
     
     private val _uiState = MutableStateFlow(AddEditTransportationUiState())
     val uiState: StateFlow<AddEditTransportationUiState> = _uiState.asStateFlow()
+
+    private var isSavingTransportation = false
+    private val uploadedImageUris = mutableSetOf<String>()
+
+    // Kept lazy so existing Koin definitions and lightweight ViewModel tests stay source-compatible.
+    private val uploadImageUseCase: UploadImageUseCase by lazy {
+        KoinPlatformTools.defaultContext().get().get()
+    }
+    private val imageBytesProvider: ImageBytesProvider by lazy {
+        KoinPlatformTools.defaultContext().get().get()
+    }
     
     init {
         if (transportationId != null) {
@@ -125,19 +141,15 @@ class AddEditTransportationViewModel(
             _uiState.value = _uiState.value.copy(errorMessage = "到达时间不能早于出发时间。")
             return
         }
+        if (isSavingTransportation) return
+        isSavingTransportation = true
+        _uiState.value = _uiState.value.copy(isLoading = true, errorMessage = null)
         viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(isLoading = true, errorMessage = null)
-            
+            try {
             // Convert ImageFormData to List<String> (only URLs)
             val imageUrls = formData.images
                 .filter { it.type == ImageType.URL }
                 .map { it.uri }
-            
-            if (formData.images.any { it.type == ImageType.LOCAL_FILE }) {
-                _uiState.value = _uiState.value.copy(
-                    errorMessage = "提示：暂不支持本地上传图片，仅保存图片链接。"
-                )
-            }
             
             val codeToSave = if (formData.chinaMode.showsCode) formData.flightNumber.trim() else ""
             val result = if (transportationId != null) {
@@ -221,12 +233,57 @@ class AddEditTransportationViewModel(
                             }
                         }
                     }
-                    _uiState.value = _uiState.value.copy(
-                        isLoading = false,
-                        isSaved = true
-                    )
+                    uploadLocalImages(savedTransportation.id, formData.images)
                 }
             }
+            } finally {
+                isSavingTransportation = false
+                if (_uiState.value.isLoading) {
+                    _uiState.value = _uiState.value.copy(isLoading = false)
+                }
+            }
+        }
+    }
+
+    /** Upload only newly added local photos; a retry never duplicates the ones already accepted. */
+    private suspend fun uploadLocalImages(transportationId: String, images: List<ImageFormData>) {
+        val pendingImages = images.filter {
+            it.type == ImageType.LOCAL_FILE && it.serverId == null && it.uri !in uploadedImageUris
+        }
+        var failedUploads = 0
+
+        for (image in pendingImages) {
+            try {
+                val bytes = imageBytesProvider.getImageBytes(image.uri)
+                val fileName = imageBytesProvider.getFileName(image.uri)
+                val result = bytes?.let {
+                    uploadImageUseCase(
+                        contentType = "transportation",
+                        objectId = transportationId,
+                        imageBytes = it,
+                        fileName = fileName,
+                    )
+                }
+                if (result is Either.Right) {
+                    uploadedImageUris += image.uri
+                } else {
+                    failedUploads++
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                failedUploads++
+            }
+        }
+
+        _uiState.value = if (failedUploads == 0) {
+            _uiState.value.copy(isLoading = false, isSaved = true, errorMessage = null)
+        } else {
+            _uiState.value.copy(
+                isLoading = false,
+                isSaved = false,
+                errorMessage = "交通已保存，但有 $failedUploads 张图片上传失败；已成功的图片不会重复上传，请重试。",
+            )
         }
     }
     

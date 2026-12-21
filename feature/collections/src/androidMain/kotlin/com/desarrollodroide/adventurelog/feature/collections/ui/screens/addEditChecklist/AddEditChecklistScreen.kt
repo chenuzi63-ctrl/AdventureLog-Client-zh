@@ -94,7 +94,10 @@ fun AddEditChecklistScreen(
         val colors = MiuixTheme.colorScheme
         Scaffold(
             modifier = modifier.fillMaxSize(),
-            snackbarHost = { FloatingBottomBarSnackbarHost(state = snackbarHostState) },
+            snackbarHost = { FloatingBottomBarSnackbarHost(
+                state = snackbarHostState,
+                bottomBarClearance = 16.dp,
+            ) },
             containerColor = colors.surface,
             contentWindowInsets = WindowInsets(0),
         ) {

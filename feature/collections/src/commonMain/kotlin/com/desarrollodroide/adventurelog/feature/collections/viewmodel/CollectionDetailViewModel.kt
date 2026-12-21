@@ -30,6 +30,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.flow.SharingStarted
 import com.desarrollodroide.adventurelog.core.domain.repository.ChinaRepository
 import com.desarrollodroide.adventurelog.core.domain.usecase.DeleteChecklistUseCase
@@ -67,6 +69,9 @@ import kotlinx.coroutines.supervisorScope
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
+
+private const val EXT_CACHE_TTL_MS = 60_000L
+private const val EXT_MAX_CONCURRENCY = 3
 
 data class CollectionDetailUiState(
     val collection: Collection? = null,
@@ -239,6 +244,10 @@ class CollectionDetailViewModel(
     private var weatherJob: Job? = null
     private var extJob: Job? = null
     private var budgetJob: Job? = null
+    private var budgetLoadingTripId: String? = null
+    private var budgetLoadedTripId: String? = null
+    private val extFetchedAt = mutableMapOf<String, Long>()
+    private val extInFlight = mutableSetOf<String>()
 
     /**
      * Whether an itinerary call is in flight. Separate from [_deleteState] because these are the
@@ -346,7 +355,6 @@ class CollectionDetailViewModel(
                                     isOfflineFallback = true,
                                 )
                             }
-                            loadBudget(collectionId)
                         } else {
                             _uiState.update { currentState ->
                                 currentState.copy(
@@ -365,6 +373,11 @@ class CollectionDetailViewModel(
                         val tripChanged = activeTripId != loaded.id
                         activeTripId = loaded.id
                         if (tripChanged) {
+                            extJob?.cancel()
+                            extJob = null
+                            extFetchedAt.clear()
+                            extInFlight.clear()
+                            budgetLoadedTripId = null
                             _chinaExts.value = CollectionChinaExtMap()
                             _budgetState.value = CollectionBudgetUiState()
                             _weatherState.value = CollectionWeatherUiState()
@@ -379,7 +392,9 @@ class CollectionDetailViewModel(
                         }
                         loadChinaTripExtensions(loaded)
                         loadDestinationWeather(loaded)
-                        loadBudget(loaded.id)
+                        if (_selectedTab.value == CollectionTab.BUDGET) {
+                            loadBudget(loaded.id, force = false)
+                        }
                     }
                 }
             } finally {
@@ -516,45 +531,95 @@ class CollectionDetailViewModel(
     }
 
     fun onTabSelected(tab: CollectionTab) {
+        if (_selectedTab.value == tab) return
         _selectedTab.value = tab
+        if (tab == CollectionTab.BUDGET) loadBudget(force = false)
     }
 
     // ── F2 批量加载行程条目的中国化扩展信息（非阻塞，兼容无扩展历史数据） ──
 
     private fun loadChinaTripExtensions(collection: Collection) {
         val repo = chinaRepository ?: return
-        extJob?.cancel()
+        if (extJob?.isActive == true) return
+
+        val now = currentTimeMillis()
+        fun needsLoad(kind: ChinaTripExtKind, id: String): Boolean {
+            val key = "${kind.name}:$id"
+            val fetchedAt = extFetchedAt[key]
+            return key !in extInFlight &&
+                (fetchedAt == null || (now - fetchedAt) !in 0..EXT_CACHE_TTL_MS)
+        }
+
+        val transportIds = collection.transportations.map { it.id }
+            .filter { needsLoad(ChinaTripExtKind.TRANSPORTATION, it) }
+        val lodgingIds = collection.lodging.map { it.id }
+            .filter { needsLoad(ChinaTripExtKind.LODGING, it) }
+        val locationIds = collection.locations.map { it.id }
+            .filter { needsLoad(ChinaTripExtKind.LOCATION, it) }
+        if (transportIds.isEmpty() && lodgingIds.isEmpty() && locationIds.isEmpty()) return
+
+        val allKeys = transportIds.map { "${ChinaTripExtKind.TRANSPORTATION.name}:$it" } +
+            lodgingIds.map { "${ChinaTripExtKind.LODGING.name}:$it" } +
+            locationIds.map { "${ChinaTripExtKind.LOCATION.name}:$it" }
+        extInFlight += allKeys
+
         extJob = viewModelScope.launch {
             supervisorScope {
-                val transportDeferred = collection.transportations.map { item ->
+                val concurrency = Semaphore(EXT_MAX_CONCURRENCY)
+                val transportDeferred = transportIds.map { id ->
                     async {
-                        val ext = (repo.getTripExt(ChinaTripExtKind.TRANSPORTATION, item.id) as? Either.Right)
-                            ?.value?.data as? ChinaTripExtData.Transportation
-                        ext?.takeIf { it.hasDisplayableFields() }?.let { item.id to it }
+                        val key = "${ChinaTripExtKind.TRANSPORTATION.name}:$id"
+                        try {
+                            val result = concurrency.withPermit {
+                                repo.getTripExt(ChinaTripExtKind.TRANSPORTATION, id)
+                            }
+                            if (result is Either.Right) extFetchedAt[key] = currentTimeMillis()
+                            ((result as? Either.Right)?.value?.data as? ChinaTripExtData.Transportation)
+                                ?.takeIf { it.hasDisplayableFields() }?.let { id to it }
+                        } finally {
+                            extInFlight.remove(key)
+                        }
                     }
                 }
-                val lodgingDeferred = collection.lodging.map { item ->
+                val lodgingDeferred = lodgingIds.map { id ->
                     async {
-                        val ext = (repo.getTripExt(ChinaTripExtKind.LODGING, item.id) as? Either.Right)
-                            ?.value?.data as? ChinaTripExtData.Lodging
-                        ext?.takeIf { it.hasDisplayableFields() }?.let { item.id to it }
+                        val key = "${ChinaTripExtKind.LODGING.name}:$id"
+                        try {
+                            val result = concurrency.withPermit {
+                                repo.getTripExt(ChinaTripExtKind.LODGING, id)
+                            }
+                            if (result is Either.Right) extFetchedAt[key] = currentTimeMillis()
+                            ((result as? Either.Right)?.value?.data as? ChinaTripExtData.Lodging)
+                                ?.takeIf { it.hasDisplayableFields() }?.let { id to it }
+                        } finally {
+                            extInFlight.remove(key)
+                        }
                     }
                 }
-                val locationDeferred = collection.locations.map { item ->
+                val locationDeferred = locationIds.map { id ->
                     async {
-                        val ext = (repo.getTripExt(ChinaTripExtKind.LOCATION, item.id) as? Either.Right)
-                            ?.value?.data as? ChinaTripExtData.Location
-                        ext?.takeIf { it.hasDisplayableFields() }?.let { item.id to it }
+                        val key = "${ChinaTripExtKind.LOCATION.name}:$id"
+                        try {
+                            val result = concurrency.withPermit {
+                                repo.getTripExt(ChinaTripExtKind.LOCATION, id)
+                            }
+                            if (result is Either.Right) extFetchedAt[key] = currentTimeMillis()
+                            ((result as? Either.Right)?.value?.data as? ChinaTripExtData.Location)
+                                ?.takeIf { it.hasDisplayableFields() }?.let { id to it }
+                        } finally {
+                            extInFlight.remove(key)
+                        }
                     }
                 }
                 val transportMap = transportDeferred.awaitAll().filterNotNull().toMap()
                 val lodgingMap = lodgingDeferred.awaitAll().filterNotNull().toMap()
                 val locationMap = locationDeferred.awaitAll().filterNotNull().toMap()
                 if (activeTripId == collection.id) {
+                    val current = _chinaExts.value
                     _chinaExts.value = CollectionChinaExtMap(
-                        transportations = transportMap,
-                        lodging = lodgingMap,
-                        locations = locationMap,
+                        transportations = current.transportations - transportIds + transportMap,
+                        lodging = current.lodging - lodgingIds + lodgingMap,
+                        locations = current.locations - locationIds + locationMap,
                     )
                 }
             }
@@ -636,10 +701,13 @@ class CollectionDetailViewModel(
 
     // ── F4 旅行预算与费用增删改（整数分 Long，实时刷新汇总） ──
 
-    fun loadBudget(tripId: String? = _uiState.value.collection?.id) {
+    fun loadBudget(tripId: String? = _uiState.value.collection?.id, force: Boolean = true) {
         val id = tripId?.takeIf { it.isNotBlank() } ?: return
         val repo = chinaRepository ?: return
+        if (!force && budgetLoadedTripId == id) return
+        if (budgetJob?.isActive == true && budgetLoadingTripId == id) return
         budgetJob?.cancel()
+        budgetLoadingTripId = id
         _budgetState.update { it.copy(isLoading = true, errorMessage = null) }
         budgetJob = viewModelScope.launch {
             val budgetProbe = ChinaRepositoryImpl.tripBudgetCacheKey(id)?.let { snapshotCache?.probe(it) }
@@ -662,6 +730,9 @@ class CollectionDetailViewModel(
                     (expensesResult as? Either.Left)?.value == ApiResponse.IOException
                 val isOffline = budgetFromOffline || expensesFromOffline || budgetIoOffline
 
+                if (summaryResult is Either.Right || expensesResult is Either.Right) {
+                    budgetLoadedTripId = id
+                }
                 val nextSummary = (summaryResult as? Either.Right)?.value ?: _budgetState.value.summary
                 val nextExpenses = (expensesResult as? Either.Right)?.value ?: _budgetState.value.expenses
                 val error = if (summaryResult is Either.Left && expensesResult is Either.Left) {

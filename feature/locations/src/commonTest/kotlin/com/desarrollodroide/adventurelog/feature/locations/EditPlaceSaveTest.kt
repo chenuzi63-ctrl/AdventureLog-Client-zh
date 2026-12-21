@@ -141,7 +141,7 @@ class EditPlaceSaveTest {
 
     /** A private place's photos can't be downloaded without the session - as on the real server. */
     private object Device : ImageBytesProvider {
-        override fun getImageBytes(uri: String): ByteArray = byteArrayOf(1, 2, 3)
+        override suspend fun getImageBytes(uri: String): ByteArray = byteArrayOf(1, 2, 3)
         override fun getFileName(uri: String): String = uri.substringAfterLast('/')
         override suspend fun downloadImageFromUrl(url: String): ByteArray? = null
     }

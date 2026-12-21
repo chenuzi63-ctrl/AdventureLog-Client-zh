@@ -76,7 +76,10 @@ fun AddEditTransportationScreen(
     CollectionsThemeHost {
         Scaffold(
             modifier = modifier.fillMaxSize(),
-            snackbarHost = { FloatingBottomBarSnackbarHost(state = snackbarHostState) },
+            snackbarHost = { FloatingBottomBarSnackbarHost(
+                state = snackbarHostState,
+                bottomBarClearance = 16.dp,
+            ) },
             containerColor = MiuixTheme.colorScheme.surface,
             contentWindowInsets = WindowInsets(0),
         ) {
