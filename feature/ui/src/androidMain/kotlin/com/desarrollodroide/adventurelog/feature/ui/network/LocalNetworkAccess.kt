@@ -9,14 +9,12 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -26,13 +24,20 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import com.desarrollodroide.adventurelog.feature.ui.components.TopLevelDialog
+import com.desarrollodroide.adventurelog.feature.ui.theme.WithMiuixThemeFallback
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.withTimeoutOrNull
+import top.yukonga.miuix.kmp.basic.Button
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.net.InetAddress
 
 /**
@@ -123,7 +128,9 @@ fun LocalNetworkGate(storedServerUrl: suspend () -> String?, content: @Composabl
         content()
         return
     }
-    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {}
+    WithMiuixThemeFallback {
+        Box(Modifier.fillMaxSize().background(MiuixTheme.colorScheme.surface)) {}
+    }
     if (refused) {
         val context = LocalContext.current
         // Back from the phone's settings with the permission given: nothing left to say.
@@ -131,22 +138,32 @@ fun LocalNetworkGate(storedServerUrl: suspend () -> String?, content: @Composabl
             if (access.granted) open = true
             onPauseOrDispose {}
         }
-        AlertDialog(
-            onDismissRequest = { open = true },
-            title = { Text("你的服务器位于局域网内") },
-            text = {
-                Text(
-                    "Android 需要「附近设备」权限才能让 AdventureLog 访问局域网服务器。" +
-                        "未授权将无法加载数据。"
-                )
-            },
-            confirmButton = {
-                Button(onClick = { openAppSettings(context) }, shapes = ButtonDefaults.shapes()) {
-                    Text("打开设置")
+        WithMiuixThemeFallback {
+            TopLevelDialog(
+                show = true,
+                title = "你的服务器位于局域网内",
+                summary = "Android 需要「附近设备」权限才能让 AdventureLog 访问局域网服务器。" +
+                    "未授权将无法加载数据。",
+                onDismissRequest = { open = true },
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    TextButton(
+                        text = "暂不",
+                        onClick = { open = true },
+                        modifier = Modifier.weight(1f),
+                    )
+                    Button(
+                        onClick = { openAppSettings(context) },
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text(text = "打开设置")
+                    }
                 }
-            },
-            dismissButton = { TextButton(onClick = { open = true }) { Text("暂不") } },
-        )
+            }
+        }
         return
     }
     LaunchedEffect(Unit) {

@@ -8,7 +8,7 @@ data class LegalSection(val heading: String, val body: String)
 
 data class LegalText(val title: String, val effective: String, val sections: List<LegalSection>)
 
-const val LEGAL_EFFECTIVE = "生效日期：2026年12月7日。"
+const val LEGAL_EFFECTIVE = "生效日期：2026年12月21日。"
 const val LEGAL_CONTACT = "desarrollodroide@gmail.com"
 
 private class LegalPlatform(
@@ -26,8 +26,8 @@ private val AndroidLegal = LegalPlatform(
         "• 你的界面显示偏好（主题模式、动态取色）。\n" +
         "• 图片本地缓存，避免每次打开地点与相册时重复下载。\n\n" +
         "上述数据已排除在 Android 系统云备份与换机传输之外，不会通过该途径离开本机。",
-    maps = "• 地图瓦片服务 - 使用 MapLibre 地图引擎时，默认底图与可选样式来自高德地图、OpenFreeMap、OpenStreetMap、" +
-        "OpenTopoMap、Esri 或 USGS；使用 Google Maps 引擎（F-Droid 版本不包含）时由 Google Maps（Google LLC）渲染。" +
+    maps = "• 地图瓦片服务 - 应用统一使用 MapLibre 地图引擎渲染地图；默认底图与卫星底图来自高德地图（© 高德地图），" +
+        "高德底图不可用时可切换到 OpenFreeMap 矢量底图（数据 © OpenStreetMap 贡献者）。" +
         "当前启用的地图服务仅接收标准地图请求所需的信息（当前视野区域与设备网络地址）。",
     wikipedia = "• 维基百科（Wikimedia Foundation） - 仅当你主动点击生成简介或检索维基百科图片时，才会将你输入的地点名称发送至维基百科接口。",
     handedToApps = "• 你主动选择的其他应用 - 使用外部地图导航、系统分享、打开网页链接或附件时，会将对应内容交由你所选的应用处理。",
@@ -37,17 +37,13 @@ private val AndroidLegal = LegalPlatform(
         "• 附近设备（Android 17 及更新版本） - 仅在你的服务器部署于局域网内时按系统要求请求，用于连接该局域网服务器，不会扫描其他设备。",
 )
 
-private val IosLegal = LegalPlatform(
-    name = "iOS",
-    stored = "• 你的服务器地址与保持登录状态所需的会话令牌。应用不会存储你的明文密码，退出登录会立即清除会话。\n" +
-        "• 你的界面显示偏好（主题模式）。\n\n" +
-        "上述数据保存在仅限本机钥匙串中，不会随备份迁移到其他设备；图片仅在应用运行期间保留于内存中。",
-    maps = "• Apple 地图（Apple Inc.） - 用于绘制地图。Apple 按其隐私政策（apple.com/legal/privacy）接收标准地图请求所需的区域与网络地址信息。",
-    wikipedia = "• 维基百科（Wikimedia Foundation） - 仅当你主动点击从维基百科生成描述或查找维基百科图片时，才会将地点名称发送至维基百科接口。",
-    handedToApps = "• 你主动选择的其他应用 - 路线导航、系统分享、打开网页或附件时，会将对应内容交由你所选的应用处理。",
-    permissions = "• 相机 - 仅在你主动选择为地点拍摄照片时使用。\n" +
-        "• 照片 - 通过系统照片选择器选取图片，应用仅能访问你勾选的照片，无法读取整个相册。",
-)
+/** 第三方组件与数据署名：与实际打包的依赖、实际请求的图源一一对应。 */
+private const val THIRD_PARTY_ATTRIBUTIONS =
+    "• MapLibre（BSD-3-Clause） - 地图渲染引擎。\n" +
+        "• Miuix（Apache License 2.0，compose-miuix-ui） - 界面组件与图标库。\n" +
+        "• 高德地图（AutoNavi） - 默认底图与卫星底图瓦片，© 高德地图。\n" +
+        "• OpenFreeMap / OpenStreetMap - 兜底矢量底图及其数据，© OpenStreetMap 贡献者（ODbL）。\n" +
+        "• 阿里云 DataV.GeoAtlas - 行政区划边界等地理数据来源。"
 
 private const val PROVIDER_SIGN_IN =
     "• 你选择的第三方登录服务商 - 使用 GitHub、Google 或服务器配置的其他身份提供商登录时，" +
@@ -59,8 +55,8 @@ private fun termsOfUse(platform: LegalPlatform) = LegalText(
     sections = listOf(
         LegalSection(
             "关于本应用",
-            "AdventureLog ${platform.name} 版（以下简称“本应用”）是面向自托管旅行日志系统 AdventureLog 的独立开源客户端，" +
-                "由 Antonio Corrales 开发维护，与 AdventureLog 官方项目无隶属或背书关系。",
+            "旅迹（AdventureLog ${platform.name} 中文发行版，以下简称“本应用”）是面向自托管旅行日志系统 AdventureLog 的独立开源客户端，" +
+                "基于 Antonio Corrales 开发的 AdventureLog 客户端二次开发，与 AdventureLog 官方项目无隶属或背书关系。",
         ),
         LegalSection(
             "你的服务器与账号",
@@ -109,6 +105,7 @@ private fun privacyPolicy(platform: LegalPlatform) = LegalText(
             ).joinToString("\n") +
                 "\n\n你所连接的服务器在后台可能会自行调用地理编码或天气等外部服务，相关行为由服务器端配置决定。",
         ),
+        LegalSection("第三方组件与数据署名", THIRD_PARTY_ATTRIBUTIONS),
         LegalSection(
             "我们绝不做的事",
             "无数据统计分析、无广告SDK、无崩溃隐私上报、无跨站追踪、无需注册开发者账号，也不会后台读取你的实时地理位置。",
@@ -125,9 +122,6 @@ private fun privacyPolicy(platform: LegalPlatform) = LegalText(
 
 val TermsOfUse = termsOfUse(AndroidLegal)
 val PrivacyPolicy = privacyPolicy(AndroidLegal)
-
-val IosTermsOfUse = termsOfUse(IosLegal)
-val IosPrivacyPolicy = privacyPolicy(IosLegal)
 
 internal fun LegalText.plainText(): String = buildString {
     append("$effective\n\n")

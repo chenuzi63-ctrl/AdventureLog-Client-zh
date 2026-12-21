@@ -1,6 +1,7 @@
 package com.desarrollodroide.adventurelog.feature.home.ui.screen
 
 import com.desarrollodroide.adventurelog.core.domain.repository.SettingsRepository
+import com.desarrollodroide.adventurelog.core.domain.usecase.InitializeSessionUseCase
 import com.desarrollodroide.adventurelog.feature.home.ui.components.LocalShellMiuixThemeConfig
 import com.desarrollodroide.adventurelog.feature.home.ui.components.ShellMiuixThemeConfig
 import com.desarrollodroide.adventurelog.feature.home.ui.components.WithShellMiuixTheme
@@ -26,6 +27,9 @@ import androidx.compose.foundation.layout.consumeWindowInsets
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlin.time.Clock
 import com.desarrollodroide.adventurelog.feature.ui.di.LocalImageLoader
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -58,7 +62,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -85,7 +88,6 @@ import com.desarrollodroide.adventurelog.feature.collections.ui.navigation.Trans
 import com.desarrollodroide.adventurelog.feature.map.navigation.mapScreen
 import com.desarrollodroide.adventurelog.feature.settings.navigation.settingsScreen
 import com.desarrollodroide.adventurelog.feature.world.navigation.worldGraph
-import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import org.koin.compose.viewmodel.koinViewModel
 import androidx.compose.material3.TopAppBarDefaults
@@ -104,7 +106,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import com.desarrollodroide.adventurelog.resources.Res
 import androidx.navigation.compose.*
 import androidx.navigation.compose.currentBackStackEntryAsState
 import com.desarrollodroide.adventurelog.feature.ui.navigation.NavigationAnimations
@@ -183,9 +184,24 @@ fun MainShellRoute(
         }
     }
 
+    // 回到前台都会触发一次会话复核，但切相册、授权弹窗、分享面板同样会让页面回到前台，
+    // 不加节流就是一轮又一轮的重复请求：60 秒冷却 + in-flight 互斥（同一个复核未结束前不再发起）。
+    val initializeSessionUseCase: InitializeSessionUseCase = koinInject()
+    val sessionScope = rememberCoroutineScope()
+    val sessionRecheck = remember { SessionRecheckGate() }
     LifecycleStartEffect(Unit) {
-        viewModel.recheckSession()
-        onStopOrDispose { }
+        val job = if (sessionRecheck.tryStart()) {
+            sessionScope.launch {
+                try {
+                    initializeSessionUseCase()
+                } finally {
+                    sessionRecheck.finish()
+                }
+            }
+        } else {
+            null
+        }
+        onStopOrDispose { job?.cancel() }
     }
 
     CompositionLocalProvider(
@@ -347,22 +363,22 @@ fun HomeScreenContent(
         currentScreen = screen
     }
 
-    if (searchOpen) {
-        GlobalSearchSheet(
-            // A place's page lives in the root graph, not in this shell's NavHost, so it is
-            // reached through the navigator rather than the controller in hand.
-            onOpenLocation = onOpenLocationById,
-            onOpenCollection = { id, name ->
-                navController.navigate(
-                    NavigationRoutes.Collections.createDetailRoute(
-                        collectionId = id,
-                        collectionName = name
-                    )
+    // Always composed: the top-level host keeps itself mounted until its dismiss animation ends.
+    GlobalSearchSheet(
+        show = searchOpen,
+        // A place's page lives in the root graph, not in this shell's NavHost, so it is
+        // reached through the navigator rather than the controller in hand.
+        onOpenLocation = onOpenLocationById,
+        onOpenCollection = { id, name ->
+            navController.navigate(
+                NavigationRoutes.Collections.createDetailRoute(
+                    collectionId = id,
+                    collectionName = name
                 )
-            },
-            onDismiss = { searchOpen = false }
-        )
-    }
+            )
+        },
+        onDismiss = { searchOpen = false }
+    )
 
     val compact = currentWindowAdaptiveInfo().windowSizeClass.windowWidthSizeClass ==
         WindowWidthSizeClass.COMPACT
@@ -1411,5 +1427,35 @@ private fun RailAction(action: ShellAction) {
                 modifier = Modifier.size(24.dp),
             )
         }
+    }
+}
+
+/**
+ * 回到前台时的会话复核节流闸门：60 秒冷却 + in-flight 互斥。
+ *
+ * 切相册、授权弹窗、分享面板都会让页面回到前台，不加节流就是一轮又一轮的重复请求；
+ * 同一个复核还没结束时也不再发起第二个（并发复核会互相覆盖会话状态）。
+ */
+private class SessionRecheckGate(
+    private val cooldownMs: Long = 60_000L,
+    private val now: () -> Long = { Clock.System.now().toEpochMilliseconds() },
+) {
+    private var lastStartedAt: Long? = null
+    private var inFlight = false
+
+    /** 允许发起时占位并返回 true；冷却中或已有复核在途时返回 false。 */
+    fun tryStart(): Boolean {
+        if (inFlight) return false
+        val current = now()
+        val last = lastStartedAt
+        if (last != null && current - last < cooldownMs) return false
+        lastStartedAt = current
+        inFlight = true
+        return true
+    }
+
+    /** 复核结束（成功、失败或被取消）后放行。 */
+    fun finish() {
+        inFlight = false
     }
 }

@@ -73,19 +73,12 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 /**
  * F3 中国式足迹打卡中心。
  *
- * 入口签名与此前的国家列表保持一致，供 `WorldPane` 与 `worldGraph` 直接调用；
- * 页面内部整体切换为 `ChinaRepository` 的 F3 足迹接口与 Miuix 0.9.4 组件。
+ * 入口只保留地图跳转：国家列表与国家详情已随不可达路由一起移除。
  */
-@Suppress("UNUSED_PARAMETER")
 @Composable
 fun WorldScreen(
-    onCountryClick: (String) -> Unit,
     onMapClick: () -> Unit,
     modifier: Modifier = Modifier,
-    /** 兼容旧入口：足迹中心不再展示国家列表，保留参数避免破坏调用方。 */
-    selectedCountryCode: String? = null,
-    /** 兼容旧入口：足迹中心没有国家列表可自动打开。 */
-    onFirstLoaded: ((String) -> Unit)? = null,
     viewModel: WorldViewModel = koinViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()

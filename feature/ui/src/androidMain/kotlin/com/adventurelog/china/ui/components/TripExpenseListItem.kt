@@ -151,7 +151,7 @@ fun TripExpenseListItem(
 
             // ── 右侧：等宽数字人民币金额 ──
             Text(
-                text = formatCents(model.amountCents),
+                text = ChinaCnyAmount.format(model.amountCents),
                 style = MiuixTheme.textStyles.body1.tabular(),
                 fontWeight = FontWeight.SemiBold,
                 color = colorScheme.onSurfaceContainer,
@@ -182,26 +182,6 @@ private fun CategoryTag(label: String, accent: Color) {
     }
 }
 
-/** 把 `Long`（分）格式化为人民币：`¥1,280.50`；负数为 `-¥1,280.50`。与第 2 批 `TripBudgetSummaryCard` 一致。 */
-private fun formatCents(cents: Long): String {
-    val negative = cents < 0L
-    val absolute = if (negative) -cents else cents
-    val yuan = absolute / 100L
-    val fen = absolute % 100L
-    val prefix = if (negative) "-¥" else "¥"
-    return prefix + groupThousands(yuan) + "." + fen.toString().padStart(2, '0')
-}
-
-/** 千分位分组：1280 → `1,280`。 */
-private fun groupThousands(value: Long): String {
-    val digits = value.toString()
-    return buildString {
-        for (index in digits.indices) {
-            if (index > 0 && (digits.length - index) % 3 == 0) append(',')
-            append(digits[index])
-        }
-    }
-}
 
 /** `categoryColorHex` 兼容 `0xFF3482FF`（ARGB）与 `0x3482FF`（RGB，缺省补满不透明度）。 */
 private fun categoryColor(colorHex: Long): Color {

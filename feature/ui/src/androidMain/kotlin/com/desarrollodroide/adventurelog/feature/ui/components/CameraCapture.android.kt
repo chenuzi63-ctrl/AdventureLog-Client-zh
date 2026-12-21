@@ -7,14 +7,6 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.PhotoCamera
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -23,17 +15,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import com.desarrollodroide.adventurelog.feature.ui.data.ImageFormData
 import com.desarrollodroide.adventurelog.feature.ui.data.ImageType
+import com.desarrollodroide.adventurelog.feature.ui.theme.WithMiuixThemeFallback
+import top.yukonga.miuix.kmp.basic.Button
+import top.yukonga.miuix.kmp.basic.Text
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun CameraCapture(
     onImageCaptured: (ImageFormData) -> Unit,
@@ -76,39 +68,27 @@ fun CameraCapture(
     }
     
     if (showPermissionDialog) {
-        AlertDialog(
-            onDismissRequest = {
-                showPermissionDialog = false
-                onDismiss()
-            },
-            icon = {
-                CookieBadge(
-                    icon = Icons.Outlined.PhotoCamera,
-                    container = MaterialTheme.colorScheme.secondaryContainer,
-                    content = MaterialTheme.colorScheme.onSecondaryContainer,
-                    size = 56.dp,
-                )
-            },
-            title = { Text(text = "需要相机权限", textAlign = TextAlign.Center) },
-            text = {
-                Text(
-                    text = "拍照需要相机权限，请在系统应用设置中开启。",
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            },
-            confirmButton = {
+        WithMiuixThemeFallback {
+            TopLevelDialog(
+                show = showPermissionDialog,
+                title = "需要相机权限",
+                summary = "拍照需要相机权限，请在系统应用设置中开启。",
+                onDismissRequest = {
+                    showPermissionDialog = false
+                    onDismiss()
+                },
+            ) {
                 Button(
                     onClick = {
                         showPermissionDialog = false
                         onDismiss()
                     },
-                    shapes = ButtonDefaults.shapes(),
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Text("确定")
+                    Text(text = "确定")
                 }
             }
-        )
+        }
     }
 }
 
