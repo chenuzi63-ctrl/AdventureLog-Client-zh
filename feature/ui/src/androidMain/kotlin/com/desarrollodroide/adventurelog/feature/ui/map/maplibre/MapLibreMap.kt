@@ -118,9 +118,6 @@ private const val FallbackBasemapCode = "openfreemap-liberty"
 /** 底图迟迟不出图多久之后给出降级提示。 */
 private val StyleLoadGrace = 12.seconds
 
-/** How long the attribution stays open before folding: the OSMF guidelines' five seconds. */
-private val AttributionOpenFor = 5.seconds
-
 /**
  * The MapLibre engine behind [com.desarrollodroide.adventurelog.feature.ui.map.AppMap]: the
  * account's basemap, the app's markers and lines on top.
