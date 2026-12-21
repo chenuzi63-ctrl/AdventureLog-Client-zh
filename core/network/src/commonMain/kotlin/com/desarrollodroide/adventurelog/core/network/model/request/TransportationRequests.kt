@@ -6,8 +6,9 @@ import kotlinx.serialization.Serializable
 /**
  * Body for POST/PATCH /api/transportations/.
  *
- * Optional fields are nullable and omitted when null - the server rejects empty strings for
- * `date`, `end_date` and the timezone choices, and treats a missing key as "leave unset".
+ * POST omits unset nullable fields; PATCH adds explicit JsonNull for fields the user clears.
+ * The server rejects empty strings for `date`, `end_date` and the timezone choices, and treats a
+ * missing key as "leave unset".
  */
 @Serializable
 data class TransportationRequest(
@@ -58,6 +59,10 @@ data class TransportationRequest(
 
     @SerialName("destination_longitude")
     val destinationLongitude: Double? = null,
+
+    /** Kept for API compatibility; current servers derive this read-only value from the route. */
+    @SerialName("distance")
+    val distance: Double? = null,
 
     // No default - see NoteRequest.
     @SerialName("is_public")

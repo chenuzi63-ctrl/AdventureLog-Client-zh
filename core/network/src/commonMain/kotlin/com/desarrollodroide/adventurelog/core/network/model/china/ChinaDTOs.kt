@@ -339,33 +339,39 @@ fun ChinaTripExtResponseDTO.toDomain(kind: ChinaTripExtKind): ChinaTripExt {
     return ChinaTripExt(id = id, kind = kind, data = data)
 }
 
-fun ChinaTripExtData.toJsonObject(): JsonObject = buildJsonObject {
+fun ChinaTripExtData.toJsonObject(includeNulls: Boolean = false): JsonObject = buildJsonObject {
+    fun putNullable(key: String, value: String?) {
+        if (includeNulls || value != null) put(key, value)
+    }
+    fun putNullable(key: String, value: Boolean?) {
+        if (includeNulls || value != null) put(key, value)
+    }
     when (this@toJsonObject) {
         is ChinaTripExtData.Transportation -> {
-            transportMode?.let { put("transport_mode", it) }
-            terminalOrWaitingArea?.let { put("terminal_or_waiting_area", it) }
-            gate?.let { put("gate", it) }
-            seat?.let { put("seat", it) }
-            boardingTime?.let { put("boarding_time", it) }
-            highwayOrDistanceNote?.let { put("highway_or_distance_note", it) }
-            bookingNote?.let { put("booking_note", it) }
+            putNullable("transport_mode", transportMode)
+            putNullable("terminal_or_waiting_area", terminalOrWaitingArea)
+            putNullable("gate", gate)
+            putNullable("seat", seat)
+            putNullable("boarding_time", boardingTime)
+            putNullable("highway_or_distance_note", highwayOrDistanceNote)
+            putNullable("booking_note", bookingNote)
         }
         is ChinaTripExtData.Lodging -> {
-            roomType?.let { put("room_type", it) }
-            phone?.let { put("phone", it) }
-            nearbyTransit?.let { put("nearby_transit", it) }
-            bookingChannelNote?.let { put("booking_channel_note", it) }
+            putNullable("room_type", roomType)
+            putNullable("phone", phone)
+            putNullable("nearby_transit", nearbyTransit)
+            putNullable("booking_channel_note", bookingChannelNote)
         }
         is ChinaTripExtData.Location -> {
-            reservationRequired?.let { put("reservation_required", it) }
-            reservationPlatform?.let { put("reservation_platform", it) }
-            reservationTime?.let { put("reservation_time", it) }
-            openingHours?.let { put("opening_hours", it) }
-            ticketPriceNote?.let { put("ticket_price_note", it) }
+            putNullable("reservation_required", reservationRequired)
+            putNullable("reservation_platform", reservationPlatform)
+            putNullable("reservation_time", reservationTime)
+            putNullable("opening_hours", openingHours)
+            putNullable("ticket_price_note", ticketPriceNote)
         }
         is ChinaTripExtData.Raw -> {
             fields.forEach { (key, value) ->
-                if (value == null) put(key, JsonNull) else put(key, value)
+                if (includeNulls || value != null) put(key, value)
             }
         }
     }

@@ -25,7 +25,7 @@ class GetRecommendationsUseCase(
     ): Either<String, List<Recommendation>> {
         val hasPoint = latitude != null && longitude != null
         if (!hasPoint && place.isNullOrBlank()) {
-            return Either.Left("Choose a place to look around, or type where to look")
+            return Either.Left("请选择一个地点，或输入要搜索的位置")
         }
 
         return when (
@@ -41,9 +41,9 @@ class GetRecommendationsUseCase(
             is Either.Left -> Either.Left(
                 when (result.value) {
                     is ApiResponse.IOException -> CANT_REACH_SERVER
-                    is ApiResponse.HttpError -> "Could not search there. The map search may be busy: try again, or somewhere else."
-                    is ApiResponse.Forbidden -> "You don't have permission to do that."
-                    is ApiResponse.InvalidCredentials -> "Session expired. Please log in again."
+                    is ApiResponse.HttpError -> "搜索失败，地图服务可能繁忙，请稍后重试或更换位置。"
+                    is ApiResponse.Forbidden -> "你没有权限执行此操作。"
+                    is ApiResponse.InvalidCredentials -> "登录状态已过期，请重新登录。"
                 }
             )
         }

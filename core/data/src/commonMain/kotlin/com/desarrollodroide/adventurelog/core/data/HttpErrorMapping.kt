@@ -6,5 +6,9 @@ import com.desarrollodroide.adventurelog.core.network.ktor.HttpException
 internal fun HttpException.toApiResponse(): ApiResponse = when (code) {
     401 -> ApiResponse.InvalidCredentials
     403 -> ApiResponse.Forbidden
-    else -> ApiResponse.HttpError.WithDetails(statusCode = code, detail = detail)
+    else -> ApiResponse.HttpError.WithDetails(
+        statusCode = code,
+        detail = detail,
+        isDecodeErrorAfterSuccess = isDecodeErrorAfterSuccess,
+    )
 }

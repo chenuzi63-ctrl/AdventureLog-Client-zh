@@ -75,7 +75,7 @@ class GetAdventuresUseCaseTest {
         val result = useCase(page = 1, pageSize = 10)
 
         assertTrue(result is Either.Left)
-        assertEquals("Can't reach the server. Check your connection.", result.value)
+        assertEquals("无法连接服务器，请检查网络连接。", result.value)
     }
 
     @Test
@@ -85,7 +85,7 @@ class GetAdventuresUseCaseTest {
         val result = useCase(page = 1, pageSize = 10)
 
         assertTrue(result is Either.Left)
-        assertEquals("Error getting locations, try again later", result.value)
+        assertEquals("获取地点失败，请稍后重试。", result.value)
     }
 
     @Test
@@ -95,7 +95,7 @@ class GetAdventuresUseCaseTest {
         val result = useCase(page = 1, pageSize = 10)
 
         assertTrue(result is Either.Left)
-        assertEquals("Session expired, please log in again", result.value)
+        assertEquals("登录状态已过期，请重新登录。", result.value)
     }
 
     @Test

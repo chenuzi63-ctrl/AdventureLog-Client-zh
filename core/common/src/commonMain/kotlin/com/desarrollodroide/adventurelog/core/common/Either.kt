@@ -23,12 +23,14 @@ sealed interface ApiResponse {
     sealed class HttpError(
         open val statusCode: Int? = null,
         open val detail: String? = null,
+        open val isDecodeErrorAfterSuccess: Boolean = false,
     ) : ApiResponse {
         /** An HTTP failure whose status and safe server-provided reason survived the repository. */
         data class WithDetails(
             override val statusCode: Int,
             override val detail: String? = null,
-        ) : HttpError(statusCode, detail)
+            override val isDecodeErrorAfterSuccess: Boolean = false,
+        ) : HttpError(statusCode, detail, isDecodeErrorAfterSuccess)
 
         /** Generic HTTP failure kept source-compatible with existing repository and test code. */
         companion object : HttpError()

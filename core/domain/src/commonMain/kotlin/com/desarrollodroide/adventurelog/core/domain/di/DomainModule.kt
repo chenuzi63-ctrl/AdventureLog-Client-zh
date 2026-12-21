@@ -1,6 +1,5 @@
 package com.desarrollodroide.adventurelog.core.domain.di
 
-import com.desarrollodroide.adventurelog.core.domain.usecase.ObserveCountriesUseCase
 import org.koin.core.module.dsl.factoryOf
 import org.koin.dsl.module
 import com.desarrollodroide.adventurelog.core.domain.usecase.LoginUseCase
@@ -33,7 +32,6 @@ import com.desarrollodroide.adventurelog.core.domain.usecase.CreateCategoryUseCa
 import com.desarrollodroide.adventurelog.core.domain.usecase.UpdateCategoryUseCase
 import com.desarrollodroide.adventurelog.core.domain.usecase.DeleteCategoryUseCase
 import com.desarrollodroide.adventurelog.core.domain.usecase.SearchLocationsUseCase
-import com.desarrollodroide.adventurelog.core.domain.usecase.GetDashboardUseCase
 import com.desarrollodroide.adventurelog.core.domain.usecase.DuplicateLocationUseCase
 import com.desarrollodroide.adventurelog.core.domain.usecase.RemoveLocationFromCollectionUseCase
 import com.desarrollodroide.adventurelog.core.domain.usecase.ArchiveCollectionUseCase
@@ -64,7 +62,6 @@ import com.desarrollodroide.adventurelog.core.domain.usecase.RefreshVisitedRegio
 import com.desarrollodroide.adventurelog.core.domain.usecase.SetRegionVisitedUseCase
 import com.desarrollodroide.adventurelog.core.domain.usecase.GetVisitedRegionsUseCase
 import com.desarrollodroide.adventurelog.core.domain.usecase.GetCountriesUseCase
-import com.desarrollodroide.adventurelog.core.domain.usecase.RefreshCountriesUseCase
 import com.desarrollodroide.adventurelog.core.domain.usecase.GetVisitedCitiesUseCase
 import com.desarrollodroide.adventurelog.core.domain.usecase.CreateTransportationUseCase
 import com.desarrollodroide.adventurelog.core.domain.usecase.UpdateTransportationUseCase
@@ -86,7 +83,6 @@ val domainModule = module {
     factoryOf(::GetAllCollectionsUseCase)
     factoryOf(::GetCollectionsPagingUseCase)
     factoryOf(::ObserveCollectionsUseCase)
-    factoryOf(::ObserveCountriesUseCase)
     factoryOf(::GetCollectionDetailUseCase)
     factoryOf(::GetCollectionItemUseCase)
     factoryOf(::InitializeSessionUseCase)
@@ -108,7 +104,6 @@ val domainModule = module {
     factoryOf(::SearchLocationsUseCase)
     factoryOf(::ReverseGeocodeUseCase)
     factoryOf(::GetUserStatsUseCase)
-    factoryOf(::GetDashboardUseCase)
     factoryOf(::GetCalendarEventsUseCase)
     factoryOf(::SearchEverythingUseCase)
     factoryOf(::SyncLocationVisitsUseCase)
@@ -139,7 +134,6 @@ val domainModule = module {
     factoryOf(::DeleteNoteUseCase)
     factoryOf(::GetVisitedRegionsUseCase)
     factoryOf(::GetCountriesUseCase)
-    factoryOf(::RefreshCountriesUseCase)
     factoryOf(::GetVisitedCitiesUseCase)
     factoryOf(::CreateTransportationUseCase)
     factoryOf(::UpdateTransportationUseCase)

@@ -5,6 +5,7 @@ import com.desarrollodroide.adventurelog.core.network.api.CategoryApi
 import com.desarrollodroide.adventurelog.core.network.ktor.HttpException
 import com.desarrollodroide.adventurelog.core.network.ktor.SessionInfo
 import com.desarrollodroide.adventurelog.core.network.ktor.commonHeaders
+import com.desarrollodroide.adventurelog.core.network.ktor.decodeJsonOrThrow
 import com.desarrollodroide.adventurelog.core.network.ktor.defaultJson
 import com.desarrollodroide.adventurelog.core.network.model.request.CreateCategoryRequest
 import com.desarrollodroide.adventurelog.core.network.model.request.UpdateCategoryRequest
@@ -50,8 +51,6 @@ internal class KtorCategoryApi(
         }
 
         val responseText = response.body<String>()
-        logger.d { "Categories response: $responseText" }
-        
         return json.decodeFromString<List<CategoryDTO>>(responseText)
     }
     
@@ -102,15 +101,7 @@ internal class KtorCategoryApi(
             setBody(requestBody)
         }
 
-        if (!response.status.isSuccess()) {
-            throw HttpException(
-                response.status.value,
-                "Failed to create category with status: ${response.status}"
-            )
-        }
-
-        val responseText = response.body<String>()
-        return json.decodeFromString<CategoryDTO>(responseText)
+        return response.decodeJsonOrThrow(json, "create category", logger)
     }
     
     override suspend fun updateCategory(
@@ -138,15 +129,7 @@ internal class KtorCategoryApi(
             setBody(requestBody)
         }
 
-        if (!response.status.isSuccess()) {
-            throw HttpException(
-                response.status.value,
-                "Failed to update category with status: ${response.status}"
-            )
-        }
-
-        val responseText = response.body<String>()
-        return json.decodeFromString<CategoryDTO>(responseText)
+        return response.decodeJsonOrThrow(json, "update category", logger)
     }
     
     override suspend fun deleteCategory(categoryId: String) {

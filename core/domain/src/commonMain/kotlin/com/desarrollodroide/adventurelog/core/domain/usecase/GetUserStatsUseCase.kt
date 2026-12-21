@@ -13,9 +13,9 @@ class GetUserStatsUseCase(
             is Either.Left -> {
                 when (result.value) {
                     is ApiResponse.IOException -> Either.Left(CANT_REACH_SERVER)
-                    is ApiResponse.HttpError -> Either.Left("Failed to load user statistics. Please try again.")
-                    is ApiResponse.Forbidden -> Either.Left("You don't have permission to do that.")
-                    is ApiResponse.InvalidCredentials -> Either.Left("Session expired. Please log in again.")
+                    is ApiResponse.HttpError -> Either.Left("用户统计加载失败，请稍后重试。")
+                    is ApiResponse.Forbidden -> Either.Left("你没有权限执行此操作。")
+                    is ApiResponse.InvalidCredentials -> Either.Left("登录状态已过期，请重新登录。")
                 }
             }
             is Either.Right -> Either.Right(result.value)

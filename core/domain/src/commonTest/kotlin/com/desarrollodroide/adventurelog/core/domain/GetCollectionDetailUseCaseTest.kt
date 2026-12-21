@@ -55,7 +55,7 @@ class GetCollectionDetailUseCaseTest {
         val result = useCase("collection123")
 
         assertTrue(result is Either.Left)
-        assertEquals("Can't reach the server. Check your connection.", result.value)
+        assertEquals("无法连接服务器，请检查网络连接。", result.value)
     }
 
     @Test
@@ -65,7 +65,7 @@ class GetCollectionDetailUseCaseTest {
         val result = useCase("collection123")
 
         assertTrue(result is Either.Left)
-        assertEquals("Error getting collection details, try again later", result.value)
+        assertEquals("获取合集详情失败，请稍后重试。", result.value)
     }
 
     @Test
@@ -75,7 +75,7 @@ class GetCollectionDetailUseCaseTest {
         val result = useCase("collection123")
 
         assertTrue(result is Either.Left)
-        assertEquals("Session expired, please log in again", result.value)
+        assertEquals("登录状态已过期，请重新登录。", result.value)
     }
 
     @Test

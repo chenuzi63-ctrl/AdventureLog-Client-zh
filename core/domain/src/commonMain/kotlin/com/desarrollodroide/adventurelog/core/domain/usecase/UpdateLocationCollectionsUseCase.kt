@@ -21,9 +21,9 @@ class UpdateLocationCollectionsUseCase(
             is Either.Left -> {
                 val errorMessage = when (updateResult.value) {
                     is ApiResponse.IOException -> CANT_REACH_SERVER
-                    is ApiResponse.HttpError -> "Server error"
-                    is ApiResponse.Forbidden -> "That place belongs to someone else."
-                    is ApiResponse.InvalidCredentials -> "Invalid credentials"
+                    is ApiResponse.HttpError -> result.value.saveFailureMessage()
+                    is ApiResponse.Forbidden -> "该地点属于其他用户。"
+                    is ApiResponse.InvalidCredentials -> "凭据无效"
                 }
                 Either.Left(errorMessage)
             }

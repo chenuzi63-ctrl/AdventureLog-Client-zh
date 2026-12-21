@@ -10,7 +10,7 @@ class DuplicateCollectionUseCase(
     private val collectionsRepository: CollectionsRepository
 ) {
     suspend operator fun invoke(collectionId: String): Either<String, Collection> =
-        collectionsRepository.duplicateCollection(collectionId).mapError("duplicate this collection")
+        collectionsRepository.duplicateCollection(collectionId).mapError("复制此合集")
 }
 
 class ArchiveCollectionUseCase(
@@ -21,7 +21,7 @@ class ArchiveCollectionUseCase(
         archived: Boolean
     ): Either<String, Collection> = collectionsRepository
         .setArchived(collectionId, archived)
-        .mapError(if (archived) "archive this collection" else "restore this collection")
+        .mapError(if (archived) "归档此合集" else "恢复此合集")
 }
 
 /**
@@ -38,9 +38,9 @@ class ExportCollectionUseCase(
         .exportCollection(collectionId, what)
         .mapError(
             when (what) {
-                CollectionExport.SHARE_CARD -> "build a share image"
-                CollectionExport.PDF -> "build the itinerary PDF"
-                CollectionExport.ZIP -> "build the export"
+                CollectionExport.SHARE_CARD -> "生成分享图片"
+                CollectionExport.PDF -> "生成行程 PDF"
+                CollectionExport.ZIP -> "生成导出文件"
             }
         )
 }
@@ -49,9 +49,9 @@ private fun <T> Either<ApiResponse, T>.mapError(action: String): Either<String, 
     is Either.Left -> Either.Left(
         when (value) {
             is ApiResponse.IOException -> CANT_REACH_SERVER
-            is ApiResponse.Forbidden -> "That collection belongs to someone else."
-            is ApiResponse.InvalidCredentials -> "Session expired. Please log in again."
-            is ApiResponse.HttpError -> "Could not $action."
+            is ApiResponse.Forbidden -> "该合集属于其他用户。"
+            is ApiResponse.InvalidCredentials -> "登录状态已过期，请重新登录。"
+            is ApiResponse.HttpError -> value.saveFailureMessage()
         }
     )
     is Either.Right -> Either.Right(value)

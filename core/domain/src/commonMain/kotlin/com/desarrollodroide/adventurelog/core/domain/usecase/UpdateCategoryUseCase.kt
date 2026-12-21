@@ -16,15 +16,15 @@ class UpdateCategoryUseCase(
     ): Either<String, Category> {
         // Validate required fields
         if (categoryId.isBlank()) {
-            return Either.Left("Category ID is required")
+            return Either.Left("缺少分类 ID")
         }
         
         if (name.isBlank()) {
-            return Either.Left("Category name is required")
+            return Either.Left("请输入分类名称")
         }
         
         if (displayName.isBlank()) {
-            return Either.Left("Display name is required")
+            return Either.Left("请输入显示名称")
         }
         
         // Update the category
@@ -37,9 +37,9 @@ class UpdateCategoryUseCase(
             is Either.Left -> {
                 when (result.value) {
                     is ApiResponse.IOException -> Either.Left(CANT_REACH_SERVER)
-                    is ApiResponse.HttpError -> Either.Left("Failed to update category. Please try again.")
-                    is ApiResponse.Forbidden -> Either.Left("You don't have permission to do that.")
-                    is ApiResponse.InvalidCredentials -> Either.Left("Session expired. Please log in again.")
+                    is ApiResponse.HttpError -> Either.Left(result.value.saveFailureMessage())
+                    is ApiResponse.Forbidden -> Either.Left("你没有权限执行此操作。")
+                    is ApiResponse.InvalidCredentials -> Either.Left("登录状态已过期，请重新登录。")
                 }
             }
             is Either.Right -> Either.Right(result.value)

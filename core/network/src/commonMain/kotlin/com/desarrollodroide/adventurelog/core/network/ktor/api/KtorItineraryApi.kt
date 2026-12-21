@@ -8,12 +8,13 @@ import com.desarrollodroide.adventurelog.core.network.ktor.HttpException
 import com.desarrollodroide.adventurelog.core.network.ktor.ServerApi
 import com.desarrollodroide.adventurelog.core.network.ktor.SessionInfo
 import com.desarrollodroide.adventurelog.core.network.ktor.commonHeaders
+import com.desarrollodroide.adventurelog.core.network.ktor.decodeJsonOrThrow
+import com.desarrollodroide.adventurelog.core.network.ktor.defaultJson
 import com.desarrollodroide.adventurelog.core.network.model.request.AutoGenerateItineraryRequest
 import com.desarrollodroide.adventurelog.core.network.model.request.ItineraryEntryRequest
 import com.desarrollodroide.adventurelog.core.network.model.response.ItineraryEntryDTO
 import com.desarrollodroide.adventurelog.core.network.model.response.toDomainModel
 import io.ktor.client.HttpClient
-import io.ktor.client.call.body
 import io.ktor.client.request.delete
 import io.ktor.client.request.headers
 import io.ktor.client.request.post
@@ -53,14 +54,11 @@ internal class KtorItineraryApi(
             setBody(AutoGenerateItineraryRequest(collectionId))
         }
 
-        if (response.status.isSuccess()) {
-            return response.body<AutoGenerateResponse>().items.mapNotNull { it.toDomainModel() }
-        }
-        logger.e { "Failed to auto-generate the itinerary: ${response.status}" }
-        throw HttpException(
-            response.status.value,
-            "Failed to build the itinerary: ${response.status}"
-        )
+        return response.decodeJsonOrThrow<AutoGenerateResponse>(
+            defaultJson,
+            "auto-generate itinerary",
+            logger,
+        ).items.mapNotNull { it.toDomainModel() }
     }
 
     override suspend fun addItineraryEntry(
@@ -92,17 +90,14 @@ internal class KtorItineraryApi(
             )
         }
 
-        if (response.status.isSuccess()) {
-            return response.body<ItineraryEntryDTO>().toDomainModel()
-                ?: throw HttpException(
-                    response.status.value,
-                    "The server placed the item but described it in a way this app does not know"
-                )
-        }
-        logger.e { "Failed to add the itinerary entry: ${response.status}" }
-        throw HttpException(
+        return response.decodeJsonOrThrow<ItineraryEntryDTO>(
+            defaultJson,
+            "add itinerary entry",
+            logger,
+        ).toDomainModel() ?: throw HttpException(
             response.status.value,
-            "Failed to add it to the day: ${response.status}"
+            "The server placed the item but described it in a way this app does not know",
+            isDecodeErrorAfterSuccess = true,
         )
     }
 

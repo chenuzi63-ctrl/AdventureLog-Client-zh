@@ -1,5 +1,6 @@
 package com.desarrollodroide.adventurelog.core.data
 
+import kotlinx.coroutines.CancellationException
 import com.desarrollodroide.adventurelog.core.common.ApiResponse
 import com.desarrollodroide.adventurelog.core.common.Either
 import com.desarrollodroide.adventurelog.core.domain.repository.TrailsRepository
@@ -36,13 +37,11 @@ class TrailsRepositoryImpl(
     private inline fun <T> call(block: () -> T): Either<ApiResponse, T> = try {
         Either.Right(block())
     } catch (e: HttpException) {
-        when (e.code) {
-            401 -> Either.Left(ApiResponse.InvalidCredentials)
-            403 -> Either.Left(ApiResponse.Forbidden)
-            else -> Either.Left(ApiResponse.HttpError)
-        }
+        Either.Left(e.toApiResponse())
     } catch (e: IOException) {
         Either.Left(ApiResponse.IOException)
+    } catch (e: CancellationException) {
+        throw e
     } catch (e: Exception) {
         Either.Left(ApiResponse.HttpError)
     }

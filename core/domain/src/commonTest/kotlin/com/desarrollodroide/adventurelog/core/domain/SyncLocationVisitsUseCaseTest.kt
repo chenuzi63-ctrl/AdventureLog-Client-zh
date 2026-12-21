@@ -124,7 +124,7 @@ class SyncLocationVisitsUseCaseTest {
         assertTrue(result is Either.Left)
         // The location itself was already saved by the time this runs, so the message must not
         // read as if the whole save was lost.
-        assertTrue((result as Either.Left).value.startsWith("The location was saved"))
+        assertTrue((result as Either.Left).value.startsWith("地点已保存"))
     }
 
     private fun form(

@@ -28,8 +28,8 @@ class RemoveLocationFromCollectionUseCase(
 
     private fun ApiResponse.message(): String = when (this) {
         is ApiResponse.IOException -> CANT_REACH_SERVER
-        is ApiResponse.HttpError -> "Could not take the place out of this collection."
-        is ApiResponse.Forbidden -> "That place belongs to someone else."
-        is ApiResponse.InvalidCredentials -> "Session expired. Please log in again."
+        is ApiResponse.HttpError -> saveFailureMessage()
+        is ApiResponse.Forbidden -> "该地点属于其他用户。"
+        is ApiResponse.InvalidCredentials -> "登录状态已过期，请重新登录。"
     }
 }

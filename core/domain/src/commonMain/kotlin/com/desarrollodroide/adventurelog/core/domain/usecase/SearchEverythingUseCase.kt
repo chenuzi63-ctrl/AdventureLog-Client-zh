@@ -20,9 +20,9 @@ class SearchEverythingUseCase(
             is Either.Left -> Either.Left(
                 when (result.value) {
                     is ApiResponse.IOException -> CANT_REACH_SERVER
-                    is ApiResponse.HttpError -> "Search is not answering. Please try again."
-                    is ApiResponse.Forbidden -> "You don't have permission to do that."
-                    is ApiResponse.InvalidCredentials -> "Session expired. Please log in again."
+                    is ApiResponse.HttpError -> "搜索服务暂时无响应，请稍后重试。"
+                    is ApiResponse.Forbidden -> "你没有权限执行此操作。"
+                    is ApiResponse.InvalidCredentials -> "登录状态已过期，请重新登录。"
                 }
             )
             is Either.Right -> Either.Right(result.value)

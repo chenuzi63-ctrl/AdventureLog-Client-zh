@@ -17,9 +17,9 @@ class DuplicateLocationUseCase(
             is Either.Left -> Either.Left(
                 when (result.value) {
                     is ApiResponse.IOException -> CANT_REACH_SERVER
-                    is ApiResponse.Forbidden -> "That place belongs to someone else."
-                    is ApiResponse.InvalidCredentials -> "Session expired. Please log in again."
-                    is ApiResponse.HttpError -> "Could not duplicate this location."
+                    is ApiResponse.Forbidden -> "该地点属于其他用户。"
+                    is ApiResponse.InvalidCredentials -> "登录状态已过期，请重新登录。"
+                    is ApiResponse.HttpError -> result.value.saveFailureMessage()
                 }
             )
             is Either.Right -> Either.Right(result.value)

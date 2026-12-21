@@ -1,5 +1,6 @@
 package com.desarrollodroide.adventurelog.core.data
 
+import kotlinx.coroutines.CancellationException
 import com.desarrollodroide.adventurelog.core.domain.repository.AccountDataCache
 import com.desarrollodroide.adventurelog.core.common.ApiResponse
 import com.desarrollodroide.adventurelog.core.common.Either
@@ -102,6 +103,8 @@ class UserRepositoryImpl(
                     sessionToken = session.sessionToken
                 )
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             // Leave the stored session alone. This runs at construction, before anything has
             // asked the server anything, so a failure here is local - a field this build no
@@ -118,6 +121,8 @@ class UserRepositoryImpl(
     private fun hasKey(key: String): Boolean {
         return try {
             settings.getString(key, "").isNotEmpty()
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             false
         }
@@ -157,6 +162,8 @@ class UserRepositoryImpl(
         try {
             val userSessionJson = json.encodeToString(UserDetails.serializer(), userDetails)
             settings.putString(Keys.USER_SESSION, userSessionJson)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             logger.e { "Error saving user session: ${e.message}" }
         }
@@ -216,6 +223,8 @@ class UserRepositoryImpl(
         } catch (e: IOException) {
             logger.e { "IO Error getting user stats: ${e.message}" }
             Either.Left(ApiResponse.IOException)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             logger.e { "Unexpected error getting user stats: ${e.message}" }
             Either.Left(ApiResponse.HttpError)

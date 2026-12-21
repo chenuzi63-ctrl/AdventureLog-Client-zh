@@ -1,5 +1,6 @@
 package com.desarrollodroide.adventurelog.core.data.paging
 
+import kotlinx.coroutines.CancellationException
 import app.cash.paging.PagingSource
 import app.cash.paging.PagingSourceLoadParams
 import app.cash.paging.PagingSourceLoadResult
@@ -74,6 +75,8 @@ class CollectionsPagingSource(
                 prevKey = if (page == 1) null else page - 1,
                 nextKey = nextKey
             ) as PagingSourceLoadResult<Int, UltraSlimCollection>
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             logger.e(e) { "❌ CollectionsPagingSource - Error loading page $page: ${e.message}" }
             PagingSourceLoadResultError<Int, UltraSlimCollection>(e) as PagingSourceLoadResult<Int, UltraSlimCollection>

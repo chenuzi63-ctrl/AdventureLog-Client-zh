@@ -7,7 +7,13 @@ import com.desarrollodroide.adventurelog.core.network.ktor.HttpException
 import com.desarrollodroide.adventurelog.core.network.ktor.SessionInfo
 import com.desarrollodroide.adventurelog.core.network.ktor.commonHeaders
 import com.desarrollodroide.adventurelog.core.network.ktor.defaultJson
+import com.desarrollodroide.adventurelog.core.network.ktor.errorBodyForLog
+import com.desarrollodroide.adventurelog.core.network.ktor.jsonParseError
+import com.desarrollodroide.adventurelog.core.network.ktor.safeErrorDetail
 import com.desarrollodroide.adventurelog.core.network.model.request.TransportationRequest
+import com.desarrollodroide.adventurelog.core.network.model.request.encodePatch
+import com.desarrollodroide.adventurelog.core.network.model.request.patchDouble
+import com.desarrollodroide.adventurelog.core.network.model.request.patchString
 import com.desarrollodroide.adventurelog.core.network.model.response.TransportationDTO
 import com.desarrollodroide.adventurelog.core.network.model.response.toDomainModel
 import io.ktor.client.HttpClient
@@ -21,6 +27,7 @@ import io.ktor.client.request.setBody
 import io.ktor.http.ContentType
 import io.ktor.http.contentType
 import io.ktor.http.isSuccess
+import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.Json
 
 /**
@@ -80,6 +87,7 @@ class KtorTransportationApi(
                     departureTimezone = departureTimezone,
                     arrivalTimezone = arrivalTimezone,
                     flightNumber = flightNumber,
+                    distance = distance,
                     originLatitude = originLatitude,
                     originLongitude = originLongitude,
                     destinationLatitude = destinationLatitude,
@@ -120,29 +128,45 @@ class KtorTransportationApi(
         val session = sessionProvider()
         val url = "${session.baseUrl}/api/transportations/$transportationId/"
 
+        val request = buildRequest(
+            name = name,
+            type = type,
+            description = description,
+            rating = rating,
+            link = link,
+            fromLocation = fromLocation,
+            toLocation = toLocation,
+            departureDate = departureDate,
+            arrivalDate = arrivalDate,
+            departureTimezone = departureTimezone,
+            arrivalTimezone = arrivalTimezone,
+            flightNumber = flightNumber,
+            distance = distance,
+            originLatitude = originLatitude,
+            originLongitude = originLongitude,
+            destinationLatitude = destinationLatitude,
+            destinationLongitude = destinationLongitude,
+            isPublic = isPublic,
+            collectionId = collectionId
+        )
         val response = httpClient.patch(url) {
             contentType(ContentType.Application.Json)
             headers { commonHeaders(session.sessionToken) }
             setBody(
-                buildRequest(
-                    name = name,
-                    type = type,
-                    description = description,
-                    rating = rating,
-                    link = link,
-                    fromLocation = fromLocation,
-                    toLocation = toLocation,
-                    departureDate = departureDate,
-                    arrivalDate = arrivalDate,
-                    departureTimezone = departureTimezone,
-                    arrivalTimezone = arrivalTimezone,
-                    flightNumber = flightNumber,
-                    originLatitude = originLatitude,
-                    originLongitude = originLongitude,
-                    destinationLatitude = destinationLatitude,
-                    destinationLongitude = destinationLongitude,
-                    isPublic = isPublic,
-                    collectionId = collectionId
+                json.encodePatch(
+                    request,
+                    explicitFields = mapOf(
+                        "rating" to patchDouble(rating.takeIf { it > 0.0 }),
+                        "date" to patchString(departureDate),
+                        "end_date" to patchString(arrivalDate),
+                        "start_timezone" to patchString(departureTimezone),
+                        "end_timezone" to patchString(arrivalTimezone),
+                        "origin_latitude" to patchDouble(originLatitude?.toDoubleOrNull()),
+                        "origin_longitude" to patchDouble(originLongitude?.toDoubleOrNull()),
+                        "destination_latitude" to patchDouble(destinationLatitude?.toDoubleOrNull()),
+                        "destination_longitude" to patchDouble(destinationLongitude?.toDoubleOrNull()),
+                        "distance" to patchDouble(distance.toDoubleOrNull()),
+                    ),
                 )
             )
         }
@@ -170,17 +194,17 @@ class KtorTransportationApi(
         }
 
         if (!response.status.isSuccess()) {
+            val errorBody = response.body<String>()
+            logger.e { "Failed to delete transportation: ${response.status}; ${errorBodyForLog(errorBody)}" }
             throw HttpException(
                 response.status.value,
-                "Failed to delete transportation with status: ${response.status}"
+                "Failed to delete transportation with status: ${response.status}",
+                detail = safeErrorDetail(errorBody, json),
             )
         }
     }
 
-    /**
-     * `distance` is deliberately not sent - the server derives it from the coordinates (or from an
-     * attached GPX track) and exposes it read-only.
-     */
+    /** Current servers expose distance as read-only, but older compatible deployments accept it. */
     private fun buildRequest(
         name: String,
         type: String,
@@ -194,6 +218,7 @@ class KtorTransportationApi(
         departureTimezone: String,
         arrivalTimezone: String,
         flightNumber: String,
+        distance: String,
         originLatitude: String?,
         originLongitude: String?,
         destinationLatitude: String?,
@@ -218,6 +243,7 @@ class KtorTransportationApi(
         originLongitude = originLongitude?.toDoubleOrNull(),
         destinationLatitude = destinationLatitude?.toDoubleOrNull(),
         destinationLongitude = destinationLongitude?.toDoubleOrNull(),
+        distance = distance.toDoubleOrNull(),
         isPublic = isPublic,
         collection = collectionId?.ifBlank { null }
     )
@@ -228,15 +254,25 @@ class KtorTransportationApi(
         val responseText = body<String>()
 
         if (!status.isSuccess()) {
-            logger.e { "Failed to $action with status: $status. Body: $responseText" }
-            throw HttpException(status.value, "Failed to $action with status: $status")
+            logger.e { "Failed to $action: $status; ${errorBodyForLog(responseText)}" }
+            throw HttpException(
+                status.value,
+                "Failed to $action with status: $status",
+                detail = safeErrorDetail(responseText, json),
+            )
         }
 
         return try {
             json.decodeFromString<TransportationDTO>(responseText).toDomainModel()
-        } catch (e: Exception) {
-            logger.e(e) { "Failed to parse $action response" }
+        } catch (e: CancellationException) {
             throw e
+        } catch (e: Exception) {
+            logger.jsonParseError("Failed to parse $action response", responseText, e)
+            throw HttpException(
+                status.value,
+                "The $action request succeeded, but its response could not be decoded",
+                isDecodeErrorAfterSuccess = true,
+            )
         }
     }
 }

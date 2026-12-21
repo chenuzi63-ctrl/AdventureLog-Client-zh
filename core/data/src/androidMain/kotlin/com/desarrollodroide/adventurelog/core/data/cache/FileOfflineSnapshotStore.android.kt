@@ -1,5 +1,6 @@
 package com.desarrollodroide.adventurelog.core.data.cache
 
+import com.desarrollodroide.adventurelog.core.common.runSuspendCatching
 import android.content.Context
 import kotlinx.serialization.json.Json
 import java.io.File
@@ -43,7 +44,7 @@ class FileOfflineSnapshotStore(
                 FileOutputStream(tempFile).use { fos ->
                     fos.write(content.toByteArray(Charsets.UTF_8))
                     fos.flush()
-                    runCatching { fos.fd.sync() }
+                    runSuspendCatching { fos.fd.sync() }
                 }
                 try {
                     Files.move(
@@ -61,7 +62,7 @@ class FileOfflineSnapshotStore(
                 }
             } finally {
                 if (tempFile.exists()) {
-                    runCatching { tempFile.delete() }
+                    runSuspendCatching { tempFile.delete() }
                 }
             }
         }
@@ -77,7 +78,7 @@ class FileOfflineSnapshotStore(
             if (directory.isDirectory) {
                 directory.listFiles()?.forEach { child ->
                     if (child.isFile && (child.name.endsWith(".json") || child.name.endsWith(".part"))) {
-                        runCatching { child.delete() }
+                        runSuspendCatching { child.delete() }
                     }
                 }
             }

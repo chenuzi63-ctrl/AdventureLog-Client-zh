@@ -1,5 +1,7 @@
 package com.desarrollodroide.adventurelog.core.network.ktor.api
 
+import kotlinx.coroutines.CancellationException
+import com.desarrollodroide.adventurelog.core.network.ktor.runNetworkCatching
 import co.touchlab.kermit.Logger
 import com.desarrollodroide.adventurelog.core.network.api.AuthApi
 import com.desarrollodroide.adventurelog.core.network.ktor.HttpException
@@ -11,6 +13,7 @@ import com.desarrollodroide.adventurelog.core.network.ktor.MOBILE_TOKEN_PATH
 import com.desarrollodroide.adventurelog.core.network.ktor.SESSION_PATH
 import com.desarrollodroide.adventurelog.core.network.ktor.commonHeaders
 import com.desarrollodroide.adventurelog.core.network.ktor.defaultJson
+import com.desarrollodroide.adventurelog.core.network.ktor.errorBodyForLog
 import com.desarrollodroide.adventurelog.core.network.ktor.redactSecrets
 import com.desarrollodroide.adventurelog.core.network.model.request.LoginRequest
 import com.desarrollodroide.adventurelog.core.network.model.request.LoginResponse
@@ -115,8 +118,8 @@ class KtorAuthApi(
         }
         logger.d { "Provider sign-in code exchange: ${response.status}" }
         if (!response.status.isSuccess()) {
-            val errorBody = runCatching { response.body<String>() }.getOrDefault("")
-            logger.e { "Code exchange failed with ${response.status}: ${redactSecrets(errorBody)}" }
+            val errorBody = runNetworkCatching { response.body<String>() }.getOrDefault("")
+            logger.e { "Code exchange failed with ${response.status}: ${errorBodyForLog(errorBody)}" }
             throw HttpException(response.status.value, "Code exchange failed with status: ${response.status}")
         }
         val token = json.decodeFromString<MobileTokenResponse>(response.body<String>()).meta.sessionToken
@@ -127,7 +130,7 @@ class KtorAuthApi(
     }
 
     private fun pendingLogin(body: String): PendingLoginResponse? =
-        runCatching { json.decodeFromString<PendingLoginResponse>(body) }.getOrNull()
+        runNetworkCatching { json.decodeFromString<PendingLoginResponse>(body) }.getOrNull()
 
     /**
      * The user an authenticated answer names, after handing its session to [onSessionTokenReceived].
@@ -140,8 +143,10 @@ class KtorAuthApi(
                 val errorBody = response.body<String>()
                 logger.e {
                     "$step failed with status: ${response.status}. " +
-                        "Error body: ${redactSecrets(errorBody)}"
+                        "Error body: ${errorBodyForLog(errorBody)}"
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 logger.e { "$step failed with status: ${response.status}. Could not read error body." }
             }

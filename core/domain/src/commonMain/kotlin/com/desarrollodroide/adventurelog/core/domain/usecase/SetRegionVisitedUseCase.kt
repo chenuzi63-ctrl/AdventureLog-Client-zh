@@ -18,9 +18,9 @@ class SetRegionVisitedUseCase(
             is Either.Right -> Either.Right(Unit)
             is Either.Left -> when (result.value) {
                 is ApiResponse.IOException -> Either.Left(CANT_REACH_SERVER)
-                is ApiResponse.HttpError -> Either.Left("Could not save that, try again later")
-                is ApiResponse.Forbidden -> Either.Left("You don't have permission to do that.")
-                is ApiResponse.InvalidCredentials -> Either.Left("Session expired, please log in again")
+                is ApiResponse.HttpError -> Either.Left(result.value.saveFailureMessage())
+                is ApiResponse.Forbidden -> Either.Left("你没有权限执行此操作。")
+                is ApiResponse.InvalidCredentials -> Either.Left("登录状态已过期，请重新登录。")
             }
         }
     }

@@ -21,10 +21,10 @@ class GetLocationUseCase(
         return when (result) {
             is Either.Left -> {
                 when (result.value) {
-                    is ApiResponse.HttpError -> Either.Left("The server could not load this place. Please try again.")
+                    is ApiResponse.HttpError -> Either.Left("服务器无法加载该地点，请稍后重试。")
                     is ApiResponse.IOException -> Either.Left(CANT_REACH_SERVER)
-                    is ApiResponse.Forbidden -> Either.Left("You don't have permission to do that.")
-                    is ApiResponse.InvalidCredentials -> Either.Left("Authentication error. Please login again.")
+                    is ApiResponse.Forbidden -> Either.Left("你没有权限执行此操作。")
+                    is ApiResponse.InvalidCredentials -> Either.Left("身份验证失败，请重新登录。")
                 }
             }
             is Either.Right -> Either.Right(result.value)

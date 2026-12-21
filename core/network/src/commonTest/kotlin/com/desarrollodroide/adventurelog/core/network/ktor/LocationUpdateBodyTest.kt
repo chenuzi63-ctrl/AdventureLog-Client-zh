@@ -88,6 +88,21 @@ class LocationUpdateBodyTest {
     }
 
     @Test
+    fun `cleared rating and category are sent as null`() = runTest {
+        val body = bodySentFor(collections = null)
+
+        assertEquals(JsonNull, body["category"])
+        network().updateAdventure(
+            adventureId = "p1", name = "QA_Place", description = "", category = null, rating = 0.0,
+            link = "", location = "", latitude = null, longitude = null, isPublic = false,
+            tags = emptyList(), collections = null, visits = emptyList(), price = null,
+            priceCurrency = null,
+        )
+        val cleared = apiJson.parseToJsonElement(sent).jsonObject
+        assertEquals(JsonNull, cleared["rating"])
+    }
+
+    @Test
     fun `collections chosen for the place are sent`() = runTest {
         val body = bodySentFor(collections = listOf("c1", "c2"))
 

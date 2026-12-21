@@ -6,6 +6,7 @@ import com.desarrollodroide.adventurelog.core.common.Either
 import com.desarrollodroide.adventurelog.core.domain.repository.ServerSession
 import com.desarrollodroide.adventurelog.core.domain.repository.UserRepository
 import com.desarrollodroide.adventurelog.core.model.UserDetails
+import kotlinx.coroutines.CancellationException
 
 private val logger = Logger.withTag("InitializeSessionUseCase")
 
@@ -67,6 +68,8 @@ class InitializeSessionUseCase(
             } else {
                 null
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             logger.e { "⚠️ Session initialization failed: ${e.message}" }
             null

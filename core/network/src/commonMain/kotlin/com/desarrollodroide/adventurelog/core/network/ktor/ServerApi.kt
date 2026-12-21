@@ -68,8 +68,8 @@ internal suspend fun probeServer(get: suspend (path: String) -> HttpClientCall):
 
 private suspend fun HttpClientCall.isServerInfo(): Boolean {
     if (!response.status.isSuccess()) return false
-    val body = runCatching { response.bodyAsText() }.getOrNull() ?: return false
-    return runCatching { defaultJson.parseToJsonElement(body).jsonObject.containsKey("capabilities") }
+    val body = runNetworkCatching { response.bodyAsText() }.getOrNull() ?: return false
+    return runNetworkCatching { defaultJson.parseToJsonElement(body).jsonObject.containsKey("capabilities") }
         .getOrDefault(false)
 }
 
@@ -126,7 +126,7 @@ internal val AuthStageRequest = AttributeKey<Unit>("AdventureLogAuthStage")
 internal fun browserBaseUrl(publicUrl: String?, typed: String): String {
     val candidate = publicUrl?.trim()?.trimEnd('/')
     if (candidate.isNullOrEmpty()) return typed
-    val parsed = runCatching { Url(candidate) }.getOrNull() ?: return typed
+    val parsed = runNetworkCatching { Url(candidate) }.getOrNull() ?: return typed
     if (parsed.protocol.name !in setOf("http", "https")) return typed
     if (parsed.host in setOf("localhost", "127.0.0.1", "0.0.0.0", "::1", "[::1]")) return typed
     return candidate

@@ -1,5 +1,6 @@
 package com.desarrollodroide.adventurelog.core.data
 
+import kotlinx.coroutines.CancellationException
 import co.touchlab.kermit.Logger
 import com.desarrollodroide.adventurelog.core.common.ApiResponse
 import com.desarrollodroide.adventurelog.core.common.Either
@@ -48,6 +49,8 @@ class GeocodeRepositoryImpl(
             } catch (e: IOException) {
                 logger.e { "IO Error searching locations: ${e.message}" }
                 Either.Left(ApiResponse.IOException)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 logger.e(e) { "Unexpected error searching locations: ${e.message}" }
                 Either.Left(ApiResponse.HttpError)
@@ -59,7 +62,7 @@ class GeocodeRepositoryImpl(
         longitude: Double
     ): Either<ApiResponse, ReverseGeocodeResult> = withContext(ioDispatcher) {
         try {
-            logger.d { "Reverse geocoding for lat: $latitude, lon: $longitude" }
+            logger.d { "Reverse geocoding requested" }
             val result = networkDataSource.reverseGeocode(latitude, longitude)
             val domainResult = ReverseGeocodeResult(
                 regionId = result.regionId,
@@ -85,6 +88,8 @@ class GeocodeRepositoryImpl(
         } catch (e: IOException) {
             logger.e { "IO Error reverse geocoding: ${e.message}" }
             Either.Left(ApiResponse.IOException)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             logger.e(e) { "Unexpected error reverse geocoding: ${e.message}" }
             Either.Left(ApiResponse.HttpError)

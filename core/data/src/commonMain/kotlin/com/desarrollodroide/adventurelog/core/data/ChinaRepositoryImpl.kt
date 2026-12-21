@@ -177,7 +177,7 @@ class ChinaRepositoryImpl(
             chinaApi.patchTripExt(
                 kind = kind.pathSegment,
                 id = id,
-                payload = data.toJsonObject(),
+                payload = data.toJsonObject(includeNulls = true),
             ).toDomain(kind)
         }
     }
@@ -363,13 +363,7 @@ class ChinaRepositoryImpl(
         throw e
     } catch (e: HttpException) {
         logger.e { "HTTP error in $operation: ${e.code}" }
-        Either.Left(
-            when (e.code) {
-                401 -> ApiResponse.InvalidCredentials
-                403 -> ApiResponse.Forbidden
-                else -> ApiResponse.HttpError
-            }
-        )
+        Either.Left(e.toApiResponse())
     } catch (e: IOException) {
         logger.w { "IO error in $operation: ${e.message}" }
         Either.Left(ApiResponse.IOException)

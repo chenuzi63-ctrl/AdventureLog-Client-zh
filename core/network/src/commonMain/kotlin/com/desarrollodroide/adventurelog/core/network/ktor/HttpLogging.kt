@@ -2,6 +2,11 @@ package com.desarrollodroide.adventurelog.core.network.ktor
 
 import co.touchlab.kermit.Logger as KermitLogger
 import io.ktor.client.plugins.logging.Logger
+import kotlinx.coroutines.CancellationException
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 
 /**
  * Values that must never reach the log, whatever the log level is.
@@ -51,6 +56,31 @@ internal fun redactSecrets(message: String): String {
     sanitized = headerValueRegex.replace(sanitized, "$1***")
     return sanitized
 }
+
+/** Every error-body log goes through this one bounded, credential-redacting path. */
+internal fun errorBodyForLog(body: String): String = redactSecrets(body).take(MAX_ERROR_BODY_LOG_LENGTH)
+
+/** Only a JSON string detail is user-facing; HTML and arbitrary response shapes are discarded. */
+internal fun safeErrorDetail(body: String, json: Json): String? {
+    val root = try {
+        json.parseToJsonElement(body)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        return null
+    } as? JsonObject ?: return null
+    val detail = (root["detail"] as? JsonPrimitive)
+        ?.takeIf { it.isString && it !is JsonNull }
+        ?.content
+        ?.let(::redactSecrets)
+        ?.trim()
+        ?.replace(Regex("\\s+"), " ")
+        ?.takeIf { it.isNotEmpty() && '<' !in it && '>' !in it }
+    return detail?.take(MAX_ERROR_DETAIL_LENGTH)
+}
+
+private const val MAX_ERROR_BODY_LOG_LENGTH = 256
+private const val MAX_ERROR_DETAIL_LENGTH = 240
 
 /**
  * Logger that redacts secrets and chunks long messages so they survive logcat's per-line limit.

@@ -5,6 +5,10 @@ import io.ktor.client.request.delete
 import co.touchlab.kermit.Logger
 import com.desarrollodroide.adventurelog.core.network.api.ContentApi
 import com.desarrollodroide.adventurelog.core.network.ktor.HttpException
+import com.desarrollodroide.adventurelog.core.network.ktor.defaultJson
+import com.desarrollodroide.adventurelog.core.network.ktor.errorBodyForLog
+import com.desarrollodroide.adventurelog.core.network.ktor.jsonParseError
+import com.desarrollodroide.adventurelog.core.network.ktor.safeErrorDetail
 import com.desarrollodroide.adventurelog.core.network.ktor.SessionInfo
 import com.desarrollodroide.adventurelog.core.network.model.response.ContentImageDTO
 import io.ktor.client.HttpClient
@@ -17,8 +21,7 @@ import io.ktor.client.request.setBody
 import io.ktor.http.Headers
 import io.ktor.http.HttpHeaders
 import io.ktor.http.isSuccess
-import io.ktor.serialization.ContentConvertException
-import kotlinx.serialization.SerializationException
+import kotlinx.coroutines.CancellationException
 
 class KtorContentApi(
     private val httpClient: HttpClient,
@@ -54,22 +57,26 @@ class KtorContentApi(
             ))
         }
         
+        val responseText = response.body<String>()
         if (!response.status.isSuccess()) {
-            logger.e { "Failed to upload image with status: ${response.status}" }
+            logger.e { "Failed to upload image: ${response.status}; ${errorBodyForLog(responseText)}" }
             throw HttpException(
                 response.status.value,
-                "Failed to upload image with status: ${response.status}"
+                "Failed to upload image with status: ${response.status}",
+                detail = safeErrorDetail(responseText, defaultJson),
             )
         }
-        // The photo is saved by now: failing over its description would have it sent again.
         return try {
-            response.body<ContentImageDTO>()
-        } catch (e: SerializationException) {
-            logger.e(e) { "The image was uploaded, but the answer could not be read" }
-            null
-        } catch (e: ContentConvertException) {
-            logger.e(e) { "The image was uploaded, but the answer could not be read" }
-            null
+            defaultJson.decodeFromString<ContentImageDTO>(responseText)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            logger.jsonParseError("Uploaded image response parse error", responseText, e)
+            throw HttpException(
+                response.status.value,
+                "The image was uploaded, but its response could not be decoded",
+                isDecodeErrorAfterSuccess = true,
+            )
         }
     }
 
