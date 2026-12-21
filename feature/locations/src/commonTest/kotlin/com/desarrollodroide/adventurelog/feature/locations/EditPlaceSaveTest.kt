@@ -19,6 +19,8 @@ import com.desarrollodroide.adventurelog.core.domain.usecase.UploadImageUseCase
 import com.desarrollodroide.adventurelog.core.model.Category
 import com.desarrollodroide.adventurelog.core.model.ContentImage
 import com.desarrollodroide.adventurelog.core.model.Location
+import com.desarrollodroide.adventurelog.core.model.Trail
+import com.desarrollodroide.adventurelog.core.model.TrailFormData
 import com.desarrollodroide.adventurelog.core.model.VisitFormData
 import com.desarrollodroide.adventurelog.core.testing.CategoriesRepositoryStub
 import com.desarrollodroide.adventurelog.core.testing.FakeUserRepository
@@ -44,6 +46,7 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -94,10 +97,33 @@ class EditPlaceSaveTest {
         }
     }
 
-    private class Visits : VisitsRepositoryStub() {
+    private class Visits(var failFirstCreate: Boolean = false) : VisitsRepositoryStub() {
         val updated = mutableListOf<String>()
+        val createCalls = mutableListOf<String>()
+        override suspend fun createVisit(locationId: String, visit: VisitFormData): Either<ApiResponse, Visit> {
+            createCalls += locationId
+            if (failFirstCreate) {
+                failFirstCreate = false
+                return Either.Left(ApiResponse.IOException)
+            }
+            return Either.Right(Visit(id = "visit-new", location = locationId, createdAt = "", updatedAt = ""))
+        }
         override suspend fun updateVisit(visitId: String, locationId: String, visit: VisitFormData) =
             Either.Right(Visit(id = visitId, location = locationId, createdAt = "", updatedAt = "")).also { updated += visitId }
+    }
+
+    private class Trails(var failFirstCreate: Boolean = false) : TrailsRepositoryStub() {
+        val createCalls = mutableListOf<String>()
+        override suspend fun createTrail(locationId: String, trail: TrailFormData): Either<ApiResponse, Trail> {
+            createCalls += locationId
+            if (failFirstCreate) {
+                failFirstCreate = false
+                return Either.Left(ApiResponse.IOException)
+            }
+            return Either.Right(
+                Trail(id = "trail-new", user = "u1", name = trail.name, location = locationId, createdAt = "")
+            )
+        }
     }
 
     private class Photos(private val failOnce: MutableSet<String> = mutableSetOf()) : ImagesRepositoryStub() {
@@ -124,7 +150,8 @@ class EditPlaceSaveTest {
         server: Server,
         photos: Photos = Photos(),
         adventureId: String? = "p1",
-        visits: Visits = Visits()
+        visits: Visits = Visits(),
+        trails: Trails = Trails(),
     ) = AddEditAdventureViewModel(
         createLocationUseCase = CreateLocationUseCase(server),
         updateLocationUseCase = UpdateLocationUseCase(server),
@@ -137,7 +164,7 @@ class EditPlaceSaveTest {
         createCategoryUseCase = CreateCategoryUseCase(object : CategoriesRepositoryStub() {}),
         uploadImageUseCase = UploadImageUseCase(photos),
         syncLocationVisitsUseCase = SyncLocationVisitsUseCase(visits),
-        syncLocationTrailsUseCase = SyncLocationTrailsUseCase(object : TrailsRepositoryStub() {}),
+        syncLocationTrailsUseCase = SyncLocationTrailsUseCase(trails),
         syncLocationImagesUseCase = SyncLocationImagesUseCase(photos),
         imageBytesProvider = Device,
         userRepository = FakeUserRepository(),
@@ -390,6 +417,61 @@ class EditPlaceSaveTest {
         testScheduler.advanceUntilIdle()
 
         assertEquals(emptyList(), server.createdInto)
+    }
+
+    private fun formWithChildren() = LocationFormData(
+        name = "QA_Place_Children",
+        category = testCategory("Nature"),
+        visits = listOf(VisitFormData(startDate = "2026-12-20")),
+        trails = listOf(TrailFormData(name = "QA_Trail", link = "https://qa.test/trail")),
+    )
+
+    @Test
+    fun `retry after trail failure does not create the successful visit again`() = runTest(dispatcher) {
+        val server = Server(Either.Left(ApiResponse.HttpError), testLocation("unused"))
+        val visits = Visits()
+        val trails = Trails(failFirstCreate = true)
+        val vm = viewModel(server, adventureId = null, visits = visits, trails = trails)
+        testScheduler.advanceUntilIdle()
+
+        vm.saveLocation(formWithChildren())
+        testScheduler.advanceUntilIdle()
+
+        assertFalse(vm.uiState.value.isSaved)
+        assertEquals(1, visits.createCalls.size)
+        assertEquals(1, trails.createCalls.size)
+
+        vm.saveLocation(formWithChildren())
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(1, server.created)
+        assertEquals(1, visits.createCalls.size, "the successful visit was created twice")
+        assertEquals(2, trails.createCalls.size, "the failed trail was not retried")
+        assertTrue(vm.uiState.value.isSaved)
+    }
+
+    @Test
+    fun `retry after visit failure does not create the successful trail again`() = runTest(dispatcher) {
+        val server = Server(Either.Left(ApiResponse.HttpError), testLocation("unused"))
+        val visits = Visits(failFirstCreate = true)
+        val trails = Trails()
+        val vm = viewModel(server, adventureId = null, visits = visits, trails = trails)
+        testScheduler.advanceUntilIdle()
+
+        vm.saveLocation(formWithChildren())
+        testScheduler.advanceUntilIdle()
+
+        assertFalse(vm.uiState.value.isSaved)
+        assertEquals(1, visits.createCalls.size)
+        assertEquals(1, trails.createCalls.size)
+
+        vm.saveLocation(formWithChildren())
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(1, server.created)
+        assertEquals(2, visits.createCalls.size, "the failed visit was not retried")
+        assertEquals(1, trails.createCalls.size, "the successful trail was created twice")
+        assertTrue(vm.uiState.value.isSaved)
     }
 
 }

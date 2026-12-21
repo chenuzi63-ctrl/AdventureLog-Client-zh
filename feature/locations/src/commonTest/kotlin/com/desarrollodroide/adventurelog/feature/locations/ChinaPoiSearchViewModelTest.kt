@@ -27,6 +27,7 @@ import com.desarrollodroide.adventurelog.core.testing.LocationsRepositoryStub
 import com.desarrollodroide.adventurelog.core.testing.TrailsRepositoryStub
 import com.desarrollodroide.adventurelog.core.testing.VisitsRepositoryStub
 import com.desarrollodroide.adventurelog.feature.locations.viewmodel.AddEditAdventureViewModel
+import com.desarrollodroide.adventurelog.feature.locations.viewmodel.LOCATION_SEARCH_CACHE_TTL_MS
 import com.desarrollodroide.adventurelog.feature.locations.viewmodel.LOCATION_SEARCH_DEBOUNCE_MS
 import com.desarrollodroide.adventurelog.feature.ui.util.ImageBytesProvider
 import kotlinx.coroutines.Dispatchers
@@ -89,7 +90,10 @@ class ChinaPoiSearchViewModelTest {
             nextReverseResult
     }
 
-    private fun viewModel(chinaRepo: RecordingChinaRepository): AddEditAdventureViewModel {
+    private fun viewModel(
+        chinaRepo: RecordingChinaRepository,
+        currentTimeMillis: () -> Long = { 0L },
+    ): AddEditAdventureViewModel {
         val places = object : LocationsRepositoryStub() {}
         val images = object : ImagesRepositoryStub() {}
         return AddEditAdventureViewModel(
@@ -109,6 +113,7 @@ class ChinaPoiSearchViewModelTest {
             imageBytesProvider = NoImages,
             userRepository = FakeUserRepository(),
             chinaRepository = chinaRepo,
+            currentTimeMillis = currentTimeMillis,
         )
     }
 
@@ -163,6 +168,37 @@ class ChinaPoiSearchViewModelTest {
 
         vm.clearLocationSearch()
         assertTrue(vm.uiState.value.locationSearchResults.isEmpty())
+    }
+
+    @Test
+    fun `manual search cancels automatic debounce and successful query city pair is cached`() = runTest(dispatcher) {
+        val chinaRepo = RecordingChinaRepository()
+        var now = 1_000L
+        val vm = viewModel(chinaRepo) { now }
+        advanceUntilIdle()
+
+        vm.searchLocations(query = "故宫", city = "北京市")
+        runCurrent()
+        assertTrue(chinaRepo.calls.isEmpty(), "automatic search did not debounce")
+
+        vm.searchLocationsNow(query = "故宫", city = "北京市")
+        advanceUntilIdle()
+        assertEquals(listOf<Pair<String, String?>>("故宫" to "北京市"), chinaRepo.calls)
+
+        // The cancelled automatic request must not fire later, and the same pair uses memory.
+        vm.searchLocations(query = "故宫", city = "北京市")
+        advanceTimeBy(LOCATION_SEARCH_DEBOUNCE_MS + 1)
+        runCurrent()
+        assertEquals(1, chinaRepo.calls.size)
+
+        vm.searchLocationsNow(query = "故宫", city = "上海市")
+        advanceUntilIdle()
+        assertEquals(2, chinaRepo.calls.size, "city must be part of the cache key")
+
+        now += LOCATION_SEARCH_CACHE_TTL_MS + 1
+        vm.searchLocationsNow(query = "故宫", city = "上海市")
+        advanceUntilIdle()
+        assertEquals(3, chinaRepo.calls.size, "an expired cache entry was reused")
     }
 
     @Test

@@ -37,7 +37,7 @@ import com.desarrollodroide.adventurelog.feature.locations.ui.components.Locatio
 import com.desarrollodroide.adventurelog.feature.locations.ui.components.LocationsTextField
 import com.desarrollodroide.adventurelog.feature.locations.ui.screens.addEdit.data.LocationFormData
 import com.desarrollodroide.adventurelog.feature.ui.icons.ChinaIcons
-import kotlinx.coroutines.delay
+
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CardDefaults
@@ -60,6 +60,7 @@ fun LocationSection(
     isSearchingLocation: Boolean = false,
     onSearchCityChange: (String) -> Unit = {},
     onSearchLocation: (String) -> Unit = {},
+    onSearchLocationNow: (String) -> Unit = onSearchLocation,
     onClearLocationSearch: () -> Unit = {},
     onAddressCopied: (String) -> Unit = {},
     onReverseGeocode: (Double, Double) -> Unit = { _, _ -> },
@@ -72,10 +73,9 @@ fun LocationSection(
     val colors = MiuixTheme.colorScheme
     val isDark = colors.surface.luminance() < 0.5f
 
-    // 2 字起防抖检索，适配「故宫」「西湖」等中文短地标
+    // 2 字起检索；ViewModel 统一负责防抖，手动搜索会取消这里的待执行任务。
     LaunchedEffect(searchQuery, locationSearchCity) {
         if (searchQuery.trim().length >= 2) {
-            delay(500)
             onSearchLocation(searchQuery)
             showSearchResults = true
         } else if (searchQuery.isEmpty()) {
@@ -125,7 +125,7 @@ fun LocationSection(
                     keyboardActions = KeyboardActions(
                         onSearch = {
                             if (searchQuery.isNotBlank()) {
-                                onSearchLocation(searchQuery)
+                                onSearchLocationNow(searchQuery)
                                 showSearchResults = true
                             }
                         },
@@ -145,7 +145,7 @@ fun LocationSection(
                         TextButton(
                             text = "搜索",
                             onClick = {
-                                onSearchLocation(searchQuery)
+                                onSearchLocationNow(searchQuery)
                                 showSearchResults = true
                             },
                             colors = ButtonDefaults.textButtonColorsPrimary(),

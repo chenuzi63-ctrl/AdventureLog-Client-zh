@@ -145,6 +145,9 @@ fun AddEditLocationScreen(
             onSearchLocation = { query ->
                 viewModel.searchLocations(query, uiState.locationSearchCity)
             },
+            onSearchLocationNow = { query ->
+                viewModel.searchLocationsNow(query, uiState.locationSearchCity)
+            },
             onClearLocationSearch = {
                 viewModel.clearLocationSearch()
             },
@@ -189,6 +192,7 @@ fun AddEditLocationContent(
     isSearchingLocation: Boolean = false,
     onSearchCityChange: (String) -> Unit = {},
     onSearchLocation: (String) -> Unit = {},
+    onSearchLocationNow: (String) -> Unit = onSearchLocation,
     onClearLocationSearch: () -> Unit = {},
     onAddressCopied: (String) -> Unit = {},
     onReverseGeocode: (Double, Double) -> Unit = { _, _ -> },
@@ -400,6 +404,7 @@ fun AddEditLocationContent(
                     isSearchingLocation = isSearchingLocation,
                     onSearchCityChange = onSearchCityChange,
                     onSearchLocation = onSearchLocation,
+                    onSearchLocationNow = onSearchLocationNow,
                     onClearLocationSearch = onClearLocationSearch,
                     onAddressCopied = onAddressCopied,
                     onReverseGeocode = onReverseGeocode,
