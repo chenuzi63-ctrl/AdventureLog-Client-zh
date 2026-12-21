@@ -25,10 +25,10 @@ class UploadImageUseCase(
             fileName = fileName
         )) {
             is Either.Left -> {
-                when (result.value) {
+                when (val error = result.value) {
                     is ApiResponse.IOException -> Either.Left(CANT_REACH_SERVER)
                     is ApiResponse.HttpError -> Either.Left(
-                        if (result.value.isDecodeErrorAfterSuccess) DECODE_AFTER_SUCCESS_MESSAGE
+                        if (error.isDecodeErrorAfterSuccess) DECODE_AFTER_SUCCESS_MESSAGE
                         else "图片上传失败，请稍后重试。"
                     )
                     is ApiResponse.Forbidden -> Either.Left("你没有权限执行此操作。")
