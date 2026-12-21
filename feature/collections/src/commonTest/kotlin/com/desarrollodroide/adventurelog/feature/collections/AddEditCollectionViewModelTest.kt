@@ -103,7 +103,7 @@ class AddEditCollectionViewModelTest {
         repo.answer.completeExceptionally(CancellationException("page closed"))
         advanceUntilIdle()
 
-        assertTrue(vm.uiState.value.isSaving)
+        assertFalse(vm.uiState.value.isSaving)
         assertNull(vm.uiState.value.errorMessage)
         assertFalse(vm.uiState.value.isSaved)
     }
