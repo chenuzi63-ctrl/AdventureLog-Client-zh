@@ -33,7 +33,7 @@ class AndroidImageBytesProvider(
             if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@withContext null
 
             var sampleSize = 1
-            while (max(bounds.outWidth, bounds.outHeight) / (sampleSize * 2) > MAX_IMAGE_EDGE) {
+            while (max(bounds.outWidth, bounds.outHeight) / sampleSize > MAX_IMAGE_EDGE) {
                 sampleSize *= 2
             }
             val options = BitmapFactory.Options().apply {
