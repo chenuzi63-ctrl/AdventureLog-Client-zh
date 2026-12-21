@@ -25,7 +25,6 @@ kotlin {
 
         androidMain.dependencies {
             // The Compose UI is Android only; iOS draws SwiftUI over the same ViewModels.
-            implementation(projects.core.resources)
             implementation(compose.runtime)
             implementation(compose.foundation)
             implementation(compose.ui)

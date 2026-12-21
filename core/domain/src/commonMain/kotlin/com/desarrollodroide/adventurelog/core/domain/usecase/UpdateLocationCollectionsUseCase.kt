@@ -28,9 +28,10 @@ class UpdateLocationCollectionsUseCase(
                 Either.Left(errorMessage)
             }
             is Either.Right -> {
-                // The collections this place joined or left now hold a different number
-                // of places, and the collections screen reads that from a cache which
-                // knows nothing about what just happened here.
+                // The destination trips now contain another place. Invalidate their details as
+                // well as the collection list, otherwise a fresh two-minute detail keeps offering
+                // the old place list in the itinerary picker.
+                collectionIds.forEach { collectionsRepository.invalidateCollectionDetail(it) }
                 collectionsRepository.refreshCollections()
                 Either.Right(updateResult.value)
             }

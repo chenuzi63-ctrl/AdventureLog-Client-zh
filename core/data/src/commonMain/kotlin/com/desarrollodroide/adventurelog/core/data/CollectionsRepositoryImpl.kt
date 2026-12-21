@@ -25,6 +25,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.update
 import kotlinx.io.IOException
 import co.touchlab.kermit.Logger
 import com.desarrollodroide.adventurelog.core.model.Note
@@ -45,6 +46,17 @@ class CollectionsRepositoryImpl(
 
     // Version counter to force paging invalidation
     private val _version = MutableStateFlow(0)
+    private val detailRevisions = MutableStateFlow<Map<String, Long>>(emptyMap())
+
+    override fun collectionDetailRevision(collectionId: String): Long =
+        detailRevisions.value[collectionId] ?: 0L
+
+    override suspend fun invalidateCollectionDetail(collectionId: String) {
+        detailRevisions.update { revisions ->
+            revisions + (collectionId to ((revisions[collectionId] ?: 0L) + 1L))
+        }
+        tripDetailCacheKey(collectionId)?.let { snapshotCache?.remove(it) }
+    }
 
     override suspend fun clearAccountData() {
         _collectionsFlow.value = emptyList()

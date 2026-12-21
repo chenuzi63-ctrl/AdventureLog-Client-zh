@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import com.desarrollodroide.adventurelog.core.model.Collection
 import com.desarrollodroide.adventurelog.core.model.ItineraryItemKind
+import com.desarrollodroide.adventurelog.feature.collections.ui.state.itineraryLocationPickerEntries
 import com.desarrollodroide.adventurelog.feature.ui.components.TopLevelBottomSheet
 import com.desarrollodroide.adventurelog.feature.ui.icons.ChinaIcons
 import top.yukonga.miuix.kmp.basic.Card
@@ -65,7 +66,7 @@ fun ItineraryItemPicker(
             }
 
             if (!notesAndListsOnly) {
-                pickerGroup("地点", collection.locations.map { it.id to it.name }, ItineraryItemKind.LOCATION, onPick)
+                pickerGroup("地点", collection.itineraryLocationPickerEntries(), ItineraryItemKind.LOCATION, onPick)
                 pickerGroup("交通", collection.transportations.map { it.id to it.name }, ItineraryItemKind.TRANSPORTATION, onPick)
                 pickerGroup("住宿", collection.lodging.map { it.id to it.name }, ItineraryItemKind.LODGING, onPick)
             }

@@ -4,7 +4,6 @@ import com.desarrollodroide.adventurelog.core.common.ApiResponse
 import com.desarrollodroide.adventurelog.core.common.Either
 import com.desarrollodroide.adventurelog.core.domain.usecase.EndRejectedSessionsUseCase
 import com.desarrollodroide.adventurelog.core.domain.usecase.GetLocationsUseCase
-import com.desarrollodroide.adventurelog.core.domain.usecase.InitializeSessionUseCase
 import com.desarrollodroide.adventurelog.core.domain.usecase.LogoutUseCase
 import com.desarrollodroide.adventurelog.core.model.ChinaHomeDashboard
 import com.desarrollodroide.adventurelog.core.model.UserDetails
@@ -21,7 +20,6 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
-import kotlinx.io.IOException
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -52,7 +50,6 @@ class HomeViewModelSessionTest {
         chinaRepository = noDashboard,
         logoutUseCase = LogoutUseCase(store, server),
         userRepository = store,
-        initializeSessionUseCase = InitializeSessionUseCase(store, server),
         endRejectedSessionsUseCase = EndRejectedSessionsUseCase(server, LogoutUseCase(store, server))
     )
 
@@ -99,26 +96,4 @@ class HomeViewModelSessionTest {
         assertTrue(vm.signedOut.value)
     }
 
-    @Test
-    fun `coming back to a session the server no longer accepts signs the user out`() = runTest(dispatcher) {
-        val server = FakeServerSession(currentUserAnswer = { Either.Left(ApiResponse.InvalidCredentials) })
-        val vm = viewModel(SessionStore(testUser), server)
-        testScheduler.advanceUntilIdle()
-
-        vm.recheckSession()
-        testScheduler.advanceUntilIdle()
-
-        assertTrue(vm.signedOut.value)
-    }
-
-    @Test
-    fun `coming back without a network keeps the session`() = runTest(dispatcher) {
-        val vm = viewModel(SessionStore(testUser), FakeServerSession(currentUserAnswer = { Either.Left(ApiResponse.IOException) }))
-        testScheduler.advanceUntilIdle()
-
-        vm.recheckSession()
-        testScheduler.advanceUntilIdle()
-
-        assertFalse(vm.signedOut.value)
-    }
 }

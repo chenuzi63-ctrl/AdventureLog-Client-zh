@@ -8,6 +8,9 @@ import com.desarrollodroide.adventurelog.core.model.Collection
 class GetCollectionDetailUseCase(
     private val collectionsRepository: CollectionsRepository
 ) {
+    fun detailRevision(collectionId: String): Long =
+        collectionsRepository.collectionDetailRevision(collectionId)
+
     suspend operator fun invoke(collectionId: String): Either<String, Collection> =
         when (val result = collectionsRepository.getCollection(collectionId)) {
             is Either.Left -> {

@@ -116,7 +116,7 @@ class ChinaLocationExtViewModelTest {
                 Either.Right(listOf(testCategory("景区")))
         }
         val vm = AddEditAdventureViewModel(
-            createLocationUseCase = CreateLocationUseCase(locRepo),
+            createLocationUseCase = CreateLocationUseCase(locRepo, object : com.desarrollodroide.adventurelog.core.testing.CollectionsRepositoryStub() {}),
             updateLocationUseCase = UpdateLocationUseCase(locRepo),
             getLocationUseCase = GetLocationUseCase(locRepo),
             getCategoriesUseCase = GetCategoriesUseCase(catsRepo),

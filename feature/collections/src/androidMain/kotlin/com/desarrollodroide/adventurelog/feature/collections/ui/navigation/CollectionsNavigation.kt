@@ -11,6 +11,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavType
@@ -196,6 +197,7 @@ fun NavGraphBuilder.collectionsScreen(
                         onSave = { formData -> viewModel.saveCollection(formData) },
                         initialData = uiState.initialData,
                         isSaving = uiState.isSaving,
+                        bottomBarClearance = 16.dp,
                     )
                 }
             }
@@ -247,6 +249,7 @@ fun NavGraphBuilder.collectionsScreen(
                         onSave = { formData -> viewModel.saveCollection(formData) },
                         initialData = uiState.initialData,
                         isSaving = uiState.isSaving,
+                        bottomBarClearance = 16.dp,
                     )
                 }
             }

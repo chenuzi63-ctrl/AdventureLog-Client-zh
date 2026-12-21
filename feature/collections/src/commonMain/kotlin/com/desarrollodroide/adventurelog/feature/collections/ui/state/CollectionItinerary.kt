@@ -61,6 +61,14 @@ data class CollectionItinerary(
     val plannedByDays: Boolean = false
 )
 
+/**
+ * Every place in the trip is a valid itinerary choice, including places already placed on another
+ * day, places with visits, and places without coordinates. Keep this list complete and in the
+ * server's order; scheduling belongs to the entry created after the user picks a place.
+ */
+fun Collection.itineraryLocationPickerEntries(): List<Pair<String, String>> =
+    locations.map { it.id to it.name }
+
 fun Collection.itinerary(): CollectionItinerary {
     val start = dayOf(startDate)
     val end = dayOf(endDate) ?: start

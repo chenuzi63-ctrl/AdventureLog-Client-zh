@@ -23,6 +23,7 @@ import com.desarrollodroide.adventurelog.core.model.Trail
 import com.desarrollodroide.adventurelog.core.model.TrailFormData
 import com.desarrollodroide.adventurelog.core.model.VisitFormData
 import com.desarrollodroide.adventurelog.core.testing.CategoriesRepositoryStub
+import com.desarrollodroide.adventurelog.core.testing.CollectionsRepositoryStub
 import com.desarrollodroide.adventurelog.core.testing.FakeUserRepository
 import com.desarrollodroide.adventurelog.core.testing.GeocodeRepositoryStub
 import com.desarrollodroide.adventurelog.core.testing.ImagesRepositoryStub
@@ -152,8 +153,9 @@ class EditPlaceSaveTest {
         adventureId: String? = "p1",
         visits: Visits = Visits(),
         trails: Trails = Trails(),
+        collections: CollectionsRepositoryStub = object : CollectionsRepositoryStub() {},
     ) = AddEditAdventureViewModel(
-        createLocationUseCase = CreateLocationUseCase(server),
+        createLocationUseCase = CreateLocationUseCase(server, collections),
         updateLocationUseCase = UpdateLocationUseCase(server),
         getLocationUseCase = GetLocationUseCase(server),
         getCategoriesUseCase = GetCategoriesUseCase(object : CategoriesRepositoryStub() {
@@ -398,13 +400,20 @@ class EditPlaceSaveTest {
     @Test
     fun `a place started from a trip is created in that trip`() = runTest(dispatcher) {
         val server = Server(Either.Left(ApiResponse.HttpError), testLocation("unused"))
-        val vm = viewModel(server, adventureId = null)
+        val invalidated = mutableListOf<String>()
+        val collections = object : CollectionsRepositoryStub() {
+            override suspend fun invalidateCollectionDetail(collectionId: String) {
+                invalidated += collectionId
+            }
+        }
+        val vm = viewModel(server, adventureId = null, collections = collections)
         testScheduler.advanceUntilIdle()
 
         vm.saveLocation(LocationFormData(name = "QA_Place_InTrip", category = testCategory("Nature")), intoCollectionId = "trip-peru")
         testScheduler.advanceUntilIdle()
 
         assertEquals(listOf("trip-peru"), server.createdInto)
+        assertEquals(listOf("trip-peru"), invalidated)
     }
 
     @Test

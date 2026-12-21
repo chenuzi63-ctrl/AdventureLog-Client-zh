@@ -81,7 +81,7 @@ fun toChinaIsoDateTimeOrNull(raw: String?, fallbackDate: String? = null): String
 
 /**
  * Converts an ISO-8601 datetime from `/api/china/` into `yyyy-MM-ddTHH:mm` (or `yyyy-MM-dd` if no time)
- * suitable for `DatePickerField(withTime = true)`.
+ * suitable for date and datetime form fields.
  */
 fun chinaIsoToFormDateTime(raw: String?): String {
     val trimmed = raw?.trim().orEmpty()
