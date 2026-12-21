@@ -1,5 +1,6 @@
 package com.desarrollodroide.adventurelog.core.data.paging
 
+import kotlinx.coroutines.CancellationException
 import app.cash.paging.PagingSource
 import app.cash.paging.PagingState
 import co.touchlab.kermit.Logger
@@ -69,6 +70,8 @@ class AdventuresPagingSourceFiltered(
         }
         return try {
             loadMatching(firstPage)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             logger.e(e) { "Error loading filtered adventures from page $firstPage: ${e.message}" }
             LoadResult.Error(e)

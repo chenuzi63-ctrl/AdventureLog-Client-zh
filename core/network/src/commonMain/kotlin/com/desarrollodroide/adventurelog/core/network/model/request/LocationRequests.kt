@@ -29,7 +29,7 @@ data class CreateLocationRequest(
 data class UpdateLocationRequest(
     val name: String,
     val description: String,
-    val rating: Double,
+    val rating: Double? = null,
     @SerialName("tags")
     val tags: List<String>,
     // These three are always sent by the edit form. JsonNull clears them despite explicitNulls=false.

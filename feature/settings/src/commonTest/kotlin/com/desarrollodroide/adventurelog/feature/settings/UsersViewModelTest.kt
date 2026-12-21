@@ -120,7 +120,7 @@ class UsersViewModelTest {
         advanceUntilIdle()
         vm.openProfile(people.first())
         advanceUntilIdle()
-        assertEquals("Can't reach the server. Check your connection.", vm.uiState.value.profile?.error)
+        assertEquals("无法连接服务器，请检查网络连接。", vm.uiState.value.profile?.error)
 
         stats.answer = Either.Right(UserStats(locationCount = 3))
         vm.retryProfile()

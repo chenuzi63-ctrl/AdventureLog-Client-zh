@@ -27,8 +27,9 @@ class CategoriesRepositoryImpl(
         } catch (e: IOException) {
             logger.e { "IO Error during getCategories: ${e.message}" }
             Either.Left(ApiResponse.IOException)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
-            if (e is CancellationException) throw e
             logger.e { "Unexpected error during getCategories: ${e.message}" }
             Either.Left(ApiResponse.HttpError)
         }
@@ -44,8 +45,9 @@ class CategoriesRepositoryImpl(
         } catch (e: IOException) {
             logger.e { "IO Error during getCategoryById: ${e.message}" }
             Either.Left(ApiResponse.IOException)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
-            if (e is CancellationException) throw e
             logger.e { "Unexpected error during getCategoryById: ${e.message}" }
             Either.Left(ApiResponse.HttpError)
         }
@@ -69,8 +71,9 @@ class CategoriesRepositoryImpl(
         } catch (e: IOException) {
             logger.e { "IO Error during createCategory: ${e.message}" }
             Either.Left(ApiResponse.IOException)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
-            if (e is CancellationException) throw e
             logger.e { "Unexpected error during createCategory: ${e.message}" }
             Either.Left(ApiResponse.HttpError)
         }
@@ -96,8 +99,9 @@ class CategoriesRepositoryImpl(
         } catch (e: IOException) {
             logger.e { "IO Error during updateCategory: ${e.message}" }
             Either.Left(ApiResponse.IOException)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
-            if (e is CancellationException) throw e
             logger.e { "Unexpected error during updateCategory: ${e.message}" }
             Either.Left(ApiResponse.HttpError)
         }
@@ -113,8 +117,9 @@ class CategoriesRepositoryImpl(
         } catch (e: IOException) {
             logger.e { "IO Error during deleteCategory: ${e.message}" }
             Either.Left(ApiResponse.IOException)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
-            if (e is CancellationException) throw e
             logger.e { "Unexpected error during deleteCategory: ${e.message}" }
             Either.Left(ApiResponse.HttpError)
         }

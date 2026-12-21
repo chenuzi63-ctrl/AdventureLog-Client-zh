@@ -1,5 +1,6 @@
 package com.desarrollodroide.adventurelog.core.data
 
+import kotlinx.coroutines.CancellationException
 import com.desarrollodroide.adventurelog.core.common.Either
 import com.desarrollodroide.adventurelog.core.domain.repository.SharingRepository
 import com.desarrollodroide.adventurelog.core.model.PublicUser
@@ -15,7 +16,7 @@ class SharingRepositoryImpl(
 ) : SharingRepository {
 
     override suspend fun getPublicUsers(): Either<String, List<PublicUser>> =
-        call("load the people on this server") {
+        call("加载服务器用户") {
             networkDataSource.getPublicUsers().map { dto ->
                 PublicUser(
                     uuid = dto.uuid,
@@ -28,24 +29,33 @@ class SharingRepositoryImpl(
         }
 
     override suspend fun share(collectionId: String, userUuid: String) =
-        call("send the invitation") { networkDataSource.shareCollection(collectionId, userUuid) }
+        call("发送邀请") { networkDataSource.shareCollection(collectionId, userUuid) }
 
     override suspend fun unshare(collectionId: String, userUuid: String) =
-        call("stop sharing") { networkDataSource.unshareCollection(collectionId, userUuid) }
+        call("停止共享") { networkDataSource.unshareCollection(collectionId, userUuid) }
 
     override suspend fun revokeInvite(collectionId: String, userUuid: String) =
-        call("revoke the invitation") { networkDataSource.revokeInvite(collectionId, userUuid) }
+        call("撤销邀请") { networkDataSource.revokeInvite(collectionId, userUuid) }
 
     private suspend fun <T> call(action: String, block: suspend () -> T): Either<String, T> =
         withContext(ioDispatcher) {
             try {
                 Either.Right(block())
             } catch (e: HttpException) {
-                Either.Left(e.message)
+                Either.Left(
+                    if (e.isDecodeErrorAfterSuccess) {
+                        "数据可能已保存，但返回解析异常，请刷新列表确认，请勿重复提交"
+                    } else {
+                        "操作失败：$action（HTTP ${e.code}）" +
+                            (e.detail?.let { "：$it" } ?: "")
+                    }
+                )
             } catch (e: IOException) {
-                Either.Left("No connection to the server. Please try again.")
+                Either.Left("无法连接服务器，请稍后重试。")
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                Either.Left("Could not $action.")
+                Either.Left("操作失败：$action。")
             }
         }
 }

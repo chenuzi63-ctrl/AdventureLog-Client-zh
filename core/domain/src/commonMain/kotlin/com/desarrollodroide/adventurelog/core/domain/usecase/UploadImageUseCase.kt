@@ -15,7 +15,7 @@ class UploadImageUseCase(
         fileName: String
     ): Either<String, ContentImage?> {
         if (imageBytes.isEmpty()) {
-            return Either.Left("Image data is empty")
+            return Either.Left("图片数据为空")
         }
 
         return when (val result = imagesRepository.uploadImage(
@@ -25,11 +25,14 @@ class UploadImageUseCase(
             fileName = fileName
         )) {
             is Either.Left -> {
-                when (result.value) {
+                when (val error = result.value) {
                     is ApiResponse.IOException -> Either.Left(CANT_REACH_SERVER)
-                    is ApiResponse.HttpError -> Either.Left("Failed to upload image. Please try again.")
-                    is ApiResponse.Forbidden -> Either.Left("You don't have permission to do that.")
-                    is ApiResponse.InvalidCredentials -> Either.Left("Session expired. Please log in again.")
+                    is ApiResponse.HttpError -> Either.Left(
+                        if (error.isDecodeErrorAfterSuccess) DECODE_AFTER_SUCCESS_MESSAGE
+                        else "图片上传失败，请稍后重试。"
+                    )
+                    is ApiResponse.Forbidden -> Either.Left("你没有权限执行此操作。")
+                    is ApiResponse.InvalidCredentials -> Either.Left("登录状态已过期，请重新登录。")
                 }
             }
             is Either.Right -> Either.Right(result.value)

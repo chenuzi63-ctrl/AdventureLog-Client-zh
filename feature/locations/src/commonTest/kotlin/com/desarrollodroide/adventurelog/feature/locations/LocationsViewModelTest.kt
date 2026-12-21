@@ -396,7 +396,7 @@ class LocationsViewModelTest {
         vm.shareLocation(place)
         testScheduler.advanceUntilIdle()
 
-        assertEquals("Can't reach the server. Check your connection.", vm.actionMessage.value)
+        assertEquals("无法连接服务器，请检查网络连接。", vm.actionMessage.value)
     }
 
     @Test
@@ -453,7 +453,7 @@ class LocationsViewModelTest {
         testScheduler.advanceUntilIdle()
 
         assertEquals(
-            LocationsViewModel.DeleteState.Error("Can't reach the server. Check your connection."),
+            LocationsViewModel.DeleteState.Error("无法连接服务器，请检查网络连接。"),
             vm.deleteState.value
         )
 
@@ -483,7 +483,7 @@ class LocationsViewModelTest {
         testScheduler.advanceUntilIdle()
 
         assertEquals(
-            CategoriesState.Error("Can't reach the server. Check your connection."),
+            CategoriesState.Error("无法连接服务器，请检查网络连接。"),
             vm.categoriesState.value
         )
         assertEquals(1, categories.getCalls)

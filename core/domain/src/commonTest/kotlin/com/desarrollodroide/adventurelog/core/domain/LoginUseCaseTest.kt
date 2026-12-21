@@ -68,7 +68,7 @@ class LoginUseCaseTest {
         val result = useCase("https://test.com", "testuser", "testpass")
 
         assertTrue(result is Either.Left)
-        assertEquals("Can't reach the server. Check the address and your connection.", result.value)
+        assertEquals("无法连接服务器，请检查服务器地址和网络连接。", result.value)
     }
 
     @Test
@@ -78,7 +78,7 @@ class LoginUseCaseTest {
         val result = useCase("https://test.com", "testuser", "testpass")
 
         assertTrue(result is Either.Left)
-        assertEquals("Error getting user credentials, try again later", result.value)
+        assertEquals("获取用户凭据失败，请稍后重试。", result.value)
     }
 
     @Test
@@ -88,7 +88,7 @@ class LoginUseCaseTest {
         val result = useCase("https://test.com", "testuser", "testpass")
 
         assertTrue(result is Either.Left)
-        assertEquals("Invalid username or password", result.value)
+        assertEquals("用户名或密码错误", result.value)
     }
 
     @Test
@@ -99,7 +99,7 @@ class LoginUseCaseTest {
         val result = useCase("https://test.com", "testuser", "testpass")
 
         assertTrue(result is Either.Left)
-        assertTrue(result.value.contains("no session"))
+        assertTrue(result.value.contains("未返回会话"))
     }
 
     @Test

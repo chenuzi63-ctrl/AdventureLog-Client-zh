@@ -99,7 +99,7 @@ class VerifyLoginCodeUseCaseTest {
 
         repository.codeResult = Either.Left(LoginCodeError.CannotReachServer)
         val unreachable = (useCase("https://qa.test", "123456") as Either.Left).value
-        assertTrue(unreachable.message.startsWith("Can't reach the server"))
+        assertTrue(unreachable.message.startsWith("无法连接服务器"))
         assertEquals(false, unreachable.signInAgain)
     }
 
@@ -109,7 +109,7 @@ class VerifyLoginCodeUseCaseTest {
 
         val failure = (useCase("https://qa.test", "123456") as Either.Left).value
 
-        assertTrue(failure.message.contains("no session"))
+        assertTrue(failure.message.contains("未返回会话"))
         assertTrue(failure.signInAgain)
     }
 

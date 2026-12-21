@@ -31,13 +31,13 @@ class ProviderSignInUseCase(
 
         internal const val START_PATH = "/accounts/mobile/start/"
 
-        const val CANCELLED = "Sign-in was cancelled in the browser."
-        const val NOT_WAITING = "That sign-in is no longer waiting. Start it again."
-        const val OTHER_SIGN_IN = "The browser answered for another sign-in. Start it again."
-        const val CODE_REJECTED = "The sign-in took too long to come back, or was already used. Start it again."
-        const val TOO_MANY_ATTEMPTS = "Too many attempts. Wait a minute and try again."
-        const val FAILED = "Couldn't finish signing in, try again later."
-        const val SERVER_REFUSED = "The server refused the sign-in: "
+        const val CANCELLED = "浏览器登录已取消。"
+        const val NOT_WAITING = "此次登录已失效，请重新发起。"
+        const val OTHER_SIGN_IN = "浏览器返回了另一次登录的结果，请重新发起登录。"
+        const val CODE_REJECTED = "登录超时或已被使用，请重新发起登录。"
+        const val TOO_MANY_ATTEMPTS = "尝试次数过多，请稍等一分钟后再试。"
+        const val FAILED = "登录未完成，请稍后重试。"
+        const val SERVER_REFUSED = "服务器拒绝了登录："
 
         /** The query of [uri] if it is the app's own redirect, else null. */
         fun callbackParameters(uri: String): Map<String, String>? {

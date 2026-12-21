@@ -1,5 +1,6 @@
 package com.desarrollodroide.adventurelog.core.data
 
+import kotlinx.coroutines.CancellationException
 import co.touchlab.kermit.Logger
 import com.desarrollodroide.adventurelog.core.common.Either
 import com.desarrollodroide.adventurelog.core.domain.repository.AccountError
@@ -106,6 +107,8 @@ class AccountRepositoryImpl(
             Either.Left(
                 AccountError("No connection to the server. Please try again.", serverRefused = false)
             )
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             // Nothing came back that can be attributed to the server, so this counts as not
             // having reached it: the caller keeps whatever the user has rather than dropping it.

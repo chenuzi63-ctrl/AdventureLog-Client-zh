@@ -253,14 +253,28 @@ class KtorChinaApiTest {
         val patched = api.patchTripExt(
             kind = "transportation",
             id = "uuid-1",
-            payload = ChinaTripExtData.Transportation(gate = "12A", seat = "05车 12F").toJsonObject(),
+            payload = ChinaTripExtData.Transportation(gate = "12A", seat = "05车 12F")
+                .toJsonObject(includeNulls = true),
         )
         assertEquals(HttpMethod.Patch, patchMethod)
         val sentRoot = defaultJson.parseToJsonElement(patchBody).jsonObject
         val sentExt = sentRoot["china_ext"]!!.jsonObject
         assertEquals("12A", sentExt["gate"]!!.jsonPrimitive.content)
         assertEquals("05车 12F", sentExt["seat"]!!.jsonPrimitive.content)
+        assertEquals(JsonNull, sentExt["boarding_time"])
+        assertEquals(JsonNull, sentExt["transport_mode"])
         assertEquals("uuid-1", patched.id)
+    }
+
+    @Test
+    fun `trip ext POST encoding stays sparse unless PATCH explicitly requests nulls`() {
+        val sparse = ChinaTripExtData.Transportation(gate = "12A").toJsonObject()
+        val raw = ChinaTripExtData.Raw(mapOf("gate" to "12A", "seat" to null)).toJsonObject()
+
+        assertEquals(setOf("gate"), sparse.keys)
+        assertEquals(setOf("gate"), raw.keys)
+        assertEquals(JsonNull, ChinaTripExtData.Raw(mapOf("seat" to null))
+            .toJsonObject(includeNulls = true)["seat"])
     }
 
     @Test

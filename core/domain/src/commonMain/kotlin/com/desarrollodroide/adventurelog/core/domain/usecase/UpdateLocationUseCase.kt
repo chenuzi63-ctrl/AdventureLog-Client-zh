@@ -50,9 +50,9 @@ class UpdateLocationUseCase(
             is Either.Left -> {
                 when (result.value) {
                     is ApiResponse.IOException -> Either.Left(CANT_REACH_SERVER)
-                    is ApiResponse.HttpError -> Either.Left("Failed to update location. Please try again.")
-                    is ApiResponse.Forbidden -> Either.Left("That place belongs to someone else.")
-                    is ApiResponse.InvalidCredentials -> Either.Left("Session expired. Please log in again.")
+                    is ApiResponse.HttpError -> Either.Left(result.value.saveFailureMessage())
+                    is ApiResponse.Forbidden -> Either.Left("该地点属于其他用户。")
+                    is ApiResponse.InvalidCredentials -> Either.Left("登录状态已过期，请重新登录。")
                 }
             }
             is Either.Right -> Either.Right(result.value)

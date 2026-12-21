@@ -86,7 +86,7 @@ class SettingsActionsTest {
     fun aSweepThatFailsSaysSomethingAPersonCanRead() = runTest {
         val useCase = RefreshVisitedRegionsUseCase(FakeCountries(Either.Left(ApiResponse.IOException)))
         val result = useCase() as Either.Left
-        assertEquals("Can't reach the server. Check your connection.", result.value)
+        assertEquals("无法连接服务器，请检查网络连接。", result.value)
     }
 
     @Test

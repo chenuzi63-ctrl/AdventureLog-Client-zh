@@ -6,10 +6,10 @@ import com.desarrollodroide.adventurelog.core.network.api.TrailApi
 import com.desarrollodroide.adventurelog.core.network.ktor.HttpException
 import com.desarrollodroide.adventurelog.core.network.ktor.SessionInfo
 import com.desarrollodroide.adventurelog.core.network.ktor.commonHeaders
+import com.desarrollodroide.adventurelog.core.network.ktor.decodeJsonOrThrow
 import com.desarrollodroide.adventurelog.core.network.model.request.TrailRequest
 import com.desarrollodroide.adventurelog.core.network.model.response.TrailDTO
 import io.ktor.client.HttpClient
-import io.ktor.client.call.body
 import io.ktor.client.request.delete
 import io.ktor.client.request.headers
 import io.ktor.client.request.patch
@@ -40,13 +40,7 @@ class KtorTrailApi(
             setBody(TrailRequest.from(locationId, trail))
         }
 
-        if (!response.status.isSuccess()) {
-            val body = runCatching { response.body<String>() }.getOrDefault("")
-            logger.e { "Failed to create trail: ${response.status} $body" }
-            throw HttpException(response.status.value, "Failed to create trail: ${response.status}")
-        }
-
-        return json.decodeFromString<TrailDTO>(response.body<String>())
+        return response.decodeJsonOrThrow(json, "create trail", logger)
     }
 
     override suspend fun updateTrail(
@@ -65,13 +59,7 @@ class KtorTrailApi(
             setBody(TrailRequest.from(locationId, trail))
         }
 
-        if (!response.status.isSuccess()) {
-            val body = runCatching { response.body<String>() }.getOrDefault("")
-            logger.e { "Failed to update trail: ${response.status} $body" }
-            throw HttpException(response.status.value, "Failed to update trail: ${response.status}")
-        }
-
-        return json.decodeFromString<TrailDTO>(response.body<String>())
+        return response.decodeJsonOrThrow(json, "update trail", logger)
     }
 
     override suspend fun deleteTrail(trailId: String) {

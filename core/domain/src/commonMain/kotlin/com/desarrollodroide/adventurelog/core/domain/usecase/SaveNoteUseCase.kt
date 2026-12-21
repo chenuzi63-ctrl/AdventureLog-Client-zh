@@ -41,7 +41,7 @@ class DeleteNoteUseCase(
 
 private fun ApiResponse.message(): String = when (this) {
     is ApiResponse.IOException -> CANT_REACH_SERVER
-    is ApiResponse.HttpError -> "Could not save that, try again later"
-    is ApiResponse.Forbidden -> "You don't have permission to do that."
-    is ApiResponse.InvalidCredentials -> "Session expired, please log in again"
+    is ApiResponse.HttpError -> saveFailureMessage()
+    is ApiResponse.Forbidden -> "你没有权限执行此操作。"
+    is ApiResponse.InvalidCredentials -> "登录状态已过期，请重新登录。"
 }

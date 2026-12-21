@@ -1,6 +1,7 @@
 package com.desarrollodroide.adventurelog
 
 import android.app.Application
+import com.desarrollodroide.adventurelog.core.domain.configureLogging
 import com.desarrollodroide.adventurelog.di.androidUiModule
 import com.desarrollodroide.adventurelog.di.appModule
 import com.desarrollodroide.adventurelog.di.flavorModule
@@ -16,9 +17,10 @@ class AdventureLogApplication: Application(){
         super.onCreate()
         
         PlatformActionsProvider.setPlatformActions(AndroidPlatformActions(this))
-        
+        configureLogging(BuildConfig.DEBUG)
+
         startKoin {
-            androidLogger()
+            if (BuildConfig.DEBUG) androidLogger()
             androidContext(applicationContext)
             // flavorModule differs per flavor: play registers the Google Maps engine, fdroid nothing.
             modules(appModule, androidUiModule, flavorModule)

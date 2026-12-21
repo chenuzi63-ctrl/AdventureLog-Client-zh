@@ -10,21 +10,21 @@ class GetArchivedCollectionsUseCase(
     private val collectionsRepository: CollectionsRepository
 ) {
     suspend operator fun invoke(): Either<String, List<UltraSlimCollection>> =
-        collectionsRepository.getArchivedCollections().describe("load the archive")
+        collectionsRepository.getArchivedCollections().describe("加载归档")
 }
 
 class GetSharedCollectionsUseCase(
     private val collectionsRepository: CollectionsRepository
 ) {
     suspend operator fun invoke(): Either<String, List<UltraSlimCollection>> =
-        collectionsRepository.getSharedCollections().describe("load shared collections")
+        collectionsRepository.getSharedCollections().describe("加载共享合集")
 }
 
 class GetCollectionInvitesUseCase(
     private val collectionsRepository: CollectionsRepository
 ) {
     suspend operator fun invoke(): Either<String, List<CollectionInvite>> =
-        collectionsRepository.getInvites().describe("load your invitations")
+        collectionsRepository.getInvites().describe("加载邀请")
 }
 
 class RespondToCollectionInviteUseCase(
@@ -35,16 +35,16 @@ class RespondToCollectionInviteUseCase(
         accept: Boolean
     ): Either<String, Unit> = collectionsRepository
         .respondToInvite(collectionId, accept)
-        .describe(if (accept) "accept this invitation" else "decline this invitation")
+        .describe(if (accept) "接受邀请" else "拒绝邀请")
 }
 
 private fun <T> Either<ApiResponse, T>.describe(action: String): Either<String, T> = when (this) {
     is Either.Left -> Either.Left(
         when (value) {
             is ApiResponse.IOException -> CANT_REACH_SERVER
-            is ApiResponse.Forbidden -> "You don't have permission to do that."
-            is ApiResponse.InvalidCredentials -> "Session expired. Please log in again."
-            is ApiResponse.HttpError -> "Could not $action."
+            is ApiResponse.Forbidden -> "你没有权限执行此操作。"
+            is ApiResponse.InvalidCredentials -> "登录状态已过期，请重新登录。"
+            is ApiResponse.HttpError -> value.saveFailureMessage()
         }
     )
     is Either.Right -> Either.Right(value)

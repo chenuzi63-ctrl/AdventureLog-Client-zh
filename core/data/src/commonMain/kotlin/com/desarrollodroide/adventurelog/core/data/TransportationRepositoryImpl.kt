@@ -4,6 +4,7 @@ import com.desarrollodroide.adventurelog.core.common.Either
 import com.desarrollodroide.adventurelog.core.domain.repository.TransportationRepository
 import com.desarrollodroide.adventurelog.core.model.Transportation
 import com.desarrollodroide.adventurelog.core.network.datasource.AdventureLogNetwork
+import com.desarrollodroide.adventurelog.core.network.ktor.HttpException
 import kotlinx.coroutines.CancellationException
 
 class TransportationRepositoryImpl(
@@ -58,9 +59,16 @@ class TransportationRepositoryImpl(
                 collectionId = collectionId
             )
             Either.Right(transportation)
+        } catch (e: HttpException) {
+            Either.Left(if (e.isDecodeErrorAfterSuccess) {
+                "数据可能已保存，但返回解析异常，请刷新列表确认，请勿重复提交"
+            } else {
+                "创建交通记录失败（HTTP ${e.code}）" + (e.detail?.let { "：$it" } ?: "")
+            })
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
-            if (e is CancellationException) throw e
-            Either.Left(e.message ?: "Failed to create transportation")
+            Either.Left("创建交通记录失败，请稍后重试")
         }
     }
     
@@ -114,9 +122,16 @@ class TransportationRepositoryImpl(
                 collectionId = collectionId
             )
             Either.Right(transportation)
+        } catch (e: HttpException) {
+            Either.Left(if (e.isDecodeErrorAfterSuccess) {
+                "数据可能已保存，但返回解析异常，请刷新列表确认，请勿重复提交"
+            } else {
+                "更新交通记录失败（HTTP ${e.code}）" + (e.detail?.let { "：$it" } ?: "")
+            })
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
-            if (e is CancellationException) throw e
-            Either.Left(e.message ?: "Failed to update transportation")
+            Either.Left("更新交通记录失败，请稍后重试")
         }
     }
     
@@ -124,9 +139,12 @@ class TransportationRepositoryImpl(
         return try {
             val transportation = networkDataSource.getTransportation(transportationId)
             Either.Right(transportation)
+        } catch (e: HttpException) {
+            Either.Left("读取交通记录失败（HTTP ${e.code}）" + (e.detail?.let { "：$it" } ?: ""))
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
-            if (e is CancellationException) throw e
-            Either.Left(e.message ?: "Failed to get transportation")
+            Either.Left("读取交通记录失败，请稍后重试")
         }
     }
     
@@ -134,9 +152,12 @@ class TransportationRepositoryImpl(
         return try {
             networkDataSource.deleteTransportation(transportationId)
             Either.Right(Unit)
+        } catch (e: HttpException) {
+            Either.Left("删除交通记录失败（HTTP ${e.code}）" + (e.detail?.let { "：$it" } ?: ""))
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
-            if (e is CancellationException) throw e
-            Either.Left(e.message ?: "Failed to delete transportation")
+            Either.Left("删除交通记录失败，请稍后重试")
         }
     }
 }

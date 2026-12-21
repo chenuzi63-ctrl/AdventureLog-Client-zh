@@ -88,6 +88,17 @@ class HttpLoggingTest {
     }
 
     @Test
+    fun `error body logs are redacted and bounded to 256 characters`() {
+        val body = """{"password":"never-log-this","detail":"${"x".repeat(400)}"}"""
+
+        val logged = errorBodyForLog(body)
+
+        assertEquals(256, logged.length)
+        assertFalse(logged.contains("never-log-this"), logged)
+        assertTrue(logged.contains("\"***\""), logged)
+    }
+
+    @Test
     fun `redacts a provider sign-in's code and verifier but not error codes`() {
         val body = """{"code":"Xk3_tR9vQm2LpZ8wYc4nBf7hJd1sAe6uGo5iKy0qWlM","code_verifier":"dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk","redirect_uri":"adventurelog://auth/callback"}"""
         val redacted = redactSecrets(body)

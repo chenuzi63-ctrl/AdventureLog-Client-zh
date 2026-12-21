@@ -10,11 +10,10 @@ class LoginUseCase(
     private val loginRepository: LoginRepository
 ) {
     companion object {
-        const val CANNOT_REACH_SERVER = "Can't reach the server. Check the address and your connection."
+        const val CANNOT_REACH_SERVER = "无法连接服务器，请检查服务器地址和网络连接。"
         const val NO_SESSION =
-            "Signed in, but the server sent no session. This usually means the " +
-                "address points at the AdventureLog web app rather than its API - " +
-                "check that you are using the backend server's address and port."
+            "登录成功，但服务器未返回会话。当前地址可能指向 AdventureLog 网页前端而非 API，" +
+                "请检查后端服务器地址和端口。"
 
         /**
          * A login can answer 200, name the user, and still carry no session: the AdventureLog web
@@ -35,9 +34,9 @@ class LoginUseCase(
                     // server that did not answer - a wrong address, a VPN that is off, a home
                     // server seen from outside. That is the thing to check (measured).
                     is ApiResponse.IOException -> Either.Left(CANNOT_REACH_SERVER)
-                    is ApiResponse.HttpError -> Either.Left("Error getting user credentials, try again later")
-                    ApiResponse.Forbidden -> Either.Left("Invalid username or password")
-                    ApiResponse.InvalidCredentials -> Either.Left("Invalid username or password")
+                    is ApiResponse.HttpError -> Either.Left("获取用户凭据失败，请稍后重试。")
+                    ApiResponse.Forbidden -> Either.Left("用户名或密码错误")
+                    ApiResponse.InvalidCredentials -> Either.Left("用户名或密码错误")
                 }
             }
 

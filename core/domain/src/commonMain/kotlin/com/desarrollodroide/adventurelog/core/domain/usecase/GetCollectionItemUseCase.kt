@@ -18,6 +18,6 @@ class GetCollectionItemUseCase(
     ): Either<String, T> = when (val result = getCollectionDetailUseCase(collectionId)) {
         is Either.Left -> Either.Left(result.value)
         is Either.Right -> pick(result.value)?.let { Either.Right(it) }
-            ?: Either.Left("This is no longer in the collection.")
+            ?: Either.Left("此内容已不在该合集中。")
     }
 }

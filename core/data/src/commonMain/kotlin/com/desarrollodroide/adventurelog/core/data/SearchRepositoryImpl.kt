@@ -1,5 +1,6 @@
 package com.desarrollodroide.adventurelog.core.data
 
+import kotlinx.coroutines.CancellationException
 import com.desarrollodroide.adventurelog.core.common.ApiResponse
 import com.desarrollodroide.adventurelog.core.common.Either
 import com.desarrollodroide.adventurelog.core.domain.repository.SearchRepository
@@ -27,6 +28,8 @@ class SearchRepositoryImpl(
             }
         } catch (e: IOException) {
             Either.Left(ApiResponse.IOException)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Either.Left(ApiResponse.HttpError)
         }

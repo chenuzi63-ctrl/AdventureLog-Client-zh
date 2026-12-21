@@ -1,5 +1,6 @@
 package com.desarrollodroide.adventurelog.core.network.ktor.api
 
+import com.desarrollodroide.adventurelog.core.network.ktor.runNetworkCatching
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.JsonNull
@@ -11,7 +12,10 @@ import com.desarrollodroide.adventurelog.core.network.ktor.HttpException
 import com.desarrollodroide.adventurelog.core.network.ktor.SessionInfo
 import com.desarrollodroide.adventurelog.core.network.ktor.commonHeaders
 import com.desarrollodroide.adventurelog.core.network.ktor.defaultJson
+import com.desarrollodroide.adventurelog.core.network.ktor.decodeJsonOrThrow
 import com.desarrollodroide.adventurelog.core.network.ktor.jsonParseError
+import com.desarrollodroide.adventurelog.core.network.ktor.safeErrorDetail
+import com.desarrollodroide.adventurelog.core.network.ktor.errorBodyForLog
 import com.desarrollodroide.adventurelog.core.network.model.mappers.createAdventureRequest
 import com.desarrollodroide.adventurelog.core.network.model.mappers.toVisitRequest
 import com.desarrollodroide.adventurelog.core.network.model.request.LocationCollectionsRequest
@@ -37,19 +41,10 @@ import io.ktor.http.contentType
 import io.ktor.http.isSuccess
 import kotlinx.serialization.json.Json
 
-private const val MAX_ERROR_DETAIL_LENGTH = 240
-
-/** Only a JSON string detail is user-facing; HTML error pages and other body shapes are discarded. */
-private fun safeErrorDetail(body: String, json: Json): String? {
-    val root = runCatching { json.parseToJsonElement(body) }.getOrNull() as? JsonObject ?: return null
-    val detail = (root["detail"] as? JsonPrimitive)
-        ?.takeIf { it.isString && it !is JsonNull }
-        ?.content
-        ?.trim()
-        ?.replace(Regex("\\s+"), " ")
-        ?.takeIf { it.isNotEmpty() && '<' !in it && '>' !in it }
-    return detail?.take(MAX_ERROR_DETAIL_LENGTH)
-}
+import com.desarrollodroide.adventurelog.core.network.model.request.encodePatch
+import com.desarrollodroide.adventurelog.core.network.model.request.patchDouble
+import com.desarrollodroide.adventurelog.core.network.model.request.patchString
+import kotlinx.serialization.json.encodeToJsonElement
 
 internal class KtorAdventureApi(
     private val httpClient: HttpClient,
@@ -89,6 +84,8 @@ internal class KtorAdventureApi(
             logger.d { "   Total count: ${adventuresResponse.count}" }
 
             return adventuresResponse.results ?: emptyList()
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             logger.jsonParseError("Locations JSON parse error", responseText, e)
             throw e
@@ -157,13 +154,18 @@ internal class KtorAdventureApi(
         if (!response.status.isSuccess()) {
             val errorBody = try {
                 response.body<String>()
+            } catch (e: CancellationException) {
+                throw e
             } catch (_: Exception) {
                 "Unable to read error body"
             }
-            logger.e { "Failed to fetch filtered locations. Error: $errorBody" }
+            logger.e {
+                "Failed to fetch filtered locations: ${response.status}; ${errorBodyForLog(errorBody)}"
+            }
             throw HttpException(
                 response.status.value,
-                "Failed to fetch filtered locations with status: ${response.status}"
+                "Failed to fetch filtered locations with status: ${response.status}",
+                detail = safeErrorDetail(errorBody, json),
             )
         }
 
@@ -178,6 +180,8 @@ internal class KtorAdventureApi(
             }
 
             return adventuresResponse.results ?: emptyList()
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             logger.jsonParseError("Filtered locations JSON parse error", responseText, e)
             throw e
@@ -241,13 +245,18 @@ internal class KtorAdventureApi(
         if (!response.status.isSuccess()) {
             val errorBody = try {
                 response.body<String>()
+            } catch (e: CancellationException) {
+                throw e
             } catch (_: Exception) {
                 "Unable to read error body"
             }
-            logger.e { "Failed to search locations. Error: $errorBody" }
+            logger.e {
+                "Failed to search locations: ${response.status}; ${errorBodyForLog(errorBody)}"
+            }
             throw HttpException(
                 response.status.value,
-                "Failed to search locations with status: ${response.status}"
+                "Failed to search locations with status: ${response.status}",
+                detail = safeErrorDetail(errorBody, json),
             )
         }
 
@@ -255,6 +264,8 @@ internal class KtorAdventureApi(
 
         val ids = try {
             json.decodeFromString<SearchResultsDTO>(responseText).locationIds()
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             logger.jsonParseError("Search locations JSON parse error", responseText, e)
             throw e
@@ -265,6 +276,8 @@ internal class KtorAdventureApi(
         val locations = ids.mapNotNull { id ->
             try {
                 getAdventureDetail(id)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 logger.w { "Skipping search hit $id: ${e.message}" }
                 null
@@ -289,16 +302,7 @@ internal class KtorAdventureApi(
             setBody("{}")
         }
 
-        if (!response.status.isSuccess()) {
-            val body = runCatching { response.body<String>() }.getOrDefault("")
-            logger.e { "Failed to duplicate location: ${response.status} $body" }
-            throw HttpException(
-                response.status.value,
-                "Failed to duplicate location: ${response.status}"
-            )
-        }
-
-        return json.decodeFromString<LocationDTO>(response.body<String>())
+        return response.decodeJsonOrThrow(json, "duplicate location", logger)
     }
 
     override suspend fun getShareImage(locationId: String, aspect: String): ByteArray {
@@ -342,6 +346,8 @@ internal class KtorAdventureApi(
         
         try {
             return json.decodeFromString<LocationDTO>(responseText)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             logger.jsonParseError("Location detail JSON parse error", responseText, e)
             throw e
@@ -397,24 +403,22 @@ internal class KtorAdventureApi(
         if (!response.status.isSuccess()) {
             val errorBody = try {
                 response.body<String>()
+            } catch (e: CancellationException) {
+                throw e
             } catch (_: Exception) {
                 "Unable to read error body"
             }
-            logger.e { "Failed to create location. Status: ${response.status}, Error: $errorBody" }
+            logger.e {
+                "Failed to create location: ${response.status}; ${errorBodyForLog(errorBody)}"
+            }
             throw HttpException(
                 response.status.value,
-                "Failed to create location with status: ${response.status}. Error: $errorBody"
+                "Failed to create location with status: ${response.status}",
+                detail = safeErrorDetail(errorBody, json),
             )
         }
 
-        val responseText = response.body<String>()
-        
-        try {
-            return json.decodeFromString<LocationDTO>(responseText)
-        } catch (e: Exception) {
-            logger.jsonParseError("Location detail JSON parse error", responseText, e)
-            throw e
-        }
+        return response.decodeJsonOrThrow(json, "create location", logger)
     }
 
     override suspend fun updateAdventure(
@@ -469,30 +473,44 @@ internal class KtorAdventureApi(
             headers {
                 commonHeaders(session.sessionToken)
             }
-            setBody(updateRequest)
+            setBody(
+                json.encodePatch(
+                    updateRequest,
+                    explicitFields = mapOf(
+                        "rating" to patchDouble(rating.takeIf { it > 0.0 }),
+                        "category" to (category?.let { cat ->
+                            json.encodeToJsonElement(
+                                CategoryRequest(
+                                    name = cat.name,
+                                    displayName = cat.displayName,
+                                    icon = cat.icon,
+                                )
+                            )
+                        } ?: JsonNull),
+                    ),
+                )
+            )
         }
 
         if (!response.status.isSuccess()) {
             val errorBody = try {
                 response.body<String>()
+            } catch (e: CancellationException) {
+                throw e
             } catch (_: Exception) {
                 "Unable to read error body"
             }
-            logger.e { "Failed to update location. Status: ${response.status}, Error: $errorBody" }
+            logger.e {
+                "Failed to update location: ${response.status}; ${errorBodyForLog(errorBody)}"
+            }
             throw HttpException(
                 response.status.value,
-                "Failed to update location with status: ${response.status}. Error: $errorBody"
+                "Failed to update location with status: ${response.status}",
+                detail = safeErrorDetail(errorBody, json),
             )
         }
 
-        val responseText = response.body<String>()
-        
-        try {
-            return json.decodeFromString<LocationDTO>(responseText)
-        } catch (e: Exception) {
-            logger.jsonParseError("Location detail JSON parse error", responseText, e)
-            throw e
-        }
+        return response.decodeJsonOrThrow(json, "update location", logger)
     }
 
     override suspend fun updateLocationCollections(locationId: String, collections: List<String>): LocationDTO {
@@ -504,13 +522,7 @@ internal class KtorAdventureApi(
             }
             setBody(LocationCollectionsRequest(collections = collections))
         }
-        if (!response.status.isSuccess()) {
-            throw HttpException(
-                response.status.value,
-                "Failed to update the collections of location $locationId with status: ${response.status}"
-            )
-        }
-        return json.decodeFromString<LocationDTO>(response.body<String>())
+        return response.decodeJsonOrThrow(json, "update location collections", logger)
     }
 
     override suspend fun deleteLocation(adventureId: String) {

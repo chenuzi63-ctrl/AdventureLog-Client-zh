@@ -1,5 +1,6 @@
 package com.desarrollodroide.adventurelog.core.data
 
+import kotlinx.coroutines.CancellationException
 import com.desarrollodroide.adventurelog.core.common.ApiResponse
 import com.desarrollodroide.adventurelog.core.common.Either
 import com.desarrollodroide.adventurelog.core.domain.repository.ImagesRepository
@@ -30,11 +31,9 @@ class ImagesRepositoryImpl(
         } catch (e: IOException) {
             Either.Left(ApiResponse.IOException)
         } catch (e: HttpException) {
-            when (e.code) {
-                401 -> Either.Left(ApiResponse.InvalidCredentials)
-                403 -> Either.Left(ApiResponse.Forbidden)
-                else -> Either.Left(ApiResponse.HttpError)
-            }
+            Either.Left(e.toApiResponse())
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Either.Left(ApiResponse.HttpError)
         }
@@ -52,11 +51,9 @@ class ImagesRepositoryImpl(
     } catch (e: IOException) {
         Either.Left(ApiResponse.IOException)
     } catch (e: HttpException) {
-        when (e.code) {
-            401 -> Either.Left(ApiResponse.InvalidCredentials)
-            403 -> Either.Left(ApiResponse.Forbidden)
-            else -> Either.Left(ApiResponse.HttpError)
-        }
+        Either.Left(e.toApiResponse())
+    } catch (e: CancellationException) {
+        throw e
     } catch (e: Exception) {
         Either.Left(ApiResponse.HttpError)
     }

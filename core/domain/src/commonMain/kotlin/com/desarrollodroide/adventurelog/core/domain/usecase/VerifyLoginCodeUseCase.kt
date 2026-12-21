@@ -20,11 +20,11 @@ class VerifyLoginCodeUseCase(
     private val loginRepository: LoginRepository
 ) {
     companion object {
-        const val ENTER_A_CODE = "Enter the 6-digit code from your authenticator app, or an 8-digit recovery code."
-        const val INCORRECT_CODE = "That code isn't right. Codes change every 30 seconds - try the current one."
-        const val EXPIRED = "The sign-in timed out before the code arrived. Sign in again."
-        const val TOO_MANY_ATTEMPTS = "Too many attempts. Wait a minute and try again."
-        const val FAILED = "Couldn't check the code, try again later."
+        const val ENTER_A_CODE = "请输入身份验证器中的 6 位验证码，或 8 位恢复码。"
+        const val INCORRECT_CODE = "验证码错误。验证码每 30 秒更新，请输入当前验证码。"
+        const val EXPIRED = "登录已超时，请重新登录。"
+        const val TOO_MANY_ATTEMPTS = "尝试次数过多，请稍等一分钟后再试。"
+        const val FAILED = "验证码校验失败，请稍后重试。"
 
         /** What a code looks like once spaces are gone: the authenticator's 6 digits or a recovery code's 8. */
         fun isWellFormed(code: String): Boolean = code.length in setOf(6, 8) && code.all { it.isDigit() }

@@ -19,13 +19,13 @@ class SyncLocationImagesUseCase(
     ): Either<String, Unit> {
         for (image in existing.filter { it.id !in keptIds }) {
             if (imagesRepository.deleteImage(image.id) is Either.Left) {
-                return Either.Left("The place was saved, but a photo could not be removed.")
+                return Either.Left("地点已保存，但照片删除失败。")
             }
         }
         val primary = existing.firstOrNull { it.id == primaryId }
         if (primary != null && !primary.isPrimary) {
             if (imagesRepository.setPrimaryImage(primary.id) is Either.Left) {
-                return Either.Left("The place was saved, but the primary photo could not be changed.")
+                return Either.Left("地点已保存，但主照片设置失败。")
             }
         }
         return Either.Right(Unit)

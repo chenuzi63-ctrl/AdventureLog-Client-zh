@@ -56,6 +56,8 @@ class LoginRepositoryImpl(
             } catch (e: IOException) {
                 logger.e(e) { "IO Error during login process" }
                 Either.Left(ApiResponse.IOException)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 logger.e(e) { "Unexpected error during login process" }
                 Either.Left(ApiResponse.HttpError)
@@ -84,6 +86,8 @@ class LoginRepositoryImpl(
             } catch (e: IOException) {
                 logger.e(e) { "IO Error sending the second factor" }
                 Either.Left(LoginCodeError.CannotReachServer)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 logger.e(e) { "Unexpected error sending the second factor" }
                 Either.Left(LoginCodeError.Failed)
@@ -153,6 +157,8 @@ class LoginRepositoryImpl(
             adventureLogNetworkDataSource.getUserDetails()
                 .toDomainModel(url)
                 .copy(sessionToken = details.sessionToken)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             logger.w { "Could not load user metadata after login: ${e.message}" }
             details

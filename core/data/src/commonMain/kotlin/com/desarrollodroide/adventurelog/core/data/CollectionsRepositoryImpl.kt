@@ -108,8 +108,9 @@ class CollectionsRepositoryImpl(
         } catch (e: IOException) {
             logger.e { "IO Error during getCollections: ${e.message}" }
             Either.Left(ApiResponse.IOException)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
-            if (e is CancellationException) throw e
             logger.e { "Unexpected error during getCollections: ${e.message}" }
             Either.Left(ApiResponse.HttpError)
         }
@@ -132,8 +133,9 @@ class CollectionsRepositoryImpl(
         } catch (e: IOException) {
             logger.e { "IO Error during getAllCollections: ${e.message}" }
             Either.Left(ApiResponse.IOException)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
-            if (e is CancellationException) throw e
             logger.e { "Unexpected error during getAllCollections: ${e.message}" }
             Either.Left(ApiResponse.HttpError)
         }
@@ -156,7 +158,6 @@ class CollectionsRepositoryImpl(
             logger.e { "IO Error during getCollection: ${e.message}" }
             Either.Left(ApiResponse.IOException)
         } catch (e: Exception) {
-            if (e is CancellationException) throw e
             logger.e { "Unexpected error during getCollection: ${e.message}" }
             Either.Left(ApiResponse.HttpError)
         }
@@ -207,8 +208,9 @@ class CollectionsRepositoryImpl(
         } catch (e: IOException) {
             logger.e { "IO Error during createCollection: ${e.message}" }
             Either.Left(ApiResponse.IOException)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
-            if (e is CancellationException) throw e
             logger.e { "Unexpected error during createCollection: ${e.message}" }
             Either.Left(ApiResponse.HttpError)
         }
@@ -233,8 +235,9 @@ class CollectionsRepositoryImpl(
         } catch (e: IOException) {
             logger.e { "IO Error during refreshCollections: ${e.message}" }
             Either.Left(ApiResponse.IOException)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
-            if (e is CancellationException) throw e
             logger.e { "Unexpected error during refreshCollections: ${e.message}" }
             Either.Left(ApiResponse.HttpError)
         }
@@ -255,8 +258,9 @@ class CollectionsRepositoryImpl(
         } catch (e: IOException) {
             logger.e { "IO Error during deleteCollection: ${e.message}" }
             Either.Left(ApiResponse.IOException)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
-            if (e is CancellationException) throw e
             logger.e { "Unexpected error during deleteCollection: ${e.message}" }
             Either.Left(ApiResponse.HttpError)
         }
@@ -321,8 +325,9 @@ class CollectionsRepositoryImpl(
         Either.Left(e.toApiResponse())
     } catch (e: IOException) {
         Either.Left(ApiResponse.IOException)
+    } catch (e: CancellationException) {
+        throw e
     } catch (e: Exception) {
-        if (e is CancellationException) throw e
         Either.Left(ApiResponse.HttpError)
     }
 
@@ -362,8 +367,9 @@ class CollectionsRepositoryImpl(
         } catch (e: IOException) {
             logger.e { "IO Error during updateCollection: ${e.message}" }
             Either.Left(ApiResponse.IOException)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
-            if (e is CancellationException) throw e
             logger.e { "Unexpected error during updateCollection: ${e.message}" }
             Either.Left(ApiResponse.HttpError)
         }
@@ -503,8 +509,9 @@ class CollectionsRepositoryImpl(
         } catch (e: IOException) {
             logger.e { "IO Error on a note call: ${e.message}" }
             Either.Left(ApiResponse.IOException)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
-            if (e is CancellationException) throw e
             logger.e { "Unexpected error on a note call: ${e.message}" }
             Either.Left(ApiResponse.HttpError)
         }

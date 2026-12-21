@@ -350,6 +350,8 @@ class KtorAdventureLogNetwork(
         backgroundScope.launch {
             try {
                 authDataSource.logout(server, token)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 logger.w { "Could not end the session on the server: ${e.message}" }
             }
@@ -420,7 +422,7 @@ class KtorAdventureLogNetwork(
             header(HttpHeaders.Accept, "application/json")
         }
         if (!response.status.isSuccess()) return null
-        return runCatching { json.decodeFromString<T>(response.bodyAsText()) }.getOrNull()
+        return runNetworkCatching { json.decodeFromString<T>(response.bodyAsText()) }.getOrNull()
     }
 
     override suspend fun redeemProviderSignIn(
@@ -438,6 +440,8 @@ class KtorAdventureLogNetwork(
         return try {
             // The exchange names nobody: who signed in is the account the session belongs to.
             userDataSource.getUserDetails().copy(sessionToken = sessionToken)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             // A session nobody will use: end it rather than leave it listed on the server.
             endServerSession()

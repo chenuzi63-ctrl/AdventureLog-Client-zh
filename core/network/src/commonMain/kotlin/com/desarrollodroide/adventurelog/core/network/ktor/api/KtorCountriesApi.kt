@@ -15,6 +15,8 @@ import io.ktor.client.request.headers
 import io.ktor.http.HttpHeaders
 import io.ktor.http.isSuccess
 import com.desarrollodroide.adventurelog.core.network.ktor.commonHeaders
+import com.desarrollodroide.adventurelog.core.network.ktor.decodeJsonOrThrow
+import com.desarrollodroide.adventurelog.core.network.ktor.defaultJson
 import com.desarrollodroide.adventurelog.core.network.model.request.VisitedRegionRequest
 import io.ktor.client.request.post
 import io.ktor.client.request.delete
@@ -141,15 +143,7 @@ class KtorCountriesApi(
             setBody(VisitedRegionRequest(region = regionId))
         }
 
-        if (response.status.isSuccess()) {
-            return response.body()
-        } else {
-            logger.e { "Failed to mark region visited: ${response.status}" }
-            throw HttpException(
-                response.status.value,
-                "Failed to mark the region visited: ${response.status}"
-            )
-        }
+        return response.decodeJsonOrThrow(defaultJson, "mark region visited", logger)
     }
 
     override suspend fun unmarkRegionVisited(regionId: String) {
@@ -185,14 +179,11 @@ class KtorCountriesApi(
             setBody("{}")
         }
 
-        if (response.status.isSuccess()) {
-            val body = response.body<MarkVisitedRegionResponse>()
-            return body.newRegions to body.newCities
-        }
-        logger.e { "Failed to refresh visited regions: ${response.status}" }
-        throw HttpException(
-            response.status.value,
-            "Failed to update the visited regions: ${response.status}"
+        val body = response.decodeJsonOrThrow<MarkVisitedRegionResponse>(
+            defaultJson,
+            "refresh visited regions",
+            logger,
         )
+        return body.newRegions to body.newCities
     }
 }

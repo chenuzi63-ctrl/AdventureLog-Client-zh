@@ -1,5 +1,6 @@
 package com.desarrollodroide.adventurelog.core.network.ktor.api
 
+import com.desarrollodroide.adventurelog.core.network.ktor.runNetworkCatching
 import co.touchlab.kermit.Logger
 import com.desarrollodroide.adventurelog.core.network.api.GeocodingApi
 import com.desarrollodroide.adventurelog.core.network.ktor.HttpException
@@ -58,13 +59,13 @@ class KtorGeocodingApi(
     private fun searchResults(body: String): List<GeocodeSearchResultDTO> {
         val root = defaultJson.parseToJsonElement(body)
         val items = (if (root is JsonObject) root["results"] else root) as? JsonArray ?: return emptyList()
-        return items.mapNotNull { runCatching { defaultJson.decodeFromJsonElement<GeocodeSearchResultDTO>(it) }.getOrNull() }
+        return items.mapNotNull { runNetworkCatching { defaultJson.decodeFromJsonElement<GeocodeSearchResultDTO>(it) }.getOrNull() }
     }
 
     override suspend fun reverseGeocode(latitude: Double, longitude: Double): ReverseGeocodeResultDTO {
         val sessionInfo = sessionProvider()
         val url = "${sessionInfo.baseUrl}/api/reverse-geocode/reverse_geocode/"
-        logger.d { "Reverse geocoding for lat: $latitude, lon: $longitude" }
+        logger.d { "Reverse geocoding requested" }
         
         val response = httpClient.get(url) {
             headers {

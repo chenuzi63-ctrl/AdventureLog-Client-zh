@@ -5,6 +5,7 @@ import com.desarrollodroide.adventurelog.core.domain.repository.LocalAccountCopi
 import com.desarrollodroide.adventurelog.core.domain.repository.ServerSession
 import com.desarrollodroide.adventurelog.core.domain.repository.UserRepository
 import co.touchlab.kermit.Logger
+import kotlinx.coroutines.CancellationException
 
 private val logger = Logger.withTag("LogoutUseCase")
 
@@ -34,12 +35,16 @@ class LogoutUseCase(
         // background - so an unreachable server never holds up signing out.
         try {
             serverSession.endOnServer()
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             logger.e { "Could not ask the server to end the session: ${e.message}" }
         }
 
         try {
             localAccountCopies.delete()
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             logger.e { "Could not delete the account's files on this device: ${e.message}" }
         }
@@ -47,6 +52,8 @@ class LogoutUseCase(
         accountCaches.forEach { cache ->
             try {
                 cache.clearAccountData()
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 logger.e { "Could not empty an account cache: ${e.message}" }
             }
@@ -55,6 +62,8 @@ class LogoutUseCase(
         // Try to clear user session
         try {
             userRepository.clearUserSession()
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             userRepositoryError = e
         }
@@ -62,6 +71,8 @@ class LogoutUseCase(
         // Forget the server's session regardless of the user repository's result
         try {
             serverSession.forget()
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             serverSessionError = e
         }

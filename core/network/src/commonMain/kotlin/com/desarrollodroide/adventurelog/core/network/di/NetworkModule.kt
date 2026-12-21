@@ -57,8 +57,8 @@ val networkModule = module {
             }
             install(Logging) {
                 // Bodies are only printed when explicitly opted in at build time, and even then
-                // RedactingHttpLogger strips passwords, tokens and session cookies.
-                level = if (BuildConfig.HTTP_LOGGING) LogLevel.BODY else LogLevel.NONE
+                // Headers are enough for diagnostics; bodies can contain private trips and coordinates.
+                level = if (BuildConfig.HTTP_LOGGING) LogLevel.HEADERS else LogLevel.NONE
                 logger = RedactingHttpLogger()
             }
         }

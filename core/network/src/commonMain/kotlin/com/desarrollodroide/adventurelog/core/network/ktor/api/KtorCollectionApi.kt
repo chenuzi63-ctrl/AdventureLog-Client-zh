@@ -1,11 +1,13 @@
 package com.desarrollodroide.adventurelog.core.network.ktor.api
 
+import kotlinx.coroutines.CancellationException
 import co.touchlab.kermit.Logger
 import com.desarrollodroide.adventurelog.core.network.api.CollectionApi
 import com.desarrollodroide.adventurelog.core.network.ktor.HttpException
 import com.desarrollodroide.adventurelog.core.network.ktor.SessionInfo
 import com.desarrollodroide.adventurelog.core.network.ktor.commonHeaders
 import com.desarrollodroide.adventurelog.core.network.ktor.defaultJson
+import com.desarrollodroide.adventurelog.core.network.ktor.decodeJsonOrThrow
 import com.desarrollodroide.adventurelog.core.network.ktor.jsonParseError
 import com.desarrollodroide.adventurelog.core.network.model.request.CreateCollectionRequest
 import com.desarrollodroide.adventurelog.core.network.model.request.UpdateCollectionRequest
@@ -70,6 +72,8 @@ internal class KtorCollectionApi(
             val collectionsResponse = json.decodeFromString<UltraSlimCollectionsDTO>(responseText)
             logger.d { "Fetched ${collectionsResponse.results?.size ?: 0} collections" }
             return collectionsResponse.results ?: emptyList()
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             logger.jsonParseError("Collections JSON parse error", responseText, e)
             throw e
@@ -102,6 +106,8 @@ internal class KtorCollectionApi(
             // route; its list (the one /all/ is rewritten to, and recognisable by being paged)
             // leaves the archived ones out, so they come in a second call.
             return if (paged) collections + getArchivedCollections() else collections
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             logger.jsonParseError("All collections JSON parse error", responseText, e)
             throw e
@@ -129,6 +135,8 @@ internal class KtorCollectionApi(
         
         try {
             return json.decodeFromString<CollectionDTO>(responseText)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             logger.jsonParseError("Collection detail JSON parse error", responseText, e)
             throw e
@@ -163,21 +171,7 @@ internal class KtorCollectionApi(
             setBody(requestBody)
         }
 
-        if (!response.status.isSuccess()) {
-            throw HttpException(
-                response.status.value,
-                "Failed to create collection with status: ${response.status}"
-            )
-        }
-
-        val responseText = response.body<String>()
-        
-        try {
-            return json.decodeFromString<CollectionDTO>(responseText)
-        } catch (e: Exception) {
-            logger.jsonParseError("Create collection JSON parse error", responseText, e)
-            throw e
-        }
+        return response.decodeJsonOrThrow(json, "create collection", logger)
     }
 
     override suspend fun updateCollection(
@@ -209,21 +203,7 @@ internal class KtorCollectionApi(
             setBody(requestBody)
         }
 
-        if (!response.status.isSuccess()) {
-            throw HttpException(
-                response.status.value,
-                "Failed to update collection with status: ${response.status}"
-            )
-        }
-
-        val responseText = response.body<String>()
-        
-        try {
-            return json.decodeFromString<CollectionDTO>(responseText)
-        } catch (e: Exception) {
-            logger.jsonParseError("Update collection JSON parse error", responseText, e)
-            throw e
-        }
+        return response.decodeJsonOrThrow(json, "update collection", logger)
     }
 
     override suspend fun deleteCollection(collectionId: String) {
@@ -256,16 +236,7 @@ internal class KtorCollectionApi(
             setBody("{}")
         }
 
-        if (!response.status.isSuccess()) {
-            val body = runCatching { response.body<String>() }.getOrDefault("")
-            logger.e { "Failed to duplicate collection: ${response.status} $body" }
-            throw HttpException(
-                response.status.value,
-                "Failed to duplicate collection: ${response.status}"
-            )
-        }
-
-        return json.decodeFromString<CollectionDTO>(response.body<String>())
+        return response.decodeJsonOrThrow(json, "duplicate collection", logger)
     }
 
     override suspend fun setArchived(collectionId: String, archived: Boolean): CollectionDTO {
@@ -281,14 +252,7 @@ internal class KtorCollectionApi(
             setBody(ArchiveCollectionRequest(isArchived = archived))
         }
 
-        if (!response.status.isSuccess()) {
-            throw HttpException(
-                response.status.value,
-                "Failed to archive collection: ${response.status}"
-            )
-        }
-
-        return json.decodeFromString<CollectionDTO>(response.body<String>())
+        return response.decodeJsonOrThrow(json, "archive collection", logger)
     }
 
     override suspend fun getShareImage(collectionId: String, aspect: String): ByteArray =
@@ -394,7 +358,13 @@ internal class KtorCollectionApi(
         }
 
         if (!response.status.isSuccess()) {
-            val answer = try { response.body<String>() } catch (_: Exception) { "" }
+            val answer = try {
+                response.body<String>()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                ""
+            }
             throw HttpException(response.status.value, serverError(answer) ?: "Could not $what.")
         }
     }
@@ -403,6 +373,8 @@ internal class KtorCollectionApi(
     private fun serverError(body: String): String? = try {
         val root = json.parseToJsonElement(body).jsonObject
         (root["error"] ?: root["detail"])?.jsonPrimitive?.contentOrNull
+    } catch (e: CancellationException) {
+        throw e
     } catch (_: Exception) {
         null
     }

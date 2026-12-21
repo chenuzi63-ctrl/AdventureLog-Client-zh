@@ -6,20 +6,26 @@ import com.desarrollodroide.adventurelog.core.network.api.VisitApi
 import com.desarrollodroide.adventurelog.core.network.ktor.HttpException
 import com.desarrollodroide.adventurelog.core.network.ktor.SessionInfo
 import com.desarrollodroide.adventurelog.core.network.ktor.commonHeaders
+import com.desarrollodroide.adventurelog.core.network.ktor.errorBodyForLog
+import com.desarrollodroide.adventurelog.core.network.ktor.jsonParseError
+import com.desarrollodroide.adventurelog.core.network.ktor.safeErrorDetail
 import com.desarrollodroide.adventurelog.core.network.model.mappers.toVisitRequest
 import com.desarrollodroide.adventurelog.core.network.model.request.CreateVisitRequest
+import com.desarrollodroide.adventurelog.core.network.model.request.encodePatch
+import com.desarrollodroide.adventurelog.core.network.model.request.patchString
 import com.desarrollodroide.adventurelog.core.network.model.response.VisitDTO
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.request.delete
-import io.ktor.client.request.get
 import io.ktor.client.request.headers
 import io.ktor.client.request.patch
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
+import io.ktor.client.statement.HttpResponse
 import io.ktor.http.ContentType
 import io.ktor.http.contentType
 import io.ktor.http.isSuccess
+import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.Json
 
 class KtorVisitApi(
@@ -32,23 +38,12 @@ class KtorVisitApi(
 
     override suspend fun createVisit(locationId: String, visit: VisitFormData): VisitDTO {
         val session = sessionProvider()
-        val url = "${session.baseUrl}/api/visits/"
-
-        logger.d { "🌐 API Request - POST $url for location $locationId" }
-
-        val response = httpClient.post(url) {
+        val response = httpClient.post("${session.baseUrl}/api/visits/") {
             contentType(ContentType.Application.Json)
             headers { commonHeaders(session.sessionToken) }
             setBody(CreateVisitRequest.from(locationId, visit.toVisitRequest()))
         }
-
-        if (!response.status.isSuccess()) {
-            val body = runCatching { response.body<String>() }.getOrDefault("")
-            logger.e { "Failed to create visit: ${response.status} $body" }
-            throw HttpException(response.status.value, "Failed to create visit: ${response.status}")
-        }
-
-        return json.decodeFromString<VisitDTO>(response.body<String>())
+        return response.parseAs("create visit")
     }
 
     override suspend fun updateVisit(
@@ -57,39 +52,61 @@ class KtorVisitApi(
         visit: VisitFormData
     ): VisitDTO {
         val session = sessionProvider()
-        val url = "${session.baseUrl}/api/visits/$visitId/"
-
-        logger.d { "🌐 API Request - PATCH $url" }
-
-        val response = httpClient.patch(url) {
+        val request = visit.toVisitRequest()
+        val response = httpClient.patch("${session.baseUrl}/api/visits/$visitId/") {
             contentType(ContentType.Application.Json)
             headers { commonHeaders(session.sessionToken) }
-            // The location is sent unchanged: the server refuses to move a visit between
-            // locations, and omitting it entirely is fine on a PATCH.
-            setBody(CreateVisitRequest.from(locationId, visit.toVisitRequest()))
+            // The location cannot change; every clearable visit value is explicit on an edit.
+            setBody(json.encodePatch(
+                CreateVisitRequest.from(locationId, request),
+                explicitFields = mapOf(
+                    "start_date" to patchString(request.startDate),
+                    "end_date" to patchString(request.endDate),
+                    "timezone" to patchString(request.timezone),
+                    "notes" to patchString(request.notes),
+                ),
+            ))
         }
-
-        if (!response.status.isSuccess()) {
-            val body = runCatching { response.body<String>() }.getOrDefault("")
-            logger.e { "Failed to update visit: ${response.status} $body" }
-            throw HttpException(response.status.value, "Failed to update visit: ${response.status}")
-        }
-
-        return json.decodeFromString<VisitDTO>(response.body<String>())
+        return response.parseAs("update visit")
     }
 
     override suspend fun deleteVisit(visitId: String) {
         val session = sessionProvider()
-        val url = "${session.baseUrl}/api/visits/$visitId/"
-
-        logger.d { "🌐 API Request - DELETE $url" }
-
-        val response = httpClient.delete(url) {
+        val response = httpClient.delete("${session.baseUrl}/api/visits/$visitId/") {
             headers { commonHeaders(session.sessionToken) }
         }
-
         if (!response.status.isSuccess()) {
-            throw HttpException(response.status.value, "Failed to delete visit: ${response.status}")
+            val errorBody = response.body<String>()
+            logger.e { "Failed to delete visit: ${response.status}; ${errorBodyForLog(errorBody)}" }
+            throw HttpException(
+                response.status.value,
+                "Failed to delete visit: ${response.status}",
+                detail = safeErrorDetail(errorBody, json),
+            )
+        }
+    }
+
+    private suspend fun HttpResponse.parseAs(action: String): VisitDTO {
+        val responseText = body<String>()
+        if (!status.isSuccess()) {
+            logger.e { "Failed to $action: $status; ${errorBodyForLog(responseText)}" }
+            throw HttpException(
+                status.value,
+                "Failed to $action with status: $status",
+                detail = safeErrorDetail(responseText, json),
+            )
+        }
+        return try {
+            json.decodeFromString<VisitDTO>(responseText)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            logger.jsonParseError("Failed to parse $action response", responseText, e)
+            throw HttpException(
+                status.value,
+                "The $action request succeeded, but its response could not be decoded",
+                isDecodeErrorAfterSuccess = true,
+            )
         }
     }
 }

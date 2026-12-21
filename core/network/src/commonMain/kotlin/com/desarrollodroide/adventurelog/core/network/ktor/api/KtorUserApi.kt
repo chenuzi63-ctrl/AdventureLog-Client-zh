@@ -1,5 +1,7 @@
 package com.desarrollodroide.adventurelog.core.network.ktor.api
 
+import kotlinx.coroutines.CancellationException
+import com.desarrollodroide.adventurelog.core.network.ktor.runNetworkCatching
 import co.touchlab.kermit.Logger
 import com.desarrollodroide.adventurelog.core.network.api.UserApi
 import com.desarrollodroide.adventurelog.core.network.ktor.HttpException
@@ -72,7 +74,7 @@ internal class KtorUserApi(
      * counters; 0.13's `/auth/user-metadata/` was the profile itself.
      */
     private fun profileOf(body: String): String {
-        val root = runCatching { json.parseToJsonElement(body).jsonObject }.getOrNull() ?: return body
+        val root = runNetworkCatching { json.parseToJsonElement(body).jsonObject }.getOrNull() ?: return body
         val inner = root["user"] as? JsonObject
         return if (inner != null && "username" !in root) inner.toString() else body
     }
@@ -137,6 +139,8 @@ internal class KtorUserApi(
                     else -> null
                 }
             }
+    } catch (e: CancellationException) {
+        throw e
     } catch (e: Exception) {
         null
     }
@@ -275,6 +279,8 @@ internal class KtorUserApi(
             ?.jsonArray?.firstOrNull()
             ?.jsonObject?.get("message")
             ?.jsonPrimitive?.contentOrNull
+    } catch (e: CancellationException) {
+        throw e
     } catch (e: Exception) {
         null
     }

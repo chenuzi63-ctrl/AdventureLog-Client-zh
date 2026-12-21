@@ -6,6 +6,9 @@ import com.desarrollodroide.adventurelog.core.network.ktor.HttpException
 import com.desarrollodroide.adventurelog.core.network.ktor.SessionInfo
 import com.desarrollodroide.adventurelog.core.network.ktor.commonHeaders
 import com.desarrollodroide.adventurelog.core.network.ktor.defaultJson
+import com.desarrollodroide.adventurelog.core.network.ktor.errorBodyForLog
+import com.desarrollodroide.adventurelog.core.network.ktor.jsonParseError
+import com.desarrollodroide.adventurelog.core.network.ktor.safeErrorDetail
 import com.desarrollodroide.adventurelog.core.network.model.china.AnnualFootprintReportDTO
 import com.desarrollodroide.adventurelog.core.network.model.china.ChinaHomeDashboardDTO
 import com.desarrollodroide.adventurelog.core.network.model.china.ChinaPackingTemplatesResponseDTO
@@ -38,6 +41,7 @@ import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.contentType
 import io.ktor.http.isSuccess
+import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
@@ -302,18 +306,33 @@ class KtorChinaApi(
     ): T {
         ensureSuccess(response, operation)
         val bodyText = response.bodyAsText()
-        return json.decodeFromString(bodyText)
+        return try {
+            json.decodeFromString(bodyText)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            logger.jsonParseError("ChinaApi $operation response parse error", bodyText, e)
+            throw HttpException(
+                code = response.status.value,
+                message = "ChinaApi $operation succeeded, but its response could not be decoded",
+                isDecodeErrorAfterSuccess = true,
+            )
+        }
     }
 
-    private fun ensureSuccess(
+    private suspend fun ensureSuccess(
         response: HttpResponse,
         operation: String,
     ) {
         if (!response.status.isSuccess()) {
-            logger.e { "ChinaApi $operation failed with status ${response.status}" }
+            val errorBody = response.bodyAsText()
+            logger.e {
+                "ChinaApi $operation failed with status ${response.status}; ${errorBodyForLog(errorBody)}"
+            }
             throw HttpException(
                 code = response.status.value,
                 message = "ChinaApi $operation failed with status: ${response.status}",
+                detail = safeErrorDetail(errorBody, json),
             )
         }
     }

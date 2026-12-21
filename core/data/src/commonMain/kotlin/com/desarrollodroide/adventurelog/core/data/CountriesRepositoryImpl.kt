@@ -1,5 +1,6 @@
 package com.desarrollodroide.adventurelog.core.data
 
+import kotlinx.coroutines.CancellationException
 import com.desarrollodroide.adventurelog.core.domain.repository.AccountDataCache
 import com.desarrollodroide.adventurelog.core.common.ApiResponse
 import com.desarrollodroide.adventurelog.core.common.Either
@@ -59,6 +60,8 @@ class CountriesRepositoryImpl(
         } catch (e: IOException) {
             logger.e { "IO Error during getCountries: ${e.message}" }
             Either.Left(ApiResponse.IOException)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             logger.e { "Unexpected error during getCountries: ${e.message}" }
             Either.Left(ApiResponse.HttpError)
@@ -79,6 +82,8 @@ class CountriesRepositoryImpl(
         } catch (e: IOException) {
             logger.e { "IO Error during getRegions: ${e.message}" }
             Either.Left(ApiResponse.IOException)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             logger.e { "Unexpected error during getRegions: ${e.message}" }
             Either.Left(ApiResponse.HttpError)
@@ -109,6 +114,8 @@ class CountriesRepositoryImpl(
         } catch (e: IOException) {
             logger.e { "IO Error during getVisitedRegions: ${e.message}" }
             Either.Left(ApiResponse.IOException)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             logger.e { "Unexpected error during getVisitedRegions: ${e.message}" }
             e.printStackTrace()
@@ -131,6 +138,8 @@ class CountriesRepositoryImpl(
         } catch (e: IOException) {
             logger.e { "IO Error during getVisitedCities: ${e.message}" }
             Either.Left(ApiResponse.IOException)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             logger.e { "Unexpected error during getVisitedCities: ${e.message}" }
             Either.Left(ApiResponse.HttpError)
@@ -145,12 +154,16 @@ class CountriesRepositoryImpl(
             // Try to refresh visited regions and cities, but don't fail if they return errors
             try {
                 getVisitedRegions()
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 logger.e { "Failed to refresh visited regions: ${e.message}" }
             }
             
             try {
                 getVisitedCities()
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 logger.e { "Failed to refresh visited cities: ${e.message}" }
             }
@@ -166,6 +179,8 @@ class CountriesRepositoryImpl(
         } catch (e: IOException) {
             logger.e { "IO Error during refreshCountries: ${e.message}" }
             Either.Left(ApiResponse.IOException)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             logger.e { "Unexpected error during refreshCountries: ${e.message}" }
             Either.Left(ApiResponse.HttpError)
@@ -200,14 +215,12 @@ class CountriesRepositoryImpl(
             Either.Right(visited)
         } catch (e: HttpException) {
             logger.e { "HTTP Error marking region visited: ${e.code}" }
-            when (e.code) {
-                401 -> Either.Left(ApiResponse.InvalidCredentials)
-                403 -> Either.Left(ApiResponse.Forbidden)
-                else -> Either.Left(ApiResponse.HttpError)
-            }
+            Either.Left(e.toApiResponse())
         } catch (e: IOException) {
             logger.e { "IO Error marking region visited: ${e.message}" }
             Either.Left(ApiResponse.IOException)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             logger.e { "Unexpected error marking region visited: ${e.message}" }
             Either.Left(ApiResponse.HttpError)
@@ -231,6 +244,8 @@ class CountriesRepositoryImpl(
         } catch (e: IOException) {
             logger.e { "IO Error removing visited region: ${e.message}" }
             Either.Left(ApiResponse.IOException)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             logger.e { "Unexpected error removing visited region: ${e.message}" }
             Either.Left(ApiResponse.HttpError)
@@ -245,14 +260,12 @@ class CountriesRepositoryImpl(
             Either.Right(found)
         } catch (e: HttpException) {
             logger.e { "HTTP Error refreshing visited regions: ${e.code}" }
-            when (e.code) {
-                401 -> Either.Left(ApiResponse.InvalidCredentials)
-                403 -> Either.Left(ApiResponse.Forbidden)
-                else -> Either.Left(ApiResponse.HttpError)
-            }
+            Either.Left(e.toApiResponse())
         } catch (e: IOException) {
             logger.e { "IO Error refreshing visited regions: ${e.message}" }
             Either.Left(ApiResponse.IOException)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             logger.e { "Unexpected error refreshing visited regions: ${e.message}" }
             Either.Left(ApiResponse.HttpError)

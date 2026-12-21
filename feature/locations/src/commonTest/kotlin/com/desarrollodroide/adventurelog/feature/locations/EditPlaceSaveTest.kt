@@ -194,7 +194,7 @@ class EditPlaceSaveTest {
         testScheduler.advanceUntilIdle()
 
         assertNull(vm.uiState.value.existingLocation, "the list's copy was offered for editing")
-        assertEquals("Can't reach the server. Check your connection.", vm.uiState.value.loadError)
+        assertEquals("无法连接服务器，请检查网络连接。", vm.uiState.value.loadError)
     }
 
     @Test

@@ -1,5 +1,6 @@
 package com.desarrollodroide.adventurelog.core.data.cache
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -73,7 +74,8 @@ class OfflineSnapshotCache(
     private val clock: () -> Long = { currentEpochMillis() },
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
-    private val writeCountsMutex = Mutex()
+    /** Serializes every file operation with the in-memory write counters. */
+    private val mutex = Mutex()
     private val writeCounts = mutableMapOf<String, Long>()
 
     /**
@@ -83,16 +85,18 @@ class OfflineSnapshotCache(
     suspend fun <T> put(key: String, value: T, serializer: KSerializer<T>): Boolean {
         val safeKey = sanitizeSnapshotKey(key) ?: return false
         return withContext(ioDispatcher) {
-            try {
-                val snapshot = OfflineSnapshot(data = value, savedAtEpochMs = clock())
-                val encoded = json.encodeToString(OfflineSnapshot.serializer(serializer), snapshot)
-                store.writeTextAtomically(safeKey, encoded)
-                writeCountsMutex.withLock {
+            mutex.withLock {
+                try {
+                    val snapshot = OfflineSnapshot(data = value, savedAtEpochMs = clock())
+                    val encoded = json.encodeToString(OfflineSnapshot.serializer(serializer), snapshot)
+                    store.writeTextAtomically(safeKey, encoded)
                     writeCounts[safeKey] = (writeCounts[safeKey] ?: 0L) + 1L
+                    true
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    false
                 }
-                true
-            } catch (_: Exception) {
-                false
             }
         }
     }
@@ -110,11 +114,15 @@ class OfflineSnapshotCache(
     suspend fun <T> getSnapshot(key: String, serializer: KSerializer<T>): OfflineSnapshot<T>? {
         val safeKey = sanitizeSnapshotKey(key) ?: return null
         return withContext(ioDispatcher) {
-            try {
-                val raw = store.readText(safeKey) ?: return@withContext null
-                json.decodeFromString(OfflineSnapshot.serializer(serializer), raw)
-            } catch (_: Exception) {
-                null
+            mutex.withLock {
+                try {
+                    val raw = store.readText(safeKey) ?: return@withLock null
+                    json.decodeFromString(OfflineSnapshot.serializer(serializer), raw)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    null
+                }
             }
         }
     }
@@ -150,16 +158,20 @@ class OfflineSnapshotCache(
         if (ttlMs <= 0L) return true
         val safeKey = sanitizeSnapshotKey(key) ?: return true
         return withContext(ioDispatcher) {
-            try {
-                val raw = store.readText(safeKey) ?: return@withContext true
-                val savedAt = json.parseToJsonElement(raw)
-                    .jsonObject["savedAtEpochMs"]
-                    ?.jsonPrimitive
-                    ?.longOrNull
-                    ?: return@withContext true
-                (clock() - savedAt) >= ttlMs
-            } catch (_: Exception) {
-                true
+            mutex.withLock {
+                try {
+                    val raw = store.readText(safeKey) ?: return@withLock true
+                    val savedAt = json.parseToJsonElement(raw)
+                        .jsonObject["savedAtEpochMs"]
+                        ?.jsonPrimitive
+                        ?.longOrNull
+                        ?: return@withLock true
+                    (clock() - savedAt) >= ttlMs
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    true
+                }
             }
         }
     }
@@ -170,14 +182,16 @@ class OfflineSnapshotCache(
     suspend fun remove(key: String): Boolean {
         val safeKey = sanitizeSnapshotKey(key) ?: return false
         return withContext(ioDispatcher) {
-            try {
-                val deleted = store.delete(safeKey)
-                writeCountsMutex.withLock {
+            mutex.withLock {
+                try {
+                    val deleted = store.delete(safeKey)
                     writeCounts.remove(safeKey)
+                    deleted
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    false
                 }
-                deleted
-            } catch (_: Exception) {
-                false
             }
         }
     }
@@ -192,12 +206,14 @@ class OfflineSnapshotCache(
      */
     suspend fun clearAll() {
         withContext(ioDispatcher) {
-            try {
-                store.deleteAll()
-            } catch (_: Exception) {
-                // Swallow IO errors to keep offline cache teardown crash-free.
-            } finally {
-                writeCountsMutex.withLock {
+            mutex.withLock {
+                try {
+                    store.deleteAll()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    // Swallow IO errors to keep offline cache teardown crash-free.
+                } finally {
                     writeCounts.clear()
                 }
             }
@@ -212,13 +228,20 @@ class OfflineSnapshotCache(
         val safeKey = sanitizeSnapshotKey(key)
             ?: return SnapshotProbe(safeKey = null, hadSnapshot = false, writeCount = 0L)
         return withContext(ioDispatcher) {
-            val exists = try {
-                store.readText(safeKey) != null
-            } catch (_: Exception) {
-                false
+            mutex.withLock {
+                val exists = try {
+                    store.readText(safeKey) != null
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    false
+                }
+                SnapshotProbe(
+                    safeKey = safeKey,
+                    hadSnapshot = exists,
+                    writeCount = writeCounts[safeKey] ?: 0L,
+                )
             }
-            val count = writeCountsMutex.withLock { writeCounts[safeKey] ?: 0L }
-            SnapshotProbe(safeKey = safeKey, hadSnapshot = exists, writeCount = count)
         }
     }
 
@@ -229,13 +252,16 @@ class OfflineSnapshotCache(
     suspend fun didFallbackToSnapshot(before: SnapshotProbe): Boolean {
         val safeKey = before.safeKey ?: return false
         if (!before.hadSnapshot) return false
-        val currentCount = writeCountsMutex.withLock { writeCounts[safeKey] ?: 0L }
-        if (currentCount != before.writeCount) return false
         return withContext(ioDispatcher) {
-            try {
-                store.readText(safeKey) != null
-            } catch (_: Exception) {
-                false
+            mutex.withLock {
+                if ((writeCounts[safeKey] ?: 0L) != before.writeCount) return@withLock false
+                try {
+                    store.readText(safeKey) != null
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    false
+                }
             }
         }
     }
