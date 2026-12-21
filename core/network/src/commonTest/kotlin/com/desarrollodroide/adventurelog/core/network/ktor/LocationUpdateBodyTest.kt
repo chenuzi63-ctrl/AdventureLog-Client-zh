@@ -63,6 +63,15 @@ class LocationUpdateBodyTest {
     }
 
     @Test
+    fun `cleared address and coordinates are sent as null`() = runTest {
+        val body = bodySentFor(collections = null)
+
+        assertEquals(JsonNull, body["location"], "address was not cleared: ${body["location"]}")
+        assertEquals(JsonNull, body["latitude"], "latitude was not cleared: ${body["latitude"]}")
+        assertEquals(JsonNull, body["longitude"], "longitude was not cleared: ${body["longitude"]}")
+    }
+
+    @Test
     fun `a price cleared in the form is sent as null`() = runTest {
         val body = bodySentFor(collections = null, price = null)
 

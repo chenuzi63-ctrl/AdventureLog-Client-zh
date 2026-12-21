@@ -58,6 +58,7 @@ import com.desarrollodroide.adventurelog.feature.collections.ui.state.PackingTem
 import com.desarrollodroide.adventurelog.feature.collections.ui.state.appendPackingTemplateItems
 import com.desarrollodroide.adventurelog.feature.collections.ui.state.computeWeatherOutOfRangeTip
 import com.desarrollodroide.adventurelog.feature.collections.ui.state.resolveDestinationWeatherQuery
+import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -118,6 +119,7 @@ class CollectionDetailViewModel(
     private val saveChecklistUseCase: SaveChecklistUseCase? = null,
     private val todayProvider: () -> LocalDate = ::defaultChinaToday,
     private val snapshotCache: OfflineSnapshotCache? = null,
+    private val currentTimeMillis: () -> Long = { Clock.System.now().toEpochMilliseconds() },
 ) : ViewModel() {
 
     /** The outcome of a place card's action, for the snackbar. */
@@ -172,7 +174,7 @@ class CollectionDetailViewModel(
             _actionMessage.value = when (val result = removeLocationFromCollectionUseCase(location.id, collectionId)) {
                 is Either.Left -> mapWriteFailureMessage(result.value)
                 is Either.Right -> {
-                    loadCollection(collectionId)
+                    loadCollection(collectionId, force = true)
                     "已将「${location.name}」移出当前行程"
                 }
             }
@@ -231,6 +233,9 @@ class CollectionDetailViewModel(
     val templateSheetState: StateFlow<PackingTemplateSheetUiState> = _templateSheetState.asStateFlow()
 
     private var activeTripId: String? = null
+    private var loadedTripId: String? = null
+    private var lastSuccessAt: Long? = null
+    private var detailJob: Job? = null
     private var weatherJob: Job? = null
     private var extJob: Job? = null
     private var budgetJob: Job? = null
@@ -267,7 +272,7 @@ class CollectionDetailViewModel(
             _itineraryWorking.value = true
             when (val result = autoGenerateItineraryUseCase(collection.id)) {
                 is Either.Left -> handleWriteUseCaseError(result.value)
-                is Either.Right -> loadCollection(collection.id)
+                is Either.Right -> loadCollection(collection.id, force = true)
             }
             _itineraryWorking.value = false
         }
@@ -287,7 +292,7 @@ class CollectionDetailViewModel(
                 val result = addItineraryEntryUseCase(collection.id, kind, itemId, date, order)
             ) {
                 is Either.Left -> handleWriteUseCaseError(result.value)
-                is Either.Right -> loadCollection(collection.id)
+                is Either.Right -> loadCollection(collection.id, force = true)
             }
             _itineraryWorking.value = false
         }
@@ -300,64 +305,85 @@ class CollectionDetailViewModel(
             _itineraryWorking.value = true
             when (val result = deleteItineraryEntryUseCase(collection.id, entryId)) {
                 is Either.Left -> handleWriteUseCaseError(result.value)
-                is Either.Right -> loadCollection(collection.id)
+                is Either.Right -> loadCollection(collection.id, force = true)
             }
             _itineraryWorking.value = false
         }
     }
     
-    fun loadCollection(collectionId: String) {
-        viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true) }
-            val detailProbe = CollectionsRepositoryImpl.tripDetailCacheKey(collectionId)
-                ?.let { snapshotCache?.probe(it) }
-            
-            when (val result = getCollectionDetailUseCase(collectionId)) {
-                is Either.Left -> {
-                    val hasInMemoryTrip = _uiState.value.collection?.id == collectionId
-                    val isOfflineError = result.value == CANT_REACH_SERVER
-                    if (hasInMemoryTrip && isOfflineError) {
+    fun loadCollection(collectionId: String, force: Boolean = false) {
+        val lastSuccess = lastSuccessAt
+        val cacheIsFresh = lastSuccess != null &&
+            (currentTimeMillis() - lastSuccess) in 0..DETAIL_CACHE_TTL_MS
+        if (
+            !force &&
+            loadedTripId == collectionId &&
+            _uiState.value.collection?.id == collectionId &&
+            cacheIsFresh
+        ) {
+            return
+        }
+        if (!force && detailJob?.isActive == true && loadedTripId == collectionId) return
+        detailJob?.cancel()
+        loadedTripId = collectionId
+
+        detailJob = viewModelScope.launch {
+            try {
+                _uiState.update { it.copy(isLoading = true) }
+                val detailProbe = CollectionsRepositoryImpl.tripDetailCacheKey(collectionId)
+                    ?.let { snapshotCache?.probe(it) }
+
+                when (val result = getCollectionDetailUseCase(collectionId)) {
+                    is Either.Left -> {
+                        lastSuccessAt = null
+                        val hasInMemoryTrip = _uiState.value.collection?.id == collectionId
+                        val isOfflineError = result.value == CANT_REACH_SERVER
+                        if (hasInMemoryTrip && isOfflineError) {
+                            _uiState.update { currentState ->
+                                currentState.copy(
+                                    isLoading = false,
+                                    errorMessage = null,
+                                    isOfflineFallback = true,
+                                )
+                            }
+                            loadBudget(collectionId)
+                        } else {
+                            _uiState.update { currentState ->
+                                currentState.copy(
+                                    isLoading = false,
+                                    isOfflineFallback = false,
+                                    errorMessage = result.value,
+                                )
+                            }
+                        }
+                    }
+                    is Either.Right -> {
+                        val loaded = result.value
+                        val detailFromOffline = detailProbe != null &&
+                            snapshotCache?.didFallbackToSnapshot(detailProbe) == true
+                        lastSuccessAt = if (detailFromOffline) null else currentTimeMillis()
+                        val tripChanged = activeTripId != loaded.id
+                        activeTripId = loaded.id
+                        if (tripChanged) {
+                            _chinaExts.value = CollectionChinaExtMap()
+                            _budgetState.value = CollectionBudgetUiState()
+                            _weatherState.value = CollectionWeatherUiState()
+                        }
                         _uiState.update { currentState ->
                             currentState.copy(
+                                collection = loaded,
                                 isLoading = false,
                                 errorMessage = null,
-                                isOfflineFallback = true,
+                                isOfflineFallback = detailFromOffline,
                             )
                         }
-                        loadBudget(collectionId)
-                    } else {
-                        _uiState.update { currentState ->
-                            currentState.copy(
-                                isLoading = false,
-                                isOfflineFallback = false,
-                                errorMessage = result.value,
-                            )
-                        }
+                        loadChinaTripExtensions(loaded)
+                        loadDestinationWeather(loaded)
+                        loadBudget(loaded.id)
                     }
                 }
-                is Either.Right -> {
-                    val loaded = result.value
-                    val detailFromOffline = detailProbe != null &&
-                        snapshotCache?.didFallbackToSnapshot(detailProbe) == true
-                    val tripChanged = activeTripId != loaded.id
-                    activeTripId = loaded.id
-                    if (tripChanged) {
-                        _chinaExts.value = CollectionChinaExtMap()
-                        _budgetState.value = CollectionBudgetUiState()
-                        _weatherState.value = CollectionWeatherUiState()
-                    }
-                    _uiState.update { currentState ->
-                        currentState.copy(
-                            collection = loaded,
-                            isLoading = false,
-                            errorMessage = null,
-                            isOfflineFallback = detailFromOffline,
-                        )
-                    }
-                    loadChinaTripExtensions(loaded)
-                    loadDestinationWeather(loaded)
-                    loadBudget(loaded.id)
-                }
+            } finally {
+                if (loadedTripId == collectionId) detailJob = null
             }
         }
     }
@@ -374,7 +400,7 @@ class CollectionDetailViewModel(
                 is Either.Right -> {
                     _deleteState.update { DeleteState.Success("地点已删除") }
                     _uiState.value.collection?.let { collection ->
-                        loadCollection(collection.id)
+                        loadCollection(collection.id, force = true)
                     }
                 }
             }
@@ -389,7 +415,7 @@ class CollectionDetailViewModel(
                 is Either.Left -> handleWriteUseCaseError(result.value)
                 is Either.Right -> {
                     _deleteState.update { DeleteState.Success("住宿记录已删除") }
-                    _uiState.value.collection?.let { loadCollection(it.id) }
+                    _uiState.value.collection?.let { loadCollection(it.id, force = true) }
                 }
             }
         }
@@ -403,7 +429,7 @@ class CollectionDetailViewModel(
                 is Either.Left -> handleWriteUseCaseError(result.value)
                 is Either.Right -> {
                     _deleteState.update { DeleteState.Success("清单已删除") }
-                    _uiState.value.collection?.let { loadCollection(it.id) }
+                    _uiState.value.collection?.let { loadCollection(it.id, force = true) }
                 }
             }
         }
@@ -417,7 +443,7 @@ class CollectionDetailViewModel(
                 is Either.Left -> handleWriteUseCaseError(result.value)
                 is Either.Right -> {
                     _deleteState.update { DeleteState.Success("笔记已删除") }
-                    _uiState.value.collection?.let { loadCollection(it.id) }
+                    _uiState.value.collection?.let { loadCollection(it.id, force = true) }
                 }
             }
         }
@@ -435,7 +461,7 @@ class CollectionDetailViewModel(
                 is Either.Right -> {
                     _deleteState.update { DeleteState.Success("交通记录已删除") }
                     _uiState.value.collection?.let { collection ->
-                        loadCollection(collection.id)
+                        loadCollection(collection.id, force = true)
                     }
                 }
             }
@@ -459,7 +485,7 @@ class CollectionDetailViewModel(
                 is Either.Right -> {
                     _updateCollectionsState.update { UpdateCollectionsState.Success }
                     _uiState.value.collection?.let { collection ->
-                        loadCollection(collection.id)
+                        loadCollection(collection.id, force = true)
                     }
                 }
             }
@@ -1029,7 +1055,7 @@ class CollectionDetailViewModel(
                     } else {
                         "所选模板条目均已在「$checklistName」中，未覆盖已有内容"
                     }
-                    loadCollection(collection.id)
+                    loadCollection(collection.id, force = true)
                 }
             }
         }
@@ -1048,6 +1074,7 @@ class CollectionDetailViewModel(
     }
 
     companion object {
+        internal const val DETAIL_CACHE_TTL_MS = 2 * 60 * 1000L
         const val OFFLINE_NOTICE_MESSAGE = "当前处于离线状态，正在展示最近缓存内容"
         const val OFFLINE_WRITE_BLOCKED_MESSAGE = "当前无网络，联网后可保存修改"
     }

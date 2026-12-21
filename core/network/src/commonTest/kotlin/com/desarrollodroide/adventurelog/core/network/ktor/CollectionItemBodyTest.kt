@@ -10,6 +10,7 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.headersOf
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.jsonPrimitive
@@ -38,6 +39,33 @@ class CollectionItemBodyTest {
     private val noteAnswer = """{"id":"n1","user":"u1","name":"QA_Note","created_at":"","updated_at":""}"""
     private val lodgingAnswer = """{"id":"l1","user":"u1","name":"QA_Lodging","created_at":"","updated_at":""}"""
     private val transportAnswer = """{"id":"t1","user":"u1","type":"plane","name":"QA_Transport","created_at":"","updated_at":""}"""
+    private val collectionAnswer = """{"id":"c1","name":"QA_Trip"}"""
+
+    @Test
+    fun `cleared trip dates and link are sent as null`() = runTest {
+        network(collectionAnswer).updateCollection(
+            collectionId = "c1", name = "QA_Trip", description = "", isPublic = false,
+            startDate = null, endDate = null, link = null,
+        )
+
+        val b = body()
+        assertEquals(JsonNull, b["start_date"])
+        assertEquals(JsonNull, b["end_date"])
+        assertEquals(JsonNull, b["link"])
+    }
+
+    @Test
+    fun `kept trip dates and link remain strings`() = runTest {
+        network(collectionAnswer).updateCollection(
+            collectionId = "c1", name = "QA_Trip", description = "", isPublic = false,
+            startDate = "2026-12-20", endDate = "2026-12-22", link = "https://qa.test/trip",
+        )
+
+        val b = body()
+        assertEquals("2026-12-20", b["start_date"]?.jsonPrimitive?.content)
+        assertEquals("2026-12-22", b["end_date"]?.jsonPrimitive?.content)
+        assertEquals("https://qa.test/trip", b["link"]?.jsonPrimitive?.content)
+    }
 
     @Test
     fun `a note turned private says so in the body`() = runTest {

@@ -14,7 +14,6 @@ import com.desarrollodroide.adventurelog.core.model.UltraSlimCollection
 import com.desarrollodroide.adventurelog.core.model.SortDirection
 import com.desarrollodroide.adventurelog.feature.collections.model.CollectionSortOptions
 import com.desarrollodroide.adventurelog.feature.collections.model.CollectionSortField
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -40,7 +39,6 @@ import com.desarrollodroide.adventurelog.feature.collections.model.CollectionsTa
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -49,7 +47,7 @@ import com.desarrollodroide.adventurelog.core.model.PublicUser
 import com.desarrollodroide.adventurelog.feature.collections.ui.components.ShareSheetState
 import com.desarrollodroide.adventurelog.feature.collections.ui.components.SheetMessage
 
-@OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
+@OptIn(FlowPreview::class)
 class CollectionsViewModel(
     private val getCollectionsPagingUseCase: GetCollectionsPagingUseCase,
     private val getAllCollectionsUseCase: GetAllCollectionsUseCase,
@@ -136,23 +134,23 @@ class CollectionsViewModel(
         data class Error(val message: String) : DeleteState()
     }
 
-    val collectionsPagingData: Flow<PagingData<UltraSlimCollection>> = combine(
-        _searchQuery.debounce(300).distinctUntilChanged(),
-        _sortOptions,
-        _statusFilter
-    ) { query, sortOptions, status ->
-        Triple(query, sortOptions, status)
-    }.flatMapLatest { (query, sortOptions, status) ->
-        getCollectionsPagingUseCase(
-            sortField = sortOptions.sortField.name,
-            sortDirection = sortOptions.sortDirection.name
-        )
-            .map { pagingData ->
-                pagingData
-                    .filter { query.isEmpty() || it.name.contains(query, ignoreCase = true) }
-                    .filter { status == null || it.status == status }
-            }
-    }.cachedIn(viewModelScope)
+    /**
+     * One Pager for the lifetime of this screen. Search and status are local transforms, so typing
+     * or changing a filter never starts another GET /api/collections/. Sorting is applied to the
+     * loaded snapshot in the UI; the repository intentionally loads the whole collection in one page.
+     */
+    val collectionsPagingData: Flow<PagingData<UltraSlimCollection>> by lazy(LazyThreadSafetyMode.NONE) {
+        val unfilteredPagingData = getCollectionsPagingUseCase()
+        combine(
+            unfilteredPagingData,
+            _searchQuery.debounce(300).distinctUntilChanged(),
+            _statusFilter
+        ) { pagingData, query, status ->
+            pagingData
+                .filter { query.isEmpty() || it.name.contains(query, ignoreCase = true) }
+                .filter { status == null || it.status == status }
+        }.cachedIn(viewModelScope)
+    }
 
     init {
         // The count comes from the shared collections flow, which nothing has filled if this is

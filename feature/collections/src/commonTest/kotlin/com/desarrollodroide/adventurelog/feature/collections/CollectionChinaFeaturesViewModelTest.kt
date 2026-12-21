@@ -107,6 +107,7 @@ class CollectionChinaFeaturesViewModelTest {
         var currentCollection: Collection,
     ) : CollectionsRepositoryStub() {
         override val collectionsFlow: StateFlow<List<UltraSlimCollection>> = MutableStateFlow(emptyList())
+        var detailFetchCount = 0
         var lastUpdatedChecklistId: String? = null
         var lastCreatedChecklistName: String? = null
         var lastSavedChecklistItems: List<Pair<String, Boolean>>? = null
@@ -114,8 +115,10 @@ class CollectionChinaFeaturesViewModelTest {
         override suspend fun getAllCollections(forceRefresh: Boolean): Either<ApiResponse, List<UltraSlimCollection>> =
             Either.Right(emptyList())
 
-        override suspend fun getCollection(collectionId: String): Either<ApiResponse, Collection> =
-            Either.Right(currentCollection)
+        override suspend fun getCollection(collectionId: String): Either<ApiResponse, Collection> {
+            detailFetchCount++
+            return Either.Right(currentCollection)
+        }
 
         override suspend fun updateChecklist(
             checklistId: String,
@@ -361,6 +364,7 @@ class CollectionChinaFeaturesViewModelTest {
         chinaRepo: FakeChinaCollectionRepo,
         today: LocalDate = LocalDate(2026, 12, 19),
         snapshotCache: OfflineSnapshotCache? = null,
+        currentTimeMillis: () -> Long = { 0L },
     ): CollectionDetailViewModel {
         val locationsRepo = object : LocationsRepositoryStub() {}
         val transportRepo = object : TransportationRepositoryStub() {}
@@ -385,6 +389,7 @@ class CollectionChinaFeaturesViewModelTest {
             saveChecklistUseCase = SaveChecklistUseCase(collectionsRepo),
             todayProvider = { today },
             snapshotCache = snapshotCache,
+            currentTimeMillis = currentTimeMillis,
         )
     }
 
@@ -423,6 +428,31 @@ class CollectionChinaFeaturesViewModelTest {
             link = "",
             lodging = emptyList(),
         )
+    }
+
+    @Test
+    fun `ordinary detail return reuses fresh success while force and expiry reload`() = runTest(dispatcher) {
+        val colRepo = FakeCollectionsRepo(sampleCollection())
+        val chinaRepo = FakeChinaCollectionRepo()
+        var now = 1_000L
+        val vm = buildDetailViewModel(colRepo, chinaRepo) { now }
+
+        vm.loadCollection("trip-1")
+        advanceUntilIdle()
+        assertEquals(1, colRepo.detailFetchCount)
+
+        vm.loadCollection("trip-1")
+        advanceUntilIdle()
+        assertEquals(1, colRepo.detailFetchCount, "ordinary return requested the detail again")
+
+        vm.loadCollection("trip-1", force = true)
+        advanceUntilIdle()
+        assertEquals(2, colRepo.detailFetchCount)
+
+        now += CollectionDetailViewModel.DETAIL_CACHE_TTL_MS + 1
+        vm.loadCollection("trip-1")
+        advanceUntilIdle()
+        assertEquals(3, colRepo.detailFetchCount, "expired detail was reused")
     }
 
     @Test

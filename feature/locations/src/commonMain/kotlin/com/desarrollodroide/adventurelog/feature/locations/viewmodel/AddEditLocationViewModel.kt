@@ -37,6 +37,7 @@ import com.desarrollodroide.adventurelog.core.domain.usecase.SyncLocationImagesU
 import com.desarrollodroide.adventurelog.core.domain.usecase.UploadImageUseCase
 import com.desarrollodroide.adventurelog.feature.ui.util.ImageBytesProvider
 import com.desarrollodroide.adventurelog.feature.ui.data.ImageType
+import kotlin.time.Clock
 
 data class AddEditAdventureUiState(
     val isLoading: Boolean = false,
@@ -75,7 +76,8 @@ class AddEditAdventureViewModel(
     private val userRepository: UserRepository,
     private val adventureId: String? = null,
     private val existingLocation: Location? = null,
-    private val chinaRepository: ChinaRepository? = null
+    private val chinaRepository: ChinaRepository? = null,
+    private val currentTimeMillis: () -> Long = { Clock.System.now().toEpochMilliseconds() },
 ) : ViewModel() {
     
     private val _uiState = MutableStateFlow(AddEditAdventureUiState())
@@ -153,6 +155,8 @@ class AddEditAdventureViewModel(
      * failed to upload left the form open, and Create again would have posted a second place.
      */
     private var createdLocationId: String? = null
+    private var createdVisitsSynced = false
+    private var createdTrailsSynced = false
     private val uploadedImageUris = mutableSetOf<String>()
 
     /**
@@ -234,31 +238,44 @@ class AddEditAdventureViewModel(
                     val createdLocation = result.value
                     if (adventureId == null) createdLocationId = createdLocation.id
 
-                    // Visits cannot ride along with the location: each one needs the id of a
-                    // location that does not exist yet while it is being created. They are
-                    // reconciled here, once there is an id, exactly as the web client does.
-                    // A retried Create already sent its visits and trails the first time.
+                    // Visits and trails need the id of a location that did not exist before Create.
+                    // Track them independently: if only one failed, the next Save retries only that
+                    // child instead of skipping both (or creating the successful one twice).
                     val existingVisits = _uiState.value.existingLocation?.visits.orEmpty()
-                    val visitsResult = if (retryOfCreate) Either.Right(Unit) else syncLocationVisitsUseCase(
-                        locationId = createdLocation.id,
-                        existing = existingVisits,
-                        edited = formData.visits,
-                        original = existingVisits.map(::visitFormOf)
-                    )
-                    if (visitsResult is Either.Left) {
-                        // The location itself saved, so this is a warning rather than a failure -
-                        // silently dropping the dates would be worse than saying so.
+                    val visitsResult = if (retryOfCreate && createdVisitsSynced) {
+                        Either.Right(Unit)
+                    } else {
+                        syncLocationVisitsUseCase(
+                            locationId = createdLocation.id,
+                            existing = existingVisits,
+                            edited = formData.visits,
+                            original = existingVisits.map(::visitFormOf)
+                        )
+                    }
+                    if (visitsResult is Either.Right) {
+                        createdVisitsSynced = true
+                    } else if (visitsResult is Either.Left) {
                         _uiState.value = _uiState.value.copy(errorMessage = visitsResult.value)
                     }
 
-                    // Trails carry a location id too, so they follow the same after-the-fact path.
-                    val trailsResult = if (retryOfCreate) Either.Right(Unit) else syncLocationTrailsUseCase(
-                        locationId = createdLocation.id,
-                        existing = _uiState.value.existingLocation?.trails.orEmpty(),
-                        edited = formData.trails
-                    )
-                    if (trailsResult is Either.Left) {
+                    val trailsResult = if (retryOfCreate && createdTrailsSynced) {
+                        Either.Right(Unit)
+                    } else {
+                        syncLocationTrailsUseCase(
+                            locationId = createdLocation.id,
+                            existing = _uiState.value.existingLocation?.trails.orEmpty(),
+                            edited = formData.trails
+                        )
+                    }
+                    if (trailsResult is Either.Right) {
+                        createdTrailsSynced = true
+                    } else if (trailsResult is Either.Left) {
                         _uiState.value = _uiState.value.copy(errorMessage = trailsResult.value)
+                    }
+
+                    if (visitsResult is Either.Left || trailsResult is Either.Left) {
+                        _uiState.value = _uiState.value.copy(isLoading = false, isSaved = false)
+                        return
                     }
 
                     if (adventureId != null) {
@@ -409,13 +426,32 @@ class AddEditAdventureViewModel(
      * won, so "Valencia" showed the results for "Valen". Only the latest query is kept:
      * the previous one is cancelled, and nothing is sent until typing pauses.
      */
+    private data class LocationSearchKey(val query: String, val city: String?)
+    private data class CachedLocationSearch(
+        val key: LocationSearchKey,
+        val results: List<GeocodeSearchResult>,
+        val degraded: Boolean,
+        val degradedMessage: String?,
+        val succeededAt: Long,
+    )
+
     private var searchJob: Job? = null
+    private var lastSuccessfulLocationSearch: CachedLocationSearch? = null
 
     fun updateSearchCity(city: String) {
         _uiState.value = _uiState.value.copy(locationSearchCity = city)
     }
 
     fun searchLocations(query: String, city: String? = null) {
+        searchLocations(query = query, city = city, debounce = true)
+    }
+
+    /** A keyboard/search-button request cancels the pending automatic one and runs immediately. */
+    fun searchLocationsNow(query: String, city: String? = null) {
+        searchLocations(query = query, city = city, debounce = false)
+    }
+
+    private fun searchLocations(query: String, city: String?, debounce: Boolean) {
         searchJob?.cancel()
         val trimmedQuery = query.trim()
         val effectiveCity = (city ?: _uiState.value.locationSearchCity).trim().takeIf { it.isNotEmpty() }
@@ -431,16 +467,33 @@ class AddEditAdventureViewModel(
             )
             return
         }
-        
-        // Searching from the first keystroke: during the pause the modal would otherwise say
-        // "No results found" for a query that was never sent.
+
+        val key = LocationSearchKey(trimmedQuery, effectiveCity)
+        if (chinaRepository != null) {
+            val cached = lastSuccessfulLocationSearch?.takeIf {
+                it.key == key && (currentTimeMillis() - it.succeededAt) in 0..LOCATION_SEARCH_CACHE_TTL_MS
+            }
+            if (cached != null) {
+                _uiState.value = _uiState.value.copy(
+                    isSearchingLocation = false,
+                    locationSearchResults = cached.results,
+                    locationSearchDegraded = cached.degraded,
+                    locationSearchDegradedMessage = cached.degradedMessage,
+                    errorMessage = null,
+                )
+                return
+            }
+        }
+
+        // The only debounce lives here. The UI calls this on every edit and uses the immediate
+        // variant for an explicit Search action.
         _uiState.value = _uiState.value.copy(
             isSearchingLocation = true,
             errorMessage = null
         )
         searchJob = viewModelScope.launch {
-            delay(LOCATION_SEARCH_DEBOUNCE_MS)
-            
+            if (debounce) delay(LOCATION_SEARCH_DEBOUNCE_MS)
+
             try {
                 if (chinaRepository != null) {
                     when (val result = chinaRepository.searchPoi(query = trimmedQuery, city = effectiveCity)) {
@@ -467,16 +520,24 @@ class AddEditAdventureViewModel(
                                     poweredBy = item.provider
                                 )
                             }
+                            val degradedMessage = if (response.degraded) {
+                                response.message?.takeIf { it.isNotBlank() }
+                                    ?: ChinaPoiCategoryLabels.DEFAULT_DEGRADED_MESSAGE
+                            } else {
+                                null
+                            }
+                            lastSuccessfulLocationSearch = CachedLocationSearch(
+                                key = key,
+                                results = mapped,
+                                degraded = response.degraded,
+                                degradedMessage = degradedMessage,
+                                succeededAt = currentTimeMillis(),
+                            )
                             _uiState.value = _uiState.value.copy(
                                 isSearchingLocation = false,
                                 locationSearchResults = mapped,
                                 locationSearchDegraded = response.degraded,
-                                locationSearchDegradedMessage = if (response.degraded) {
-                                    response.message?.takeIf { it.isNotBlank() }
-                                        ?: ChinaPoiCategoryLabels.DEFAULT_DEGRADED_MESSAGE
-                                } else {
-                                    null
-                                }
+                                locationSearchDegradedMessage = degradedMessage
                             )
                         }
                     }
@@ -584,6 +645,7 @@ class AddEditAdventureViewModel(
 }
 
 internal const val LOCATION_SEARCH_DEBOUNCE_MS = 300L
+internal const val LOCATION_SEARCH_CACHE_TTL_MS = 5 * 60 * 1000L
 internal const val MIN_LOCATION_SEARCH_QUERY_LENGTH = 2
 
 /**
