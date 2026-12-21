@@ -35,7 +35,6 @@ class ComposeMultiplatformConventionPlugin : Plugin<Project> {
                         // androidx, not the JetBrains redirect: Material 3 Expressive lives in 1.5.
                         implementation(libs.findLibrary("androidx.compose.material3").get())
                         implementation(composeDeps.materialIconsExtended)
-                        implementation(composeDeps.material)
                         implementation(composeDeps.ui)
                         implementation(composeDeps.components.resources)
                         implementation(composeDeps.components.uiToolingPreview)

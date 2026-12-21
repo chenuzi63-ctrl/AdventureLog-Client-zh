@@ -33,7 +33,6 @@ kotlin {
             implementation(libs.androidx.activity.compose)
             implementation(libs.androidx.lifecycle.viewmodelCompose)
             implementation(libs.androidx.lifecycle.runtimeCompose)
-            implementation(libs.androidx.ui.tooling)
         }
         commonTest.dependencies {
             implementation(projects.core.testing)
@@ -51,4 +50,8 @@ kotlin {
             implementation(libs.compose.ui.test.manifest)
         }
     }
+}
+
+dependencies {
+    debugImplementation(libs.androidx.ui.tooling)
 }

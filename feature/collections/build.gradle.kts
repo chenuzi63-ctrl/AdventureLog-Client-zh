@@ -31,9 +31,12 @@ kotlin {
             implementation(libs.androidx.lifecycle.runtimeCompose)
             implementation(libs.multiplatform.paging.compose)
             implementation(libs.coil.compose)
-            implementation(libs.androidx.ui.tooling)
         }
     }
+}
+
+dependencies {
+    debugImplementation(libs.androidx.ui.tooling)
 }
 
 kotlin {

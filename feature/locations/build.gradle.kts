@@ -70,10 +70,12 @@ kotlin {
             implementation(libs.androidx.lifecycle.runtimeCompose)
             implementation(libs.multiplatform.paging.compose)
             implementation(libs.coil.compose)
-            implementation(libs.androidx.ui.tooling)
             implementation(libs.androidx.emoji2.emojipicker)
-            implementation(libs.androidx.emoji2.bundled)
         }
     }
+}
+
+dependencies {
+    debugImplementation(libs.androidx.ui.tooling)
 }
 

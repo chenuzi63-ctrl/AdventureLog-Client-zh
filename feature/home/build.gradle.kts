@@ -54,7 +54,6 @@ kotlin {
             implementation(libs.material3.adaptive.navigation3)
             implementation(libs.coil.compose)
             implementation(libs.coil.network.ktor)
-            implementation(libs.androidx.ui.tooling)
         }
         // Screen tests run on a device: this project has no JVM target, so there is nowhere
         // else for a Compose test to execute.
@@ -73,4 +72,8 @@ kotlin {
             implementation(libs.compose.ui.test.manifest)
         }
     }
+}
+
+dependencies {
+    debugImplementation(libs.androidx.ui.tooling)
 }
