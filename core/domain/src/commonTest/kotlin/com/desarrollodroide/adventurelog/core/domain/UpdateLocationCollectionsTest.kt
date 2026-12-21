@@ -60,11 +60,13 @@ class UpdateLocationCollectionsTest {
     fun `manage collections sends the collections chosen and nothing else`() = runTest {
         val server = Server()
 
-        UpdateLocationCollectionsUseCase(server, object : CollectionsRepositoryStub() {
+        val collections = object : CollectionsRepositoryStub() {
             override suspend fun refreshCollections(): Either<ApiResponse, List<UltraSlimCollection>> = Either.Right(emptyList())
-        })(locationId = "p1", collectionIds = listOf("c1"))
+        }
+        UpdateLocationCollectionsUseCase(server, collections)(locationId = "p1", collectionIds = listOf("c1"))
 
         assertEquals(listOf("c1"), server.collectionsSent)
+        assertEquals(1L, collections.collectionDetailRevision("c1"))
         assertFalse(server.wholePlaceSent, "manage collections sent the whole place back")
     }
 }

@@ -271,7 +271,6 @@ graph LR
   :feature:settings --> :core:model
   :feature:settings --> :feature:ui
   :feature:settings --> :core:testing
-  :composeApp --> :core:resources
   :composeApp --> :feature:login
   :composeApp --> :feature:home
   :composeApp --> :feature:locations
@@ -288,7 +287,6 @@ graph LR
   :composeApp --> :feature:map-google
   :core:network --> :core:model
   :feature:home --> :core:testing
-  :feature:home --> :core:resources
   :feature:home --> :core:common
   :feature:home --> :core:domain
   :feature:home --> :core:model

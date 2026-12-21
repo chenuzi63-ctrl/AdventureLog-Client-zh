@@ -27,6 +27,13 @@ interface CollectionsRepository {
     suspend fun getCollections(page: Int, pageSize: Int): Either<ApiResponse, List<UltraSlimCollection>>
     suspend fun getAllCollections(forceRefresh: Boolean = false): Either<ApiResponse, List<UltraSlimCollection>>
     suspend fun getCollection(collectionId: String): Either<ApiResponse, Collection>
+
+    /** Changes whenever a write can make the cached detail of this collection stale. */
+    fun collectionDetailRevision(collectionId: String): Long
+
+    /** Invalidate both the online detail cache key and its offline fallback snapshot. */
+    suspend fun invalidateCollectionDetail(collectionId: String)
+
     suspend fun createCollection(
         name: String,
         description: String,

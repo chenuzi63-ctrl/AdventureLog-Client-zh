@@ -2,13 +2,15 @@ package com.desarrollodroide.adventurelog.core.domain.usecase
 
 import com.desarrollodroide.adventurelog.core.common.ApiResponse
 import com.desarrollodroide.adventurelog.core.common.Either
+import com.desarrollodroide.adventurelog.core.domain.repository.CollectionsRepository
 import com.desarrollodroide.adventurelog.core.domain.repository.LocationsRepository
 import com.desarrollodroide.adventurelog.core.model.Location
 import com.desarrollodroide.adventurelog.core.model.Category
 import com.desarrollodroide.adventurelog.core.model.VisitFormData
 
 class CreateLocationUseCase(
-    private val locationsRepository: LocationsRepository
+    private val locationsRepository: LocationsRepository,
+    private val collectionsRepository: CollectionsRepository,
 ) {
     suspend operator fun invoke(
         name: String,
@@ -59,7 +61,12 @@ class CreateLocationUseCase(
                     is ApiResponse.InvalidCredentials -> Either.Left("登录状态已过期，请重新登录。")
                 }
             }
-            is Either.Right -> Either.Right(result.value)
+            is Either.Right -> {
+                // The POST has already joined these collections. Their detail screens must not
+                // reuse a pre-create two-minute snapshot when the user returns to the itinerary.
+                collectionIds.forEach { collectionsRepository.invalidateCollectionDetail(it) }
+                Either.Right(result.value)
+            }
         }
     }
 }

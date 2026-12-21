@@ -10,6 +10,7 @@ import com.desarrollodroide.adventurelog.core.model.Location
 import com.desarrollodroide.adventurelog.core.model.Recommendation
 import com.desarrollodroide.adventurelog.core.model.RecommendationCategory
 import com.desarrollodroide.adventurelog.core.testing.CategoriesRepositoryStub
+import com.desarrollodroide.adventurelog.core.testing.CollectionsRepositoryStub
 import com.desarrollodroide.adventurelog.core.testing.LocationsRepositoryStub
 import com.desarrollodroide.adventurelog.core.testing.testCategory
 import com.desarrollodroide.adventurelog.core.testing.testLocation
@@ -115,7 +116,7 @@ class RecommendationsViewModelTest {
         categories: List<Category> = listOf(testCategory("General"))
     ) = RecommendationsViewModel(
         getRecommendationsUseCase = GetRecommendationsUseCase(locations),
-        createLocationUseCase = CreateLocationUseCase(locations),
+        createLocationUseCase = CreateLocationUseCase(locations, object : CollectionsRepositoryStub() {}),
         getCategoriesUseCase = GetCategoriesUseCase(Categories(categories))
     )
 
@@ -184,7 +185,7 @@ class RecommendationsViewModelTest {
             }
             val second = RecommendationsViewModel(
                 getRecommendationsUseCase = GetRecommendationsUseCase(failing),
-                createLocationUseCase = CreateLocationUseCase(locations),
+                createLocationUseCase = CreateLocationUseCase(locations, object : CollectionsRepositoryStub() {}),
                 getCategoriesUseCase = GetCategoriesUseCase(Categories(emptyList()))
             )
             second.search(anchor = 1.0 to 2.0)

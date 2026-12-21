@@ -9,7 +9,6 @@ import com.desarrollodroide.adventurelog.core.domain.repository.ChinaRepository
 import com.desarrollodroide.adventurelog.core.domain.repository.UserRepository
 import com.desarrollodroide.adventurelog.core.domain.usecase.EndRejectedSessionsUseCase
 import com.desarrollodroide.adventurelog.core.domain.usecase.GetLocationsUseCase
-import com.desarrollodroide.adventurelog.core.domain.usecase.InitializeSessionUseCase
 import com.desarrollodroide.adventurelog.core.domain.usecase.LogoutUseCase
 import com.desarrollodroide.adventurelog.core.model.ChinaHomeDashboard
 import com.desarrollodroide.adventurelog.core.model.ChinaNextTripSummary
@@ -36,7 +35,6 @@ class HomeViewModel(
     private val chinaRepository: ChinaRepository,
     private val logoutUseCase: LogoutUseCase,
     private val userRepository: UserRepository,
-    private val initializeSessionUseCase: InitializeSessionUseCase,
     private val endRejectedSessionsUseCase: EndRejectedSessionsUseCase,
     private val snapshotCache: OfflineSnapshotCache? = null,
     private val currentTimeMillis: () -> Long = { Clock.System.now().toEpochMilliseconds() },
@@ -67,11 +65,6 @@ class HomeViewModel(
         observeUserSession()
         viewModelScope.launch { endRejectedSessionsUseCase() }
         loadDashboard()
-    }
-
-    /** 每次回到前台都重新确认会话，避免页面继续使用已失效凭据。 */
-    fun recheckSession() {
-        viewModelScope.launch { initializeSessionUseCase() }
     }
 
     private fun observeUserSession() {

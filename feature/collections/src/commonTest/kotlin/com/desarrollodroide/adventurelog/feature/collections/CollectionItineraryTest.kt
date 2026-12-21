@@ -10,6 +10,7 @@ import com.desarrollodroide.adventurelog.core.testing.testLodging
 import com.desarrollodroide.adventurelog.core.testing.testTransportation
 import com.desarrollodroide.adventurelog.core.testing.testVisit
 import com.desarrollodroide.adventurelog.feature.collections.ui.state.itinerary
+import com.desarrollodroide.adventurelog.feature.collections.ui.state.itineraryLocationPickerEntries
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -23,6 +24,32 @@ import kotlin.test.assertTrue
  * blank row or the wrong name.
  */
 class CollectionItineraryTest {
+
+    @Test
+    fun allTenPlacesRemainPickerChoicesRegardlessOfSchedulingVisitsOrCoordinates() {
+        val places = (1..10).map { index ->
+            testLocation(
+                "Place $index",
+                id = "loc-$index",
+                latitude = if (index % 2 == 0) "1.0" else null,
+                longitude = if (index % 2 == 0) "2.0" else null,
+                visits = if (index == 2) listOf(testVisit("visit-2", "2025-09-12")) else emptyList(),
+            )
+        }
+        val collection = testCollection(
+            startDate = "2025-09-12",
+            endDate = "2025-09-13",
+            locations = places,
+            itinerary = (1..5).map { index ->
+                testItineraryEntry("loc-$index", "2025-09-12", id = "entry-$index")
+            },
+        )
+
+        assertEquals(
+            (1..10).map { "loc-$it" to "Place $it" },
+            collection.itineraryLocationPickerEntries(),
+        )
+    }
 
     @Test
     fun aTripWithNoDatesHasNoDays() {

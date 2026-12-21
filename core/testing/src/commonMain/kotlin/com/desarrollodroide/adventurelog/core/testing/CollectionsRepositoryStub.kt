@@ -35,6 +35,11 @@ abstract class CollectionsRepositoryStub : CollectionsRepository {
     override suspend fun getCollections(page: Int, pageSize: Int): Either<ApiResponse, List<UltraSlimCollection>> = unused()
     override suspend fun getAllCollections(forceRefresh: Boolean): Either<ApiResponse, List<UltraSlimCollection>> = unused()
     override suspend fun getCollection(collectionId: String): Either<ApiResponse, Collection> = unused()
+    private val detailRevisions = mutableMapOf<String, Long>()
+    override fun collectionDetailRevision(collectionId: String): Long = detailRevisions[collectionId] ?: 0L
+    override suspend fun invalidateCollectionDetail(collectionId: String) {
+        detailRevisions[collectionId] = collectionDetailRevision(collectionId) + 1L
+    }
     override suspend fun createCollection(
         name: String,
         description: String,

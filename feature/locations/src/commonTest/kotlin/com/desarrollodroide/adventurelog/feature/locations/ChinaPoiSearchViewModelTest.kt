@@ -97,7 +97,7 @@ class ChinaPoiSearchViewModelTest {
         val places = object : LocationsRepositoryStub() {}
         val images = object : ImagesRepositoryStub() {}
         return AddEditAdventureViewModel(
-            createLocationUseCase = CreateLocationUseCase(places),
+            createLocationUseCase = CreateLocationUseCase(places, object : com.desarrollodroide.adventurelog.core.testing.CollectionsRepositoryStub() {}),
             updateLocationUseCase = UpdateLocationUseCase(places),
             getLocationUseCase = GetLocationUseCase(places),
             getCategoriesUseCase = GetCategoriesUseCase(object : CategoriesRepositoryStub() {

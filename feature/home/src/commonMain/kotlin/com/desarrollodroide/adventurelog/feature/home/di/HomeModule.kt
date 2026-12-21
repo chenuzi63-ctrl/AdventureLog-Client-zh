@@ -15,7 +15,6 @@ val homeModule = module {
             chinaRepository = get(),
             logoutUseCase = get(),
             userRepository = get(),
-            initializeSessionUseCase = get(),
             endRejectedSessionsUseCase = get(),
             snapshotCache = getOrNull(),
         )

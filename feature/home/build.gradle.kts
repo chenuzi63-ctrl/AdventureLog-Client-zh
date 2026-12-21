@@ -41,8 +41,6 @@ kotlin {
             implementation(libs.kotlinx.coroutines.test)
         }
         androidMain.dependencies {
-            // Res (the app's fonts and strings) - Android only, like everything Compose.
-            implementation(projects.core.resources)
             implementation(libs.koin.compose)
             implementation(libs.koin.composeVM)
             implementation(libs.navigation.compose)

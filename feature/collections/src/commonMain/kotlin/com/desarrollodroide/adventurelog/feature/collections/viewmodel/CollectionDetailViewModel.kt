@@ -240,6 +240,7 @@ class CollectionDetailViewModel(
     private var activeTripId: String? = null
     private var loadedTripId: String? = null
     private var lastSuccessAt: Long? = null
+    private var loadedDetailRevision: Long? = null
     private var detailJob: Job? = null
     private var weatherJob: Job? = null
     private var extJob: Job? = null
@@ -321,6 +322,7 @@ class CollectionDetailViewModel(
     }
     
     fun loadCollection(collectionId: String, force: Boolean = false) {
+        val requestedDetailRevision = getCollectionDetailUseCase.detailRevision(collectionId)
         val lastSuccess = lastSuccessAt
         val cacheIsFresh = lastSuccess != null &&
             (currentTimeMillis() - lastSuccess) in 0..DETAIL_CACHE_TTL_MS
@@ -328,6 +330,7 @@ class CollectionDetailViewModel(
             !force &&
             loadedTripId == collectionId &&
             _uiState.value.collection?.id == collectionId &&
+            loadedDetailRevision == requestedDetailRevision &&
             cacheIsFresh
         ) {
             return
@@ -345,6 +348,7 @@ class CollectionDetailViewModel(
                 when (val result = getCollectionDetailUseCase(collectionId)) {
                     is Either.Left -> {
                         lastSuccessAt = null
+                        loadedDetailRevision = null
                         val hasInMemoryTrip = _uiState.value.collection?.id == collectionId
                         val isOfflineError = result.value == CANT_REACH_SERVER
                         if (hasInMemoryTrip && isOfflineError) {
@@ -370,6 +374,9 @@ class CollectionDetailViewModel(
                         val detailFromOffline = detailProbe != null &&
                             snapshotCache?.didFallbackToSnapshot(detailProbe) == true
                         lastSuccessAt = if (detailFromOffline) null else currentTimeMillis()
+                        // Keep the revision captured before the request. If a place was bound while
+                        // the request was in flight, the next ordinary return must fetch once more.
+                        loadedDetailRevision = requestedDetailRevision
                         val tripChanged = activeTripId != loaded.id
                         activeTripId = loaded.id
                         if (tripChanged) {

@@ -11,6 +11,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavType
@@ -182,7 +183,12 @@ fun NavGraphBuilder.collectionsScreen(
         CollectionsThemeHost {
             Scaffold(
                 modifier = Modifier.fillMaxSize(),
-                snackbarHost = { FloatingBottomBarSnackbarHost(state = snackbarHostState) },
+                snackbarHost = {
+                    FloatingBottomBarSnackbarHost(
+                        state = snackbarHostState,
+                        bottomBarClearance = 16.dp,
+                    )
+                },
                 containerColor = Color.Transparent,
                 contentWindowInsets = WindowInsets(0),
             ) {
@@ -233,7 +239,12 @@ fun NavGraphBuilder.collectionsScreen(
         CollectionsThemeHost {
             Scaffold(
                 modifier = Modifier.fillMaxSize(),
-                snackbarHost = { FloatingBottomBarSnackbarHost(state = snackbarHostState) },
+                snackbarHost = {
+                    FloatingBottomBarSnackbarHost(
+                        state = snackbarHostState,
+                        bottomBarClearance = 16.dp,
+                    )
+                },
                 containerColor = Color.Transparent,
                 contentWindowInsets = WindowInsets(0),
             ) {

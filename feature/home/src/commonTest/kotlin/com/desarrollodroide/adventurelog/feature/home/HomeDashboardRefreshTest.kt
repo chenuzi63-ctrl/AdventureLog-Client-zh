@@ -6,7 +6,6 @@ import com.desarrollodroide.adventurelog.core.data.cache.OfflineSnapshotCache
 import com.desarrollodroide.adventurelog.core.data.cache.OfflineSnapshotStore
 import com.desarrollodroide.adventurelog.core.domain.usecase.EndRejectedSessionsUseCase
 import com.desarrollodroide.adventurelog.core.domain.usecase.GetLocationsUseCase
-import com.desarrollodroide.adventurelog.core.domain.usecase.InitializeSessionUseCase
 import com.desarrollodroide.adventurelog.core.domain.usecase.LogoutUseCase
 import com.desarrollodroide.adventurelog.core.model.ChinaFootprintSummary
 import com.desarrollodroide.adventurelog.core.model.ChinaHomeDashboard
@@ -128,7 +127,6 @@ class HomeDashboardRefreshTest {
         chinaRepository = server,
         logoutUseCase = LogoutUseCase(FakeUserRepository(), FakeServerSession()),
         userRepository = FakeUserRepository(),
-        initializeSessionUseCase = InitializeSessionUseCase(FakeUserRepository(), FakeServerSession()),
         endRejectedSessionsUseCase = EndRejectedSessionsUseCase(
             FakeServerSession(),
             LogoutUseCase(FakeUserRepository(), FakeServerSession()),

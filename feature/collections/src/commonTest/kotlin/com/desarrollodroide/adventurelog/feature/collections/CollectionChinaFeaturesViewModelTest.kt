@@ -50,6 +50,7 @@ import com.desarrollodroide.adventurelog.core.testing.LocationsRepositoryStub
 import com.desarrollodroide.adventurelog.core.testing.TransportationRepositoryStub
 import com.desarrollodroide.adventurelog.core.testing.testLocation
 import com.desarrollodroide.adventurelog.feature.collections.ui.components.CollectionTab
+import com.desarrollodroide.adventurelog.feature.collections.ui.state.itineraryLocationPickerEntries
 import com.desarrollodroide.adventurelog.feature.collections.viewmodel.AddEditChecklistViewModel
 import com.desarrollodroide.adventurelog.feature.collections.viewmodel.CollectionDetailViewModel
 import com.desarrollodroide.adventurelog.feature.ui.util.PlatformFiles
@@ -454,6 +455,33 @@ class CollectionChinaFeaturesViewModelTest {
         vm.loadCollection("trip-1")
         advanceUntilIdle()
         assertEquals(3, colRepo.detailFetchCount, "expired detail was reused")
+    }
+
+    @Test
+    fun `a newly bound place invalidates fresh detail and all ten places reach the picker`() = runTest(dispatcher) {
+        val initial = sampleCollection().copy(
+            locations = (1..5).map { testLocation("Place $it", id = "loc-$it") }
+        )
+        val colRepo = FakeCollectionsRepo(initial)
+        val vm = buildDetailViewModel(colRepo, FakeChinaCollectionRepo()) { 1_000L }
+
+        vm.loadCollection("trip-1")
+        advanceUntilIdle()
+        assertEquals(5, vm.uiState.value.collection?.locations?.size)
+        assertEquals(1, colRepo.detailFetchCount)
+
+        colRepo.currentCollection = initial.copy(
+            locations = (1..10).map { testLocation("Place $it", id = "loc-$it") }
+        )
+        colRepo.invalidateCollectionDetail("trip-1")
+        vm.loadCollection("trip-1")
+        advanceUntilIdle()
+
+        assertEquals(2, colRepo.detailFetchCount, "the fresh pre-write detail was reused")
+        assertEquals(
+            (1..10).map { "loc-$it" to "Place $it" },
+            vm.uiState.value.collection?.itineraryLocationPickerEntries(),
+        )
     }
 
     @Test
