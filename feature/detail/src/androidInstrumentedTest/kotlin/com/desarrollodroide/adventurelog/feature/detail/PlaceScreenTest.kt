@@ -18,17 +18,20 @@ import com.desarrollodroide.adventurelog.core.testing.testVisit
 import com.desarrollodroide.adventurelog.feature.detail.ui.components.PlaceActionsToolbar
 import com.desarrollodroide.adventurelog.feature.detail.ui.screen.AdventureDetailScreen
 import com.desarrollodroide.adventurelog.feature.ui.di.LocalImageLoader
+import com.desarrollodroide.adventurelog.feature.ui.theme.ChinaMiuixTheme
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** A place's page as the canvas draws it: chips, name, where, stars, the facts strip, the toolbar. */
+/** 地点详情页 Miuix 0.9.4 UI 渲染与核心交互验证测试。 */
 @OptIn(ExperimentalTestApi::class)
 class PlaceScreenTest {
 
     @Composable
     private fun WithImages(content: @Composable () -> Unit) {
         val context = LocalContext.current
-        CompositionLocalProvider(LocalImageLoader provides ImageLoader(context)) { content() }
+        ChinaMiuixTheme {
+            CompositionLocalProvider(LocalImageLoader provides ImageLoader(context)) { content() }
+        }
     }
 
     private val fjords = UltraSlimCollection(
@@ -43,8 +46,6 @@ class PlaceScreenTest {
         category = "Hiking",
         region = "Vestland",
         country = "Norway",
-        // No coordinates: the page's map is a Google Maps view, which crashes on teardown in a
-        // test host (AndroidViewHolder detached). The toolbar's maps button is tested on its own.
         visits = listOf(testVisit("v1", "2026-07-06")),
     ).copy(rating = 5.0, link = "https://example.org/trolltunga")
 
@@ -58,9 +59,9 @@ class PlaceScreenTest {
 
         onNodeWithText("Trolltunga").assertIsDisplayed()
         onNodeWithText("Hiking").assertIsDisplayed()
-        onNodeWithText("Visited").assertIsDisplayed()
+        onNodeWithText("已去过").assertIsDisplayed()
         onNodeWithText("Vestland, Norway").assertIsDisplayed()
-        onNodeWithContentDescription("Rated 5 out of 5").assertIsDisplayed()
+        onNodeWithContentDescription("评分 5 / 5").assertIsDisplayed()
     }
 
     @Test
@@ -79,8 +80,8 @@ class PlaceScreenTest {
             }
         }
 
-        onNodeWithText("6 JUL 26", useUnmergedTree = true).performScrollTo().assertIsDisplayed()
-        onNodeWithContentDescription("Trip: Fjords").performScrollTo().performClick()
+        onNodeWithText("26年7月6日", useUnmergedTree = true).performScrollTo().assertIsDisplayed()
+        onNodeWithContentDescription("行程：Fjords").performScrollTo().performClick()
         assertEquals("Fjords", opened?.name)
     }
 
@@ -90,12 +91,14 @@ class PlaceScreenTest {
         var sites = 0
         var edits = 0
         setContent {
-            PlaceActionsToolbar(onOpenMaps = { maps++ }, onOpenWebsite = { sites++ }, onEdit = { edits++ })
+            ChinaMiuixTheme {
+                PlaceActionsToolbar(onOpenMaps = { maps++ }, onOpenWebsite = { sites++ }, onEdit = { edits++ })
+            }
         }
 
-        onNodeWithContentDescription("Open in maps").performClick()
-        onNodeWithContentDescription("Website").performClick()
-        onNodeWithContentDescription("Edit place").performClick()
+        onNodeWithContentDescription("在地图中打开").performClick()
+        onNodeWithContentDescription("网站").performClick()
+        onNodeWithContentDescription("编辑地点").performClick()
         assertEquals(listOf(1, 1, 1), listOf(maps, sites, edits))
     }
 
@@ -115,8 +118,8 @@ class PlaceScreenTest {
             }
         }
 
-        onNodeWithContentDescription("Website").performClick()
-        onNodeWithContentDescription("Edit place").performClick()
+        onNodeWithContentDescription("网站").performClick()
+        onNodeWithContentDescription("编辑地点").performClick()
         assertEquals("https://example.org/trolltunga", link)
         assertEquals(1, edits)
     }
@@ -135,9 +138,9 @@ class PlaceScreenTest {
             }
         }
 
-        onNodeWithContentDescription("Open in maps").assertDoesNotExist()
-        onNodeWithContentDescription("Website").assertDoesNotExist()
-        onNodeWithContentDescription("Edit place").assertIsDisplayed()
+        onNodeWithContentDescription("在地图中打开").assertDoesNotExist()
+        onNodeWithContentDescription("网站").assertDoesNotExist()
+        onNodeWithContentDescription("编辑地点").assertIsDisplayed()
     }
 
     @Test
@@ -153,7 +156,7 @@ class PlaceScreenTest {
             }
         }
 
-        onNodeWithText("Planned").assertIsDisplayed()
-        onNodeWithText("VISITED", useUnmergedTree = true).assertDoesNotExist()
+        onNodeWithText("计划去").assertIsDisplayed()
+        onNodeWithText("上次到访", useUnmergedTree = true).assertDoesNotExist()
     }
 }

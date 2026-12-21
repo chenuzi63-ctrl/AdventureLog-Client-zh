@@ -166,7 +166,7 @@ class AdventureDetailViewModelTest {
         vm.openAttachment(pdf)
         testScheduler.advanceUntilIdle()
 
-        assertEquals("Could not download this attachment.", vm.attachmentMessage.value)
+        assertEquals("无法下载该附件。", vm.attachmentMessage.value)
     }
 
     @Test
@@ -176,7 +176,7 @@ class AdventureDetailViewModelTest {
         vm.openAttachment(pdf)
         testScheduler.advanceUntilIdle()
 
-        assertEquals("Nothing on this device can open a .pdf file.", vm.attachmentMessage.value)
+        assertEquals("当前设备没有可打开 .pdf 文件的应用。", vm.attachmentMessage.value)
     }
 
     @Test
