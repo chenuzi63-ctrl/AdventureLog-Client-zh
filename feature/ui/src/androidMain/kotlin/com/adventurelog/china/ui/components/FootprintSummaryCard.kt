@@ -195,6 +195,16 @@ fun FootprintSummaryCard(
                     maxLines = 1,
                 )
             }
+
+            // ── 数据来源署名（克制角标） ──
+            Spacer(modifier = Modifier.height(10.dp))
+            Text(
+                text = "数据来源：阿里云 DataV.GeoAtlas 行政区划 · 高德地图",
+                style = MiuixTheme.textStyles.footnote2,
+                color = colorScheme.onSurfaceContainerVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }

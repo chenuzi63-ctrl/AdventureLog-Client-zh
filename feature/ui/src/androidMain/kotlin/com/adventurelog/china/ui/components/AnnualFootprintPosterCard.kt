@@ -189,6 +189,16 @@ fun AnnualFootprintPosterCard(
                 textAlign = TextAlign.Center,
                 maxLines = 1,
             )
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = "数据来源：阿里云 DataV.GeoAtlas 行政区划 · 高德地图",
+                modifier = Modifier.fillMaxWidth(),
+                style = MiuixTheme.textStyles.footnote2,
+                color = colorScheme.onSurfaceContainerVariant,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }

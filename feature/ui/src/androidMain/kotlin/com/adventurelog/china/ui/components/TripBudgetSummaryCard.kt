@@ -170,21 +170,21 @@ fun TripBudgetSummaryCard(
             ) {
                 AmountCell(
                     label = "总预算",
-                    value = formatCents(budget),
+                    value = ChinaCnyAmount.format(budget),
                     valueColor = colorScheme.onSurfaceContainer,
                     modifier = Modifier.weight(1f),
                 )
                 VerticalHairline()
                 AmountCell(
                     label = "已花费",
-                    value = formatCents(spent),
+                    value = ChinaCnyAmount.format(spent),
                     valueColor = colorScheme.onSurfaceContainer,
                     modifier = Modifier.weight(1f),
                 )
                 VerticalHairline()
                 AmountCell(
                     label = if (overspent) "已超支" else "剩余",
-                    value = formatCents(if (overspent) -remaining else remaining),
+                    value = ChinaCnyAmount.format(if (overspent) -remaining else remaining),
                     valueColor = if (overspent) colorScheme.error else colorScheme.onSurfaceContainer,
                     modifier = Modifier.weight(1f),
                 )
@@ -429,26 +429,6 @@ private fun CategoryLegendItem(
     }
 }
 
-/** 把 `Long`（分）格式化为人民币：`¥1,280.50`；负数为 `-¥1,280.50`。 */
-private fun formatCents(cents: Long): String {
-    val negative = cents < 0L
-    val absolute = if (negative) -cents else cents
-    val yuan = absolute / 100L
-    val fen = absolute % 100L
-    val prefix = if (negative) "-¥" else "¥"
-    return prefix + groupThousands(yuan) + "." + fen.toString().padStart(2, '0')
-}
-
-/** 千分位分组：1280 → `1,280`。 */
-private fun groupThousands(value: Long): String {
-    val digits = value.toString()
-    return buildString {
-        for (index in digits.indices) {
-            if (index > 0 && (digits.length - index) % 3 == 0) append(',')
-            append(digits[index])
-        }
-    }
-}
 
 /** 占比百分比（四舍五入）。 */
 private fun percentOf(part: Long, total: Long): Int {
