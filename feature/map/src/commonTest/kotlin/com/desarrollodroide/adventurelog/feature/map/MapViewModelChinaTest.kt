@@ -158,6 +158,44 @@ class MapViewModelChinaTest {
     }
 
     @Test
+    fun repeatedPoiSearchReusesSuccessfulQueryCityResultUntilCacheExpires() = runTest(dispatcher) {
+        val calls = mutableListOf<Pair<String, String?>>()
+        val chinaRepo = object : ChinaRepositoryStub() {
+            override suspend fun searchPoi(query: String, city: String?, page: Int, size: Int) =
+                Either.Right(ChinaPoiSearchResult(provider = "amap", results = emptyList()))
+                    .also { calls += query to city }
+        }
+        val locationsRepo = object : LocationsRepositoryStub() {
+            override suspend fun getAllLocations() = Either.Right(emptyList<Location>())
+        }
+        val countries = EmptyCountries()
+        var now = 1_000L
+        val vm = MapViewModel(
+            getAllLocationsUseCase = GetAllLocationsUseCase(locationsRepo),
+            getVisitedRegionsUseCase = GetVisitedRegionsUseCase(countries),
+            getVisitedCitiesUseCase = GetVisitedCitiesUseCase(countries),
+            chinaRepository = chinaRepo,
+            currentTimeMillis = { now },
+        )
+        testScheduler.advanceUntilIdle()
+
+        vm.searchPoi("故宫", city = "北京市")
+        testScheduler.advanceUntilIdle()
+        vm.searchPoi("故宫", city = "北京市")
+        testScheduler.advanceUntilIdle()
+        assertEquals(listOf<Pair<String, String?>>("故宫" to "北京市"), calls)
+
+        vm.searchPoi("故宫", city = "上海市")
+        testScheduler.advanceUntilIdle()
+        assertEquals(2, calls.size)
+
+        now += MapViewModel.POI_CACHE_TTL_MS + 1
+        vm.searchPoi("故宫", city = "上海市")
+        testScheduler.advanceUntilIdle()
+        assertEquals(3, calls.size)
+    }
+
+    @Test
     fun selectMapStylePersistsViaAccountRepositoryAndRevertsOnServerRefusal() = runTest(dispatcher) {
         var requestedStyle: String? = null
         var shouldRefuse = false

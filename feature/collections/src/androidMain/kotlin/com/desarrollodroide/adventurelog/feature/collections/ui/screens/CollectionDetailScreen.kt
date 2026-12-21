@@ -306,7 +306,7 @@ fun CollectionDetailScreen(
                     uiState.errorMessage != null && uiState.collection == null -> {
                         CollectionsErrorCard(
                             message = uiState.errorMessage!!,
-                            onRetry = { viewModel.loadCollection(collectionId) },
+                            onRetry = { viewModel.loadCollection(collectionId, force = true) },
                             modifier = Modifier.align(Alignment.Center),
                         )
                     }
@@ -322,7 +322,7 @@ fun CollectionDetailScreen(
                                 budgetActions = budgetActions,
                                 weatherState = weatherState,
                                 isOfflineFallback = isOfflineFallback,
-                                onRetryOffline = { viewModel.loadCollection(collectionId) },
+                                onRetryOffline = { viewModel.loadCollection(collectionId, force = true) },
                                 onRefreshWeather = viewModel::refreshWeather,
                                 onOpenPackingTemplates = { targetChecklistId ->
                                     if (!viewModel.notifyOfflineWriteBlocked()) {
@@ -358,7 +358,7 @@ fun CollectionDetailScreen(
                                         recommendationsViewModel.addAsPlace(
                                             recommendation = recommendation,
                                             collectionId = collectionId,
-                                        ) { viewModel.loadCollection(collectionId) }
+                                        ) { viewModel.loadCollection(collectionId, force = true) }
                                     }
                                 },
                                 onAdventureClick = onAdventureClick,

@@ -13,6 +13,7 @@ import com.desarrollodroide.adventurelog.core.domain.usecase.GetAllLocationsUseC
 import com.desarrollodroide.adventurelog.core.domain.usecase.GetVisitedCitiesUseCase
 import com.desarrollodroide.adventurelog.core.domain.usecase.GetVisitedRegionsUseCase
 import com.desarrollodroide.adventurelog.core.model.ChinaPoiCategoryLabels
+import com.desarrollodroide.adventurelog.core.model.ChinaPoiSearchResult
 import com.desarrollodroide.adventurelog.core.model.Location
 import com.desarrollodroide.adventurelog.core.model.MapStyles
 import com.desarrollodroide.adventurelog.core.model.userTags
@@ -26,6 +27,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.serialization.builtins.ListSerializer
+import kotlin.time.Clock
 
 class MapViewModel(
     private val getAllLocationsUseCase: GetAllLocationsUseCase,
@@ -36,6 +38,7 @@ class MapViewModel(
     private val accountRepository: AccountRepository? = null,
     private val userRepository: UserRepository? = null,
     private val snapshotCache: OfflineSnapshotCache? = null,
+    private val currentTimeMillis: () -> Long = { Clock.System.now().toEpochMilliseconds() },
 ) : ViewModel() {
 
     private val logger = Logger.withTag("MapViewModel")
@@ -48,7 +51,16 @@ class MapViewModel(
     )
     val uiState: StateFlow<MapUiState> = _uiState.asStateFlow()
 
+    private data class PoiSearchKey(val query: String, val city: String?)
+    private data class CachedPoiSearch(
+        val key: PoiSearchKey,
+        val result: ChinaPoiSearchResult,
+        val succeededAt: Long,
+    )
+
     private var poiSearchJob: Job? = null
+    private var activePoiSearchKey: PoiSearchKey? = null
+    private var lastSuccessfulPoiSearch: CachedPoiSearch? = null
 
     /**
      * What the filter sheet had chosen, as it was before the process died. Chosen filters came back
@@ -88,6 +100,7 @@ class MapViewModel(
         const val KEY_CATEGORIES = "map_categories"
         const val SEPARATOR = "\u001F"
         const val MAP_LOCATIONS_SNAPSHOT_KEY = "map_locations_snapshot"
+        internal const val POI_CACHE_TTL_MS = 5 * 60 * 1000L
     }
 
     init {
@@ -309,7 +322,7 @@ class MapViewModel(
         }
     }
 
-    fun searchPoi(query: String = _uiState.value.poiQuery) {
+    fun searchPoi(query: String = _uiState.value.poiQuery, city: String? = null) {
         val trimmed = query.trim()
         if (trimmed.isEmpty()) {
             clearPoiSearch()
@@ -327,7 +340,20 @@ class MapViewModel(
             }
             return
         }
+
+        val key = PoiSearchKey(trimmed, city?.trim()?.takeIf { it.isNotEmpty() })
+        if (poiSearchJob?.isActive == true && activePoiSearchKey == key) return
         poiSearchJob?.cancel()
+        activePoiSearchKey = key
+
+        val cached = lastSuccessfulPoiSearch?.takeIf {
+            it.key == key && (currentTimeMillis() - it.succeededAt) in 0..POI_CACHE_TTL_MS
+        }
+        if (cached != null) {
+            showPoiResult(query, cached.result)
+            return
+        }
+
         poiSearchJob = viewModelScope.launch {
             _uiState.update {
                 it.copy(
@@ -336,8 +362,9 @@ class MapViewModel(
                     poiSearchError = null,
                 )
             }
-            when (val result = repo.searchPoi(query = trimmed)) {
+            when (val result = repo.searchPoi(query = key.query, city = key.city)) {
                 is Either.Left -> {
+                    if (activePoiSearchKey != key) return@launch
                     logger.e { "POI search failed: ${result.value}" }
                     _uiState.update {
                         it.copy(
@@ -350,21 +377,31 @@ class MapViewModel(
                     }
                 }
                 is Either.Right -> {
-                    val data = result.value
-                    _uiState.update {
-                        it.copy(
-                            isSearchingPoi = false,
-                            poiResults = data.results,
-                            poiDegraded = data.degraded,
-                            poiDegradedMessage = if (data.degraded) {
-                                data.message?.takeIf { msg -> msg.isNotBlank() }
-                                    ?: ChinaPoiCategoryLabels.DEFAULT_DEGRADED_MESSAGE
-                            } else null,
-                            poiSearchError = null,
-                        )
-                    }
+                    if (activePoiSearchKey != key) return@launch
+                    lastSuccessfulPoiSearch = CachedPoiSearch(
+                        key = key,
+                        result = result.value,
+                        succeededAt = currentTimeMillis(),
+                    )
+                    showPoiResult(query, result.value)
                 }
             }
+        }
+    }
+
+    private fun showPoiResult(query: String, data: ChinaPoiSearchResult) {
+        _uiState.update {
+            it.copy(
+                poiQuery = query,
+                isSearchingPoi = false,
+                poiResults = data.results,
+                poiDegraded = data.degraded,
+                poiDegradedMessage = if (data.degraded) {
+                    data.message?.takeIf { msg -> msg.isNotBlank() }
+                        ?: ChinaPoiCategoryLabels.DEFAULT_DEGRADED_MESSAGE
+                } else null,
+                poiSearchError = null,
+            )
         }
     }
 

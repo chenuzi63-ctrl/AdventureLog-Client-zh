@@ -33,7 +33,7 @@ import app.cash.paging.LoadStateLoading
 import app.cash.paging.LoadStateNotLoading
 import app.cash.paging.compose.LazyPagingItems
 import app.cash.paging.compose.collectAsLazyPagingItems
-import app.cash.paging.compose.itemKey
+import com.desarrollodroide.adventurelog.feature.collections.model.sortedWith
 import com.desarrollodroide.adventurelog.core.model.CollectionExport
 import com.desarrollodroide.adventurelog.core.model.CollectionInvite
 import com.desarrollodroide.adventurelog.core.model.TripStatus
@@ -163,6 +163,7 @@ fun CollectionsScreen(
         CollectionsContent(
             pagingItems = pagingItems,
             searchQuery = searchQuery,
+            sortOptions = sortOptions,
             activeFilterCount = viewModel.activeFilterCount(),
             isRefreshing = isRefreshing,
             snackbarHostState = snackbarHostState,
@@ -259,6 +260,7 @@ fun CollectionsScreen(
 private fun CollectionsContent(
     pagingItems: LazyPagingItems<UltraSlimCollection>,
     searchQuery: String,
+    sortOptions: CollectionSortOptions = CollectionSortOptions(),
     activeFilterCount: Int,
     isRefreshing: Boolean,
     snackbarHostState: SnackbarHostState,
@@ -393,6 +395,7 @@ private fun CollectionsContent(
                     isRefreshing && pagingItems.itemCount > 0 -> {
                         CollectionsPagingList(
                             pagingItems = pagingItems,
+                            sortOptions = sortOptions,
                             onCollectionClick = onCollectionClick,
                             onEditCollection = onEditCollection,
                             onDeleteCollection = onDeleteCollection,
@@ -441,6 +444,7 @@ private fun CollectionsContent(
                             else -> {
                                 CollectionsPagingList(
                                     pagingItems = pagingItems,
+                                    sortOptions = sortOptions,
                                     onCollectionClick = onCollectionClick,
                                     onEditCollection = onEditCollection,
                                     onDeleteCollection = onDeleteCollection,
@@ -466,6 +470,7 @@ private fun CollectionsContent(
 @Composable
 private fun CollectionsPagingList(
     pagingItems: LazyPagingItems<UltraSlimCollection>,
+    sortOptions: CollectionSortOptions = CollectionSortOptions(),
     onCollectionClick: (String, String) -> Unit,
     onEditCollection: (UltraSlimCollection) -> Unit,
     onDeleteCollection: (UltraSlimCollection) -> Unit,
@@ -478,33 +483,29 @@ private fun CollectionsPagingList(
     busyLabel: String? = null,
     currentUserId: String? = null,
 ) {
+    // The repository loads all collections in one page, so this is a global, not per-page, sort.
+    val collections = pagingItems.itemSnapshotList.items.sortedWith(sortOptions)
     ContentColumn {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 120.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            items(
-                count = pagingItems.itemCount,
-                key = pagingItems.itemKey { it.id },
-            ) { index ->
-                val collection = pagingItems[index]
-                if (collection != null) {
-                    SlimCollectionItem(
-                        collection = collection,
-                        onClick = { onCollectionClick(collection.id, collection.name) },
-                        onEditCollection = { onEditCollection(collection) },
-                        onDeleteCollection = { onDeleteCollection(collection) },
-                        onShareCollection = { onShareCollection(collection) },
-                        onShareWithPeople = { onShareWithPeople(collection) },
-                        onDuplicateCollection = { onDuplicateCollection(collection) },
-                        onArchiveCollection = { onArchiveCollection(collection) },
-                        onDownloadPdf = { onDownloadPdf(collection) },
-                        onExportZip = { onExportZip(collection) },
-                        busyLabel = busyLabel,
-                        isOwner = ownedBy(collection.ownerId, currentUserId),
-                    )
-                }
+            items(collections, key = { it.id }) { collection ->
+                SlimCollectionItem(
+                    collection = collection,
+                    onClick = { onCollectionClick(collection.id, collection.name) },
+                    onEditCollection = { onEditCollection(collection) },
+                    onDeleteCollection = { onDeleteCollection(collection) },
+                    onShareCollection = { onShareCollection(collection) },
+                    onShareWithPeople = { onShareWithPeople(collection) },
+                    onDuplicateCollection = { onDuplicateCollection(collection) },
+                    onArchiveCollection = { onArchiveCollection(collection) },
+                    onDownloadPdf = { onDownloadPdf(collection) },
+                    onExportZip = { onExportZip(collection) },
+                    busyLabel = busyLabel,
+                    isOwner = ownedBy(collection.ownerId, currentUserId),
+                )
             }
 
             when (val append = pagingItems.loadState.append) {
