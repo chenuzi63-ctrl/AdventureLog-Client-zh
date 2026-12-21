@@ -211,8 +211,8 @@ class AdventureDetailViewModelTest {
         vm.shareLocation(PreviewData.locations.first())
         testScheduler.advanceUntilIdle()
 
-        // "Can't reach the server. Check your connection." here, "Can't reach the server. Check your connection." in the note and region use
+        // "无法连接服务器，请检查网络连接。" here, "无法连接服务器，请检查网络连接。" in the note and region use
         // cases: the same condition, worded three ways across the app.
-        assertEquals("Can't reach the server. Check your connection.", vm.attachmentMessage.value)
+        assertEquals("无法连接服务器，请检查网络连接。", vm.attachmentMessage.value)
     }
 }
