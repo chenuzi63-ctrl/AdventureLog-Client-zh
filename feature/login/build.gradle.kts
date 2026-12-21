@@ -24,7 +24,6 @@ kotlin {
             implementation(libs.androidx.lifecycle.viewmodelCompose)
             implementation(libs.androidx.lifecycle.runtimeCompose)
             implementation(libs.coil.compose)
-            implementation(libs.androidx.ui.tooling)
             // Custom Tabs: a provider sign-in runs in the system browser, never in a WebView.
             implementation(libs.androidx.browser)
         }
@@ -46,6 +45,10 @@ kotlin {
             implementation(libs.compose.ui.test.manifest)
         }
     }
+}
+
+dependencies {
+    debugImplementation(libs.androidx.ui.tooling)
 }
 
 android {

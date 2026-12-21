@@ -50,7 +50,13 @@
 -keep @kotlinx.serialization.Serializable class com.desarrollodroide.adventurelog.** { *; }
 -keep class com.adventurelog.china.contract.** { *; }
 -keep class com.desarrollodroide.adventurelog.core.model.** { *; }
--keep class com.desarrollodroide.adventurelog.core.network.** { *; }
+# Network DTOs are covered by the @Serializable keep rule above; preserve just the serializable
+# contracts here instead of retaining API clients and transport internals wholesale.
+-keep @kotlinx.serialization.Serializable class com.desarrollodroide.adventurelog.core.network.** { *; }
+-keepclassmembers class com.desarrollodroide.adventurelog.core.network.** {
+    static **$Companion Companion;
+    kotlinx.serialization.KSerializer serializer(...);
+}
 -keep class com.desarrollodroide.adventurelog.core.data.cache.OfflineSnapshot { *; }
 -keep class com.desarrollodroide.adventurelog.core.data.cache.OfflineSnapshot$** { *; }
 -keep class com.desarrollodroide.adventurelog.feature.locations.ui.screens.addEdit.data.** { *; }
@@ -114,10 +120,9 @@
 -keep class org.maplibre.geojson.** { *; }
 -dontwarn org.maplibre.**
 
-# --- Miuix 0.9.4 (UI, Preference, Blur, Squircle, Shader) & Compose ------------------------
-# Protect miuix-blur, miuix-squircle, AGSL RuntimeShader / RenderEffect interop, and core UI
+# --- Miuix 0.9.4 (UI, Preference, Squircle, Shader) & Compose -----------------------------
+# Protect miuix-squircle, AGSL RuntimeShader / RenderEffect interop, and core UI
 # components while still allowing R8 to tree-shake unused extended vector icons in miuix-icons.
--keep class top.yukonga.miuix.kmp.blur.** { *; }
 -keep class top.yukonga.miuix.kmp.squircle.** { *; }
 -keep class top.yukonga.miuix.kmp.shader.** { *; }
 -keep class top.yukonga.miuix.kmp.basic.** { *; }
