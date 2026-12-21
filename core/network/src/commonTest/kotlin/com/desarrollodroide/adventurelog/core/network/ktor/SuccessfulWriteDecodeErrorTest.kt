@@ -29,7 +29,10 @@ class SuccessfulWriteDecodeErrorTest {
         }) {
             install(ContentNegotiation) { json(apiJson) }
         }
-        val api = KtorCategoryApi(client) { SessionInfo("https://qa.test", "session-token") }
+        val api = KtorCategoryApi(
+            client,
+            sessionProvider = { SessionInfo("https://qa.test", "session-token") },
+        )
 
         val error = assertFailsWith<HttpException> {
             api.createCategory(name = "food", displayName = "Food", icon = null)
