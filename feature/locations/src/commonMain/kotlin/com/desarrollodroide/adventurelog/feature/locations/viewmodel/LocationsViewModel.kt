@@ -34,6 +34,7 @@ import com.desarrollodroide.adventurelog.feature.locations.model.TagCount
 import com.desarrollodroide.adventurelog.feature.locations.model.tagCounts
 import com.desarrollodroide.adventurelog.feature.locations.model.LocationSortField
 import com.desarrollodroide.adventurelog.feature.locations.model.VisitedFilter
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
@@ -48,8 +49,10 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import co.touchlab.kermit.Logger
+import kotlin.time.Clock
 
 private val logger = Logger.withTag("LocationsViewModel")
+private const val TAGS_CACHE_TTL_MS = 60_000L
 
 @OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
 class LocationsViewModel(
@@ -69,7 +72,8 @@ class LocationsViewModel(
     private val userRepository: UserRepository,
     /** The whole library in one call, for the one order the server cannot give: by country. */
     private val getAllLocationsUseCase: GetAllLocationsUseCase,
-    private val canGroupPlacesByCountryUseCase: CanGroupPlacesByCountryUseCase
+    private val canGroupPlacesByCountryUseCase: CanGroupPlacesByCountryUseCase,
+    private val currentTimeMillis: () -> Long = { Clock.System.now().toEpochMilliseconds() },
 ) : ViewModel() {
 
     /**
@@ -150,15 +154,28 @@ class LocationsViewModel(
         // The Filters sheet asks as it opens and its Tags page as it opens: the read already
         // under way answers both, where a new one would start the wait over.
         if (allLocationsJob?.isActive == true) return
+        val lastSuccess = lastAllLocationsSuccessAt
+        if (
+            _allLocations.value is Either.Right &&
+            lastSuccess != null &&
+            (currentTimeMillis() - lastSuccess) in 0..TAGS_CACHE_TTL_MS
+        ) {
+            return
+        }
         loadAllLocations()
     }
 
     private var allLocationsJob: Job? = null
+    private var lastAllLocationsSuccessAt: Long? = null
 
     /** Reads the library again, in place: what was shown stays until the new answer arrives. */
     private fun loadAllLocations() {
         allLocationsJob?.cancel()
-        allLocationsJob = viewModelScope.launch { _allLocations.value = getAllLocationsUseCase() }
+        allLocationsJob = viewModelScope.launch {
+            val result = getAllLocationsUseCase()
+            _allLocations.value = result
+            if (result is Either.Right) lastAllLocationsSuccessAt = currentTimeMillis()
+        }
     }
 
     private val _isRefreshing = MutableStateFlow(false)
@@ -374,16 +391,25 @@ class LocationsViewModel(
     }
 
     fun deleteAdventure(adventureId: String) {
+        if (_deleteState.value is DeleteState.Loading) return
+        _deleteState.value = DeleteState.Loading
         viewModelScope.launch {
-            _deleteState.value = DeleteState.Loading
-            when (val result = deleteLocationUseCase(adventureId)) {
-                is Either.Left -> {
-                    _deleteState.value = DeleteState.Error(result.value)
+            try {
+                when (val result = deleteLocationUseCase(adventureId)) {
+                    is Either.Left -> {
+                        _deleteState.value = DeleteState.Error(result.value)
+                    }
+                    is Either.Right -> {
+                        _deleteState.value = DeleteState.Success(adventureId)
+                        // The paging data will automatically refresh due to the repository updating the flow
+                    }
                 }
-                is Either.Right -> {
-                    _deleteState.value = DeleteState.Success(adventureId)
-                    // The paging data will automatically refresh due to the repository updating the flow
-                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _deleteState.value = DeleteState.Error(e.message ?: "删除地点失败，请稍后重试。")
+            } finally {
+                if (_deleteState.value is DeleteState.Loading) _deleteState.value = DeleteState.Idle
             }
         }
     }
@@ -404,7 +430,7 @@ class LocationsViewModel(
             _actionMessage.value = when (val result = duplicateLocationUseCase(location.id)) {
                 is Either.Left -> result.value
                 // The copy lands at the top of the list once the page reloads, named "Copy of ...".
-                is Either.Right -> "Duplicated as \"${result.value.name}\""
+                is Either.Right -> "已创建副本「${result.value.name}」"
             }
             _busyLocationId.value = null
             refresh()
@@ -427,7 +453,7 @@ class LocationsViewModel(
                     if (platformFiles.share(result.value, fileName)) {
                         null
                     } else {
-                        "Nothing on this device can share an image."
+                        "当前设备没有可分享图片的应用。"
                     }
                 }
             }
@@ -444,22 +470,33 @@ class LocationsViewModel(
     }
 
     fun createCategory(name: String, icon: String) {
+        if (_categoryOperationState.value is CategoryOperationState.Loading) return
+        _categoryOperationState.value = CategoryOperationState.Loading
         viewModelScope.launch {
-            _categoryOperationState.value = CategoryOperationState.Loading
-            
-            val internalName = name.lowercase().replace(" ", "_")
-            
-            when (val result = createCategoryUseCase(
-                name = internalName,
-                displayName = name,
-                icon = icon
-            )) {
-                is Either.Left -> {
-                    _categoryOperationState.value = CategoryOperationState.Error(result.value)
+            try {
+                val internalName = name.lowercase().replace(" ", "_")
+                when (val result = createCategoryUseCase(
+                    name = internalName,
+                    displayName = name,
+                    icon = icon
+                )) {
+                    is Either.Left -> {
+                        _categoryOperationState.value = CategoryOperationState.Error(result.value)
+                    }
+                    is Either.Right -> {
+                        _categoryOperationState.value = CategoryOperationState.Success
+                        loadCategories()
+                    }
                 }
-                is Either.Right -> {
-                    _categoryOperationState.value = CategoryOperationState.Success
-                    loadCategories()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _categoryOperationState.value = CategoryOperationState.Error(
+                    e.message ?: "创建分类失败，请稍后重试。"
+                )
+            } finally {
+                if (_categoryOperationState.value is CategoryOperationState.Loading) {
+                    _categoryOperationState.value = CategoryOperationState.Idle
                 }
             }
         }
@@ -489,21 +526,33 @@ class LocationsViewModel(
     }
 
     fun deleteCategory(categoryId: String) {
+        if (_categoryOperationState.value is CategoryOperationState.Loading) return
+        _categoryOperationState.value = CategoryOperationState.Loading
         viewModelScope.launch {
-            _categoryOperationState.value = CategoryOperationState.Loading
-            
-            when (val result = deleteCategoryUseCase(categoryId)) {
-                is Either.Left -> {
-                    _categoryOperationState.value = CategoryOperationState.Error(result.value)
+            try {
+                when (val result = deleteCategoryUseCase(categoryId)) {
+                    is Either.Left -> {
+                        _categoryOperationState.value = CategoryOperationState.Error(result.value)
+                    }
+                    is Either.Right -> {
+                        _categoryOperationState.value = CategoryOperationState.Success
+                        loadCategories()
+                    }
                 }
-                is Either.Right -> {
-                    _categoryOperationState.value = CategoryOperationState.Success
-                    loadCategories()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _categoryOperationState.value = CategoryOperationState.Error(
+                    e.message ?: "删除分类失败，请稍后重试。"
+                )
+            } finally {
+                if (_categoryOperationState.value is CategoryOperationState.Loading) {
+                    _categoryOperationState.value = CategoryOperationState.Idle
                 }
             }
         }
     }
-    
+
     fun clearCategoryOperationState() {
         _categoryOperationState.value = CategoryOperationState.Idle
     }

@@ -602,9 +602,14 @@ class LocationsViewModelTest {
             ready.tags
         )
 
-        // Opened again after a place got a new tag: the sheet reads the library again, and the
-        // tags it had stay on show meanwhile.
+        // Opening the sheet again inside the cooldown reuses the snapshot.
         vm.loadTags()
+        assertTrue(vm.tags.value is LocationsViewModel.TagsState.Ready)
+        testScheduler.advanceUntilIdle()
+        assertEquals(1, allCalls)
+
+        // An explicit refresh bypasses the cooldown and picks up tags added since the last read.
+        vm.refresh()
         assertTrue(vm.tags.value is LocationsViewModel.TagsState.Ready)
         testScheduler.advanceUntilIdle()
 

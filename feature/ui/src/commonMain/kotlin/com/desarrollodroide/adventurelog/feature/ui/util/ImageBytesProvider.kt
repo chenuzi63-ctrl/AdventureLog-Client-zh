@@ -3,7 +3,7 @@ package com.desarrollodroide.adventurelog.feature.ui.util
 import org.koin.core.scope.Scope
 
 interface ImageBytesProvider {
-    fun getImageBytes(uri: String): ByteArray?
+    suspend fun getImageBytes(uri: String): ByteArray?
     fun getFileName(uri: String): String
     suspend fun downloadImageFromUrl(url: String): ByteArray?
 }

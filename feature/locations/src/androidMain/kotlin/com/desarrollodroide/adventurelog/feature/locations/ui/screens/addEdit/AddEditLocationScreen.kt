@@ -375,7 +375,7 @@ fun AddEditLocationContent(
         snackbarHost = {
             FloatingBottomBarSnackbarHost(
                 state = resolvedSnackbarState,
-                bottomBarClearance = 0.dp,
+                bottomBarClearance = 16.dp,
             )
         },
     ) { paddingValues ->

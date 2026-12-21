@@ -49,6 +49,7 @@ import com.desarrollodroide.adventurelog.core.testing.CollectionsRepositoryStub
 import com.desarrollodroide.adventurelog.core.testing.LocationsRepositoryStub
 import com.desarrollodroide.adventurelog.core.testing.TransportationRepositoryStub
 import com.desarrollodroide.adventurelog.core.testing.testLocation
+import com.desarrollodroide.adventurelog.feature.collections.ui.components.CollectionTab
 import com.desarrollodroide.adventurelog.feature.collections.viewmodel.AddEditChecklistViewModel
 import com.desarrollodroide.adventurelog.feature.collections.viewmodel.CollectionDetailViewModel
 import com.desarrollodroide.adventurelog.feature.ui.util.PlatformFiles
@@ -475,6 +476,8 @@ class CollectionChinaFeaturesViewModelTest {
 
         vm.loadCollection("trip-1")
         advanceUntilIdle()
+        vm.onTabSelected(CollectionTab.BUDGET)
+        advanceUntilIdle()
 
         assertEquals(100_000L, vm.budgetState.value.effectiveSummary.totalBudgetCents)
         assertEquals(0L, vm.budgetState.value.effectiveSummary.totalSpentCents)
@@ -631,6 +634,8 @@ class CollectionChinaFeaturesViewModelTest {
         assertTrue(vm.weatherState.value.isDegraded)
         assertNotNull(vm.uiState.value.collection)
         assertNull(vm.uiState.value.errorMessage)
+        vm.onTabSelected(CollectionTab.BUDGET)
+        advanceUntilIdle()
         assertEquals(100_000L, vm.budgetState.value.effectiveSummary.totalBudgetCents)
     }
 
@@ -694,6 +699,8 @@ class CollectionChinaFeaturesViewModelTest {
 
         val vm = buildDetailViewModel(colRepo, chinaRepo, snapshotCache = cache)
         vm.loadCollection("trip-1")
+        advanceUntilIdle()
+        vm.onTabSelected(CollectionTab.BUDGET)
         advanceUntilIdle()
 
         // 1. 离线回退状态已标记，但不阻断行程、清单、预算与费用浏览

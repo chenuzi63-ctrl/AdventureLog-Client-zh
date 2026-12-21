@@ -48,7 +48,7 @@ class PlaceLocationSearchTest {
     @AfterTest fun after() = Dispatchers.resetMain()
 
     private object NoImages : ImageBytesProvider {
-        override fun getImageBytes(uri: String): ByteArray? = null
+        override suspend fun getImageBytes(uri: String): ByteArray? = null
         override fun getFileName(uri: String): String = uri
         override suspend fun downloadImageFromUrl(url: String): ByteArray? = null
     }
