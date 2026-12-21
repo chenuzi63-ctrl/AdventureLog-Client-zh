@@ -22,7 +22,12 @@ internal inline fun <reified T> Json.encodePatch(
     request: T,
     explicitFields: Map<String, JsonElement>,
 ): JsonObject {
-    val fields = encodeToJsonElement(request).jsonObject.toMutableMap()
+    // PATCH base DTOs follow POST sparsity even when the caller's Json has explicitNulls=true.
+    // Non-null JsonElement properties containing JsonNull still encode, so explicit clears survive.
+    val fields = Json(from = this) { explicitNulls = false }
+        .encodeToJsonElement(request)
+        .jsonObject
+        .toMutableMap()
     fields.putAll(explicitFields)
     return JsonObject(fields)
 }
