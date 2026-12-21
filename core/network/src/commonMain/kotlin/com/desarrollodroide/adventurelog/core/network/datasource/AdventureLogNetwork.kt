@@ -330,7 +330,7 @@ interface AdventureLogNetwork {
 
     suspend fun setCollectionArchived(collectionId: String, archived: Boolean): CollectionDTO
 
-    suspend fun getCollectionShareImage(collectionId: String, aspect: String): ByteArray
+    suspend fun getCollectionShareImage(collectionId: String, aspect: String, qr: Boolean? = null): ByteArray
 
     suspend fun exportCollectionPdf(collectionId: String): ByteArray
 

@@ -142,10 +142,16 @@ interface CollectionsRepository {
 
     suspend fun setArchived(collectionId: String, archived: Boolean): Either<ApiResponse, Collection>
 
-    /** [what] picks the file: a share card, a printable itinerary, or a full export. */
+    /**
+     * [what] picks the file: a share card, a printable itinerary, or a full export.
+     *
+     * [includeQr] only applies to a share card: true keeps the link QR code, false leaves it out,
+     * null lets the server decide from whether the collection is public.
+     */
     suspend fun exportCollection(
         collectionId: String,
-        what: CollectionExport
+        what: CollectionExport,
+        includeQr: Boolean? = null
     ): Either<ApiResponse, ByteArray>
 
     suspend fun getArchivedCollections(): Either<ApiResponse, List<UltraSlimCollection>>

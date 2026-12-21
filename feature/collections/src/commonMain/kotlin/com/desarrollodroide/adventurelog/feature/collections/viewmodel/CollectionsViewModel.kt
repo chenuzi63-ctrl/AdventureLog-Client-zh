@@ -202,7 +202,11 @@ class CollectionsViewModel(
      * share sheet: the phone has nowhere useful to put a file otherwise, and the server is on a
      * private network so a link would be no use to whoever receives it.
      */
-    fun exportCollection(collection: UltraSlimCollection, what: CollectionExport) {
+    fun exportCollection(
+        collection: UltraSlimCollection,
+        what: CollectionExport,
+        includeQr: Boolean? = null,
+    ) {
         val label = when (what) {
             CollectionExport.SHARE_CARD -> "Building the share image…"
             CollectionExport.PDF -> "Building the PDF…"
@@ -210,7 +214,7 @@ class CollectionsViewModel(
         }
 
         run(label) {
-            when (val result = exportCollectionUseCase(collection.id, what)) {
+            when (val result = exportCollectionUseCase(collection.id, what, includeQr)) {
                 is Either.Left -> result.value
                 is Either.Right -> {
                     val fileName = collection.name.toSafeFileName(extension = what.fileExtension)

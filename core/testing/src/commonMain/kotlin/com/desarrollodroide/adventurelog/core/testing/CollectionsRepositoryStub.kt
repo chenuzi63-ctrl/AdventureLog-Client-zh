@@ -122,7 +122,7 @@ abstract class CollectionsRepositoryStub : CollectionsRepository {
     override suspend fun deleteCollection(collectionId: String): Either<ApiResponse, Unit> = unused()
     override suspend fun duplicateCollection(collectionId: String): Either<ApiResponse, Collection> = unused()
     override suspend fun setArchived(collectionId: String, archived: Boolean): Either<ApiResponse, Collection> = unused()
-    override suspend fun exportCollection(collectionId: String, what: CollectionExport): Either<ApiResponse, ByteArray> = unused()
+    override suspend fun exportCollection(collectionId: String, what: CollectionExport, includeQr: Boolean?): Either<ApiResponse, ByteArray> = unused()
     override suspend fun getArchivedCollections(): Either<ApiResponse, List<UltraSlimCollection>> = unused()
     override suspend fun getSharedCollections(): Either<ApiResponse, List<UltraSlimCollection>> = unused()
     override suspend fun getInvites(): Either<ApiResponse, List<CollectionInvite>> = unused()

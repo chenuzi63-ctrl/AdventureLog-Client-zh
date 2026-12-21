@@ -255,8 +255,10 @@ internal class KtorCollectionApi(
         return response.decodeJsonOrThrow(json, "archive collection", logger)
     }
 
-    override suspend fun getShareImage(collectionId: String, aspect: String): ByteArray =
-        download("${sessionProvider().baseUrl}/api/collections/$collectionId/share-image/$aspect/", "share image")
+    override suspend fun getShareImage(collectionId: String, aspect: String, qr: Boolean?): ByteArray {
+        val query = qr?.let { "?qr=${if (it) 1 else 0}" }.orEmpty()
+        return download("${sessionProvider().baseUrl}/api/collections/$collectionId/share-image/$aspect/$query", "share image")
+    }
 
     override suspend fun exportPdf(collectionId: String): ByteArray =
         download("${sessionProvider().baseUrl}/api/collections/$collectionId/export-pdf/", "PDF")
