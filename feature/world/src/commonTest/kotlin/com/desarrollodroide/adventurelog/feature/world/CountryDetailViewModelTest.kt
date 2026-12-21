@@ -128,7 +128,7 @@ class CountryDetailViewModelTest {
         testScheduler.advanceUntilIdle()
 
         assertFalse(vm.uiState.value.regions.first { it.region.id == "ES-VC" }.visited)
-        assertEquals("Could not save that, try again later", vm.uiState.value.message)
+        assertEquals("保存失败，请稍后重试。", vm.uiState.value.message)
     }
 
     @Test

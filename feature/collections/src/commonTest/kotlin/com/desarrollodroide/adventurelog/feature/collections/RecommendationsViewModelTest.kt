@@ -190,7 +190,7 @@ class RecommendationsViewModelTest {
             second.search(anchor = 1.0 to 2.0)
             advanceUntilIdle()
             assertTrue(second.uiState.value.results.isEmpty())
-            assertEquals("Could not search there. The map search may be busy: try again, or somewhere else.", second.uiState.value.errorMessage)
+            assertEquals("搜索失败，地图服务可能繁忙，请稍后重试或更换位置。", second.uiState.value.errorMessage)
         }
 
     @Test

@@ -150,7 +150,7 @@ class AddEditChecklistViewModelTest {
         testScheduler.advanceUntilIdle()
 
         assertFalse(vm.state.value.saved)
-        assertEquals("Could not save that, try again later", vm.state.value.error)
+        assertEquals("保存失败，请稍后重试。", vm.state.value.error)
     }
 
     @Test
@@ -186,7 +186,7 @@ class AddEditChecklistViewModelTest {
         testScheduler.advanceUntilIdle()
 
         assertEquals("", vm.state.value.name)
-        assertEquals("Can't reach the server. Check your connection.", vm.state.value.loadError)
+        assertEquals("无法连接服务器，请检查网络连接。", vm.state.value.loadError)
     }
 
     private fun packing() = collectionWithChecklist(

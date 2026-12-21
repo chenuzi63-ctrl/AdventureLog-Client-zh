@@ -117,7 +117,7 @@ class AddEditNoteViewModelTest {
         testScheduler.advanceUntilIdle()
 
         assertFalse(vm.state.value.saved)
-        assertEquals("Can't reach the server. Check your connection.", vm.state.value.error)
+        assertEquals("无法连接服务器，请检查网络连接。", vm.state.value.error)
         assertEquals("Book the 6am slot", vm.state.value.content)
     }
 
@@ -145,7 +145,7 @@ class AddEditNoteViewModelTest {
         testScheduler.advanceUntilIdle()
 
         assertEquals("", vm.state.value.name)
-        assertEquals("Can't reach the server. Check your connection.", vm.state.value.loadError)
+        assertEquals("无法连接服务器，请检查网络连接。", vm.state.value.loadError)
     }
 
     // QA RL-09: Cancel left without asking. These decide whether it asks.

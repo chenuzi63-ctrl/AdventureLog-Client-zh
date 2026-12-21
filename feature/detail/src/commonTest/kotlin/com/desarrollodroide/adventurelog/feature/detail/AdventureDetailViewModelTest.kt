@@ -131,7 +131,7 @@ class AdventureDetailViewModelTest {
         vm.loadLocation(listCopy.id)
         testScheduler.advanceUntilIdle()
 
-        assertEquals(LocationState.Error("Can't reach the server. Check your connection."), vm.locationState.value)
+        assertEquals(LocationState.Error("无法连接服务器，请检查网络连接。"), vm.locationState.value)
         assertEquals(1, repo.serverReads)
     }
 

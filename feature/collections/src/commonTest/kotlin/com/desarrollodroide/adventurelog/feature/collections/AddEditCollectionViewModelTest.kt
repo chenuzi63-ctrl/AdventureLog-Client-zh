@@ -71,7 +71,7 @@ class AddEditCollectionViewModelTest {
         advanceUntilIdle()
         assertFalse(vm.uiState.value.isLoading)
         assertFalse(vm.uiState.value.isSaving)
-        assertEquals("Can't reach the server. Check your connection.", vm.uiState.value.errorMessage)
+        assertEquals("无法连接服务器，请检查网络连接。", vm.uiState.value.errorMessage)
     }
 
     @Test
