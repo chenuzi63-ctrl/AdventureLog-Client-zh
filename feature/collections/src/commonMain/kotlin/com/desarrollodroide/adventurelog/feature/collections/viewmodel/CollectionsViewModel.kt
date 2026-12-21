@@ -139,17 +139,18 @@ class CollectionsViewModel(
      * or changing a filter never starts another GET /api/collections/. Sorting is applied to the
      * loaded snapshot in the UI; the repository intentionally loads the whole collection in one page.
      */
-    private val unfilteredCollectionsPagingData = getCollectionsPagingUseCase()
-
-    val collectionsPagingData: Flow<PagingData<UltraSlimCollection>> = combine(
-        unfilteredCollectionsPagingData,
-        _searchQuery.debounce(300).distinctUntilChanged(),
-        _statusFilter
-    ) { pagingData, query, status ->
-        pagingData
-            .filter { query.isEmpty() || it.name.contains(query, ignoreCase = true) }
-            .filter { status == null || it.status == status }
-    }.cachedIn(viewModelScope)
+    val collectionsPagingData: Flow<PagingData<UltraSlimCollection>> by lazy(LazyThreadSafetyMode.NONE) {
+        val unfilteredPagingData = getCollectionsPagingUseCase()
+        combine(
+            unfilteredPagingData,
+            _searchQuery.debounce(300).distinctUntilChanged(),
+            _statusFilter
+        ) { pagingData, query, status ->
+            pagingData
+                .filter { query.isEmpty() || it.name.contains(query, ignoreCase = true) }
+                .filter { status == null || it.status == status }
+        }.cachedIn(viewModelScope)
+    }
 
     init {
         // The count comes from the shared collections flow, which nothing has filled if this is
