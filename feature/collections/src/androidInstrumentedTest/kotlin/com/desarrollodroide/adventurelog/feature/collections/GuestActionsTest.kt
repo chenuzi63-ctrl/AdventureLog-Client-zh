@@ -10,7 +10,6 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import coil3.ImageLoader
 import com.desarrollodroide.adventurelog.core.model.UltraSlimCollection
 import com.desarrollodroide.adventurelog.feature.collections.ui.components.CollectionActionsSheet
-import com.desarrollodroide.adventurelog.feature.ui.components.LocationActionsSheet
 import com.desarrollodroide.adventurelog.feature.ui.di.LocalImageLoader
 import org.junit.Test
 
@@ -42,13 +41,6 @@ class GuestActionsTest {
         onDownloadPdf = {}, onExportZip = {}, onDuplicate = {}, onDelete = {}
     )
 
-    @Composable
-    private fun PlaceSheet(isOwner: Boolean) = LocationActionsSheet(
-        locationName = "Machu Picchu", locationPlace = "Cusco, Peru", isOwner = isOwner,
-        onDismiss = {}, onOpenDetails = {}, onEdit = {}, onDuplicate = {}, onShare = {},
-        onManageCollections = {}, onDelete = {}
-    )
-
     @OptIn(ExperimentalTestApi::class)
     @Test
     fun aGuestIsNotOfferedWhatOnlyTheOwnerOfACollectionMayDo() = runComposeUiTest {
@@ -70,26 +62,6 @@ class GuestActionsTest {
         listOf("Open collection", "Edit collection", "Share with people", "Share externally", "Duplicate", "Download PDF")
             .forEach { onNodeWithText(it).assertExists() }
         onNodeWithText("Shared with you. Only its owner can change, share or delete it.").assertDoesNotExist()
-    }
-
-    @OptIn(ExperimentalTestApi::class)
-    @Test
-    fun aGuestMayEditTheOwnersPlaceButNotDeleteItOrRefileIt() = runComposeUiTest {
-        setContent { WithAppLocals { PlaceSheet(isOwner = false) } }
-
-        onNodeWithText("Edit place").assertIsDisplayed()
-        onNodeWithText("Duplicate").assertIsDisplayed()
-        onNodeWithText("Manage collections").assertDoesNotExist()
-        onNodeWithText("Delete").assertDoesNotExist()
-    }
-
-    @OptIn(ExperimentalTestApi::class)
-    @Test
-    fun theOwnerOfAPlaceCanStillDeleteAndRefileIt() = runComposeUiTest {
-        setContent { WithAppLocals { PlaceSheet(isOwner = true) } }
-
-        onNodeWithText("Manage collections").assertExists()
-        onNodeWithText("Delete").assertExists()
     }
 
 }

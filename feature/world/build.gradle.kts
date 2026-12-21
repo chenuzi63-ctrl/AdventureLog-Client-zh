@@ -29,7 +29,6 @@ kotlin {
             implementation(libs.androidx.lifecycle.runtimeCompose)
             implementation(libs.coil.compose)
             implementation(libs.coil.network.ktor)
-            implementation(libs.androidx.ui.tooling)
         }
     }
 }
@@ -44,6 +43,10 @@ kotlin {
             implementation(libs.compose.ui.test.manifest)
         }
     }
+}
+
+dependencies {
+    debugImplementation(libs.androidx.ui.tooling)
 }
 
 android {

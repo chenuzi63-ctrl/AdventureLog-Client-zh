@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Self-hosted AdventureLog servers may be reached over plain HTTP on a LAN or a private domain,
+     and users choose the server address at runtime, so cleartext stays permitted app-wide. HTTPS
+     continues to validate against the system trust store. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

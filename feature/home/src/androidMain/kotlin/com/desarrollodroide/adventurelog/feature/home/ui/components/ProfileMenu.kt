@@ -8,11 +8,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -20,7 +17,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -37,9 +33,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import coil3.compose.rememberAsyncImagePainter
 import com.desarrollodroide.adventurelog.core.model.UserDetails
+import com.desarrollodroide.adventurelog.feature.ui.components.TopLevelBottomSheet
 import com.desarrollodroide.adventurelog.feature.ui.icons.ChinaIcons
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.BasicComponentDefaults
@@ -47,23 +43,18 @@ import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
-import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.overlay.OverlayBottomSheet
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.squircle.squircleBackground
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import top.yukonga.miuix.kmp.utils.RemovePlatformDialogDefaultEffects
-import top.yukonga.miuix.kmp.utils.WindowNavigationEventScope
-import top.yukonga.miuix.kmp.utils.platformDialogProperties
 
 /**
- * 右上角个人中心头像入口与纯 Miuix 0.9.4 底部抽屉（`ChinaMiuixTheme` + `OverlayBottomSheet` + `Card` +
- * `ArrowPreference` / `BasicComponent` + `ChinaIcons`）。
+ * 右上角个人中心头像入口与纯 Miuix 0.9.4 底部抽屉（`WithShellMiuixTheme` + 公共 `TopLevelBottomSheet` +
+ * `Card` + `ArrowPreference` / `BasicComponent` + `ChinaIcons`）。
  *
- * 宿主壳层 `MainShell` 当前尚未切换至 Miuix `Scaffold`，因此点击头像时在独立透明全屏 `Dialog` 内挂起
- * Miuix `Scaffold`（携带 `MiuixPopupHost`）承载 `OverlayBottomSheet`，确保在任意页面内都具备完整的
- * HyperOS 弹性拉起、下滑关闭、背板调暗与系统返回手势体验。
+ * 抽屉由公共 [TopLevelBottomSheet] 承载：它自带的全屏透明 `Dialog` 宿主保证弹层与调光都位于主壳悬浮底栏
+ * 之上，并保持挂载直到 Miuix 的收起动画播完。点击条目不再立刻卸载宿主，而是先收起、播完动画再执行动作，
+ * 否则退出动画会被硬截断。
  */
 @Composable
 fun ProfileMenu(
@@ -76,15 +67,12 @@ fun ProfileMenu(
     onLogout: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var sheetHostMounted by remember { mutableStateOf(false) }
     var sheetOpen by remember { mutableStateOf(false) }
+    var pendingAction by remember { mutableStateOf<(() -> Unit)?>(null) }
 
     WithShellMiuixTheme {
         IconButton(
-            onClick = {
-                sheetHostMounted = true
-                sheetOpen = true
-            },
+            onClick = { sheetOpen = true },
             modifier = modifier,
             cornerRadius = 20.dp,
             minWidth = 40.dp,
@@ -99,55 +87,33 @@ fun ProfileMenu(
         }
     }
 
-    if (sheetHostMounted) {
-        fun closeAndRun(action: () -> Unit) {
-            sheetOpen = false
-            sheetHostMounted = false
-            action()
-        }
+    fun closeAndRun(action: () -> Unit) {
+        // Run it once the sheet has finished folding away, not while it is still on screen.
+        pendingAction = action
+        sheetOpen = false
+    }
 
-        Dialog(
+    WithShellMiuixTheme {
+        TopLevelBottomSheet(
+            show = sheetOpen,
+            title = "个人中心",
+            insideMargin = DpSize(16.dp, 0.dp),
             onDismissRequest = { sheetOpen = false },
-            properties = platformDialogProperties(),
+            onDismissFinished = {
+                val action = pendingAction
+                pendingAction = null
+                action?.invoke()
+            },
         ) {
-            RemovePlatformDialogDefaultEffects()
-            WindowNavigationEventScope {
-                WithShellMiuixTheme {
-                    Scaffold(
-                        modifier = Modifier.fillMaxSize(),
-                        containerColor = Color.Transparent,
-                        contentWindowInsets = WindowInsets(0, 0, 0, 0),
-                    ) {
-                        var showSheet by remember { mutableStateOf(false) }
-                        LaunchedEffect(sheetOpen) {
-                            showSheet = sheetOpen
-                        }
-
-                        OverlayBottomSheet(
-                            show = showSheet,
-                            title = "个人中心",
-                            insideMargin = DpSize(16.dp, 0.dp),
-                            onDismissRequest = { sheetOpen = false },
-                            onDismissFinished = {
-                                if (!sheetOpen) {
-                                    sheetHostMounted = false
-                                }
-                            },
-                            renderInRootScaffold = false,
-                        ) {
-                            ProfileSheetContent(
-                                user = user,
-                                userName = userName,
-                                serverUrl = serverUrl,
-                                onCalendar = { closeAndRun(onCalendar) },
-                                onUsers = { closeAndRun(onUsers) },
-                                onSettings = { closeAndRun(onSettings) },
-                                onLogout = { closeAndRun(onLogout) },
-                            )
-                        }
-                    }
-                }
-            }
+            ProfileSheetContent(
+                user = user,
+                userName = userName,
+                serverUrl = serverUrl,
+                onCalendar = { closeAndRun(onCalendar) },
+                onUsers = { closeAndRun(onUsers) },
+                onSettings = { closeAndRun(onSettings) },
+                onLogout = { closeAndRun(onLogout) },
+            )
         }
     }
 }
@@ -167,7 +133,6 @@ private fun ProfileSheetContent(
         modifier = Modifier
             .fillMaxWidth()
             .verticalScroll(rememberScrollState())
-            .navigationBarsPadding()
             .padding(top = 4.dp, bottom = 20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {

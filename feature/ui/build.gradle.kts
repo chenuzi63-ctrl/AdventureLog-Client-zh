@@ -22,7 +22,6 @@ kotlin {
             implementation(libs.androidx.lifecycle.runtimeCompose)
             implementation(libs.coil.compose)
             implementation(libs.coil.network.ktor)
-            implementation(libs.androidx.ui.tooling)
             // BackHandler, for the discard guard on forms.
             implementation(libs.androidx.activity.compose)
             // The app's map (AppMap) and its MapLibre backend.
@@ -35,13 +34,16 @@ kotlin {
             api(libs.miuix.preference)
             api(libs.miuix.icons)
             api(libs.miuix.squircle)
-            api(libs.miuix.blur)
         }
 
         commonTest.dependencies {
             implementation(libs.kotlin.test)
         }
     }
+}
+
+dependencies {
+    debugImplementation(libs.androidx.ui.tooling)
 }
 
 kotlin {

@@ -1,7 +1,5 @@
 package com.desarrollodroide.adventurelog.feature.settings
 
-import com.desarrollodroide.adventurelog.feature.settings.ui.components.IosPrivacyPolicy
-import com.desarrollodroide.adventurelog.feature.settings.ui.components.IosTermsOfUse
 import com.desarrollodroide.adventurelog.feature.settings.ui.components.PrivacyPolicy
 import com.desarrollodroide.adventurelog.feature.settings.ui.components.TermsOfUse
 import com.desarrollodroide.adventurelog.feature.settings.ui.components.plainText
@@ -17,20 +15,16 @@ class LegalTextsTest {
 
     private val terms = TermsOfUse.plainText()
     private val privacy = PrivacyPolicy.plainText()
-    private val iosTerms = IosTermsOfUse.plainText()
-    private val iosPrivacy = IosPrivacyPolicy.plainText()
 
     @Test
     fun `titles are localized to Simplified Chinese`() {
         assertEquals("使用条款", TermsOfUse.title)
         assertEquals("隐私政策", PrivacyPolicy.title)
-        assertEquals("使用条款", IosTermsOfUse.title)
-        assertEquals("隐私政策", IosPrivacyPolicy.title)
     }
 
     @Test
     fun `neither text names another app or leaves a placeholder`() {
-        listOf(terms, privacy, iosTerms, iosPrivacy).forEach { text ->
+        listOf(terms, privacy).forEach { text ->
             assertFalse("Shiori" in text, "不应出现其他应用名称")
             assertFalse("[Insert" in text || "Insert Date" in text, "不应遗留未替换占位符")
         }
@@ -45,46 +39,48 @@ class LegalTextsTest {
     }
 
     @Test
+    fun `the terms name the Chinese edition and keep the upstream credit`() {
+        assertTrue("旅迹" in terms)
+        assertTrue("中文发行版" in terms)
+        assertTrue("Antonio Corrales" in terms)
+    }
+
+    @Test
     fun `the policy names every service the app talks to`() {
-        listOf("AdventureLog 服务器", "高德地图", "Google Maps", "维基百科").forEach {
+        listOf("AdventureLog 服务器", "高德地图", "维基百科").forEach {
             assertTrue(it in privacy, it)
         }
-        assertTrue("生效日期：2026年12月7日。" in privacy)
+        assertTrue("生效日期：2026年12月21日。" in privacy)
     }
 
     @Test
-    fun `the Android policy names the map services MapLibre draws with`() {
-        listOf("高德地图", "OpenFreeMap", "OpenStreetMap", "OpenTopoMap", "Esri", "USGS").forEach {
+    fun `the policy names the map services MapLibre draws with`() {
+        listOf("MapLibre", "高德地图", "OpenFreeMap", "OpenStreetMap").forEach {
             assertTrue(it in privacy, it)
         }
-        assertFalse("OpenFreeMap" in iosPrivacy)
     }
 
     @Test
-    fun `both policies say a provider sign-in goes through the provider`() {
-        listOf(privacy, iosPrivacy).forEach {
-            assertTrue("你选择的第三方登录服务商" in it)
+    fun `the policy credits the components and the data it ships`() {
+        listOf("Miuix", "Apache License 2.0", "阿里云 DataV.GeoAtlas", "ODbL", "BSD-3-Clause").forEach {
+            assertTrue(it in privacy, it)
         }
     }
 
     @Test
-    fun `the iOS texts describe the iPhone app and not the Android one`() {
-        assertTrue("AdventureLog iOS 版" in iosTerms)
-        listOf("Android", "Google Maps", "存储权限").forEach { assertFalse(it in iosPrivacy, it) }
-        assertTrue("Apple 地图" in iosPrivacy)
-        assertTrue("仅限本机钥匙串" in iosPrivacy)
+    fun `the policy no longer names the overseas sources that were removed`() {
+        listOf("OpenTopoMap", "Esri", "USGS", "Google Maps", "Apple 地图", "iOS").forEach {
+            assertFalse(it in privacy, it)
+        }
     }
 
     @Test
-    fun `the iOS policy names what the iPhone app now does`() {
-        assertTrue("维基百科" in iosPrivacy)
-        assertTrue("相机 - 仅在你主动选择为地点拍摄照片时使用" in iosPrivacy)
-        assertFalse("不申请任何权限" in iosPrivacy)
+    fun `the policy says a provider sign-in goes through the provider`() {
+        assertTrue("你选择的第三方登录服务商" in privacy)
     }
 
     @Test
-    fun `the Android policy names the permission a server on the local network needs`() {
+    fun `the policy names the permission a server on the local network needs`() {
         assertTrue("附近设备" in privacy)
-        assertFalse("附近设备" in iosPrivacy)
     }
 }

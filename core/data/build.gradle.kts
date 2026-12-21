@@ -10,8 +10,8 @@ kotlin {
             implementation(projects.core.model)
             api(projects.core.network)
             api(libs.kotlinx.serialization.json)
-            implementation("com.russhwolf:multiplatform-settings:1.3.0")
-            implementation("com.russhwolf:multiplatform-settings-no-arg:1.3.0")
+            implementation(libs.multiplatform.settings)
+            implementation(libs.multiplatform.settings.no.arg)
             implementation(libs.multiplatform.paging.common)
         }
 
@@ -19,7 +19,7 @@ kotlin {
             implementation(projects.core.testing)
             implementation(libs.kotlin.test)
             implementation(libs.kotlinx.coroutines.test)
-            implementation("com.russhwolf:multiplatform-settings-test:1.3.0")
+            implementation(libs.multiplatform.settings.test)
         }
     }
 }

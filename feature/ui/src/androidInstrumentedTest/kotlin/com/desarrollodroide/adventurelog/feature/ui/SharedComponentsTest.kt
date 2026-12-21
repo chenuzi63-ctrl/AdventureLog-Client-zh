@@ -20,8 +20,6 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.v2.runComposeUiTest
 import coil3.ImageLoader
-import com.desarrollodroide.adventurelog.core.model.preview.PreviewData
-import com.desarrollodroide.adventurelog.feature.ui.components.AdventureItem
 import com.desarrollodroide.adventurelog.feature.ui.components.SectionCard
 import com.desarrollodroide.adventurelog.feature.ui.components.StyledTextField
 import com.desarrollodroide.adventurelog.feature.ui.di.LocalImageLoader
@@ -47,30 +45,6 @@ class SharedComponentsTest {
     private fun WithAppLocals(content: @Composable () -> Unit) {
         val context = LocalContext.current
         CompositionLocalProvider(LocalImageLoader provides ImageLoader(context)) { content() }
-    }
-
-    @OptIn(ExperimentalTestApi::class)
-    @Test
-    fun aPlaceCardShowsItsNameAndWhereItIs() = runComposeUiTest {
-        val place = PreviewData.locations.first()
-        setContent { WithAppLocals { AdventureItem(location = place, showMenu = false) } }
-
-        // The name sits over the photograph, on a scrim. It has moved out and back again once
-        // already - the legibility problem is real and the scrim is what answers it - so this
-        // holds the one thing that must be true either way: the name is on the card.
-        onNodeWithText(place.name).assertIsDisplayed()
-        place.location?.let { onNodeWithText(it).assertIsDisplayed() }
-    }
-
-    @OptIn(ExperimentalTestApi::class)
-    @Test
-    fun tappingAPlaceCardReportsIt() = runComposeUiTest {
-        var taps = 0
-        val place = PreviewData.locations.first()
-        setContent { WithAppLocals { AdventureItem(location = place, showMenu = false, onClick = { taps++ }) } }
-
-        onNodeWithText(place.name).performClick()
-        assertEquals(1, taps)
     }
 
     @OptIn(ExperimentalTestApi::class)

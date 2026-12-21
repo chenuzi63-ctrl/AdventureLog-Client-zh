@@ -1,8 +1,10 @@
 package com.desarrollodroide.adventurelog.feature.ui.theme
 
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import com.desarrollodroide.adventurelog.core.constants.ThemeMode
 import top.yukonga.miuix.kmp.theme.ColorSchemeMode
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -78,4 +80,31 @@ fun ChinaMiuixTheme(
         textStyles = textStyles,
         content = content,
     )
+}
+
+/**
+ * 在没有安装 Miuix 主题的宿主里补一层 [ChinaMiuixTheme]（按 [dark] 取明暗），已经安装时原样透传。
+ *
+ * 顶层弹层宿主（[com.desarrollodroide.adventurelog.feature.ui.components.TopLevelBottomSheet] /
+ * [com.desarrollodroide.adventurelog.feature.ui.components.TopLevelDialog]）会被 App 根、地图浮层等
+ * 没有 Miuix 主题的地方调用；Miuix 组件在没有主题时只读默认浅色值，暗色下会与页面脱节。
+ */
+@Composable
+fun WithMiuixThemeFallback(dark: Boolean, content: @Composable () -> Unit) {
+    if (MiuixTheme.colorSchemeMode != null) {
+        content()
+    } else {
+        ChinaMiuixTheme(
+            colorSchemeMode = if (dark) ColorSchemeMode.Dark else ColorSchemeMode.Light,
+            content = content,
+        )
+    }
+}
+
+/**
+ * [WithMiuixThemeFallback] 的默认重载：明暗跟随应用当前的 Material 主题（只读取其背景亮度，不渲染任何 M3 组件）。
+ */
+@Composable
+fun WithMiuixThemeFallback(content: @Composable () -> Unit) {
+    WithMiuixThemeFallback(dark = MaterialTheme.colorScheme.background.luminance() < 0.5f, content = content)
 }

@@ -1,22 +1,20 @@
 package com.desarrollodroide.adventurelog.feature.ui.map.maplibre
 
-import android.Manifest
-import android.content.pm.PackageManager
 import android.view.ViewGroup
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Place
-import androidx.compose.material.icons.filled.Remove
-import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -39,18 +37,21 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
-import androidx.core.content.ContextCompat
+import com.desarrollodroide.adventurelog.feature.ui.icons.ChinaIcons
 import com.desarrollodroide.adventurelog.feature.ui.map.AppMapCamera
 import com.desarrollodroide.adventurelog.feature.ui.map.AppMapSpec
 import com.desarrollodroide.adventurelog.feature.ui.map.GeoBounds
 import com.desarrollodroide.adventurelog.feature.ui.map.GeoPoint
 import com.desarrollodroide.adventurelog.feature.ui.map.MapMarker
+import com.desarrollodroide.adventurelog.feature.ui.theme.WithMiuixThemeFallback
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.filter
@@ -78,9 +79,7 @@ import org.maplibre.compose.expressions.value.SymbolAnchor
 import org.maplibre.compose.interaction.ClickResult
 import org.maplibre.compose.interaction.MapInteractions
 import org.maplibre.compose.layers.LineLayer
-import org.maplibre.compose.layers.LocationIndicatorLayer
 import org.maplibre.compose.layers.SymbolLayer
-import org.maplibre.compose.location.rememberLocationState
 import org.maplibre.compose.map.LocalMapState
 import org.maplibre.compose.map.MapState
 import org.maplibre.compose.map.MapUiOptions
@@ -99,11 +98,25 @@ import org.maplibre.spatialk.geojson.FeatureCollection
 import org.maplibre.spatialk.geojson.LineString
 import org.maplibre.spatialk.geojson.Point
 import org.maplibre.spatialk.geojson.Position
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.CardDefaults
+import top.yukonga.miuix.kmp.basic.Icon as MiuixIcon
+import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.basic.Text as MiuixText
+import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import kotlin.math.min
 import kotlin.time.Duration.Companion.seconds
 
 /** How long the attribution stays open before folding: the OSMF guidelines' five seconds. */
 private val AttributionOpenFor = 5.seconds
+
+/** 高德底图失败或超时后，一键切换到的兜底底图编码（OpenFreeMap 矢量图）。 */
+private const val FallbackBasemapCode = "openfreemap-liberty"
+
+/** 底图迟迟不出图多久之后给出降级提示。 */
+private val StyleLoadGrace = 12.seconds
 
 /**
  * The MapLibre engine behind [com.desarrollodroide.adventurelog.feature.ui.map.AppMap]: the
@@ -120,9 +133,14 @@ internal fun MapLibreMap(spec: AppMapSpec, modifier: Modifier) {
 
     val colors = MaterialTheme.colorScheme
     val dark = colors.background.luminance() < 0.5f
-    val useGcj02 = remember(spec.basemapCode) { usesGcj02(spec.basemapCode) }
-    val baseStyle = remember(spec.basemapCode, dark) {
-        when (val basemap = basemapFor(spec.basemapCode, dark)) {
+    // 高德底图加载失败或迟迟不出图时，用户可以一键切到 OpenFreeMap 兜底（只影响本次地图实例）。
+    var useFallbackBasemap by remember { mutableStateOf(false) }
+    var styleTrouble by remember { mutableStateOf(false) }
+    var fallbackHintDismissed by remember { mutableStateOf(false) }
+    val effectiveBasemapCode = if (useFallbackBasemap) FallbackBasemapCode else spec.basemapCode
+    val useGcj02 = remember(effectiveBasemapCode) { usesGcj02(effectiveBasemapCode) }
+    val baseStyle = remember(effectiveBasemapCode, dark) {
+        when (val basemap = basemapFor(effectiveBasemapCode, dark)) {
             is Basemap.StyleUrl -> BaseStyle.Uri(basemap.url)
             is Basemap.Raster -> BaseStyle.Json(basemap.toStyleJson())
         }
@@ -242,9 +260,8 @@ internal fun MapLibreMap(spec: AppMapSpec, modifier: Modifier) {
             )
         }
 
-        if (spec.myLocation && hasLocationPermission(context)) {
-            LocationIndicatorLayer(id = "app-location", locationState = rememberLocationState())
-        }
+        // 蓝点：定位权限一旦开启，MapLibre 的 LocationIndicatorLayer 会直接画出未经 GCJ-02 纠偏的
+        // WGS-84 坐标，在高德底图上会漂移 300–500 米。这里不画蓝点，等接入纠偏后再开。
     }
 
     // Every pin look goes into the style before its points do; a new style (theme, basemap) starts
@@ -262,6 +279,21 @@ internal fun MapLibreMap(spec: AppMapSpec, modifier: Modifier) {
         mapState.style.images.setAll(prepared)
         readyPins = readyPins + prepared.keys
     }
+
+    // 高德底图失败（样式报错）或超时不出图：给一条轻量提示，支持一键切到 OpenFreeMap，避免纯色白屏。
+    LaunchedEffect(mapState, effectiveBasemapCode) {
+        styleTrouble = false
+        fallbackHintDismissed = false
+        snapshotFlow { mapState.style.loadState }
+            .filter { it is StyleLoadState.Failed }
+            .collect { styleTrouble = true }
+    }
+    LaunchedEffect(mapState, effectiveBasemapCode) {
+        delay(StyleLoadGrace)
+        if (mapState.style.loadState != StyleLoadState.Ready) styleTrouble = true
+    }
+    val showFallbackHint = styleTrouble && !useFallbackBasemap && !fallbackHintDismissed &&
+        usesGcj02(spec.basemapCode)
 
     // Cluster bubbles carry a count nobody knows in advance: drawn when the map asks for one.
     // Clusters only change as the camera moves, so a late image is drawn on the next frame.
@@ -344,13 +376,26 @@ internal fun MapLibreMap(spec: AppMapSpec, modifier: Modifier) {
                         .padding(bottom = 52.dp),
                 )
             }
+            if (showFallbackHint) {
+                WithMiuixThemeFallback(dark = dark) {
+                    MapStyleFallbackHint(
+                        onSwitch = { useFallbackBasemap = true },
+                        onDismiss = { fallbackHintDismissed = true },
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .padding(horizontal = 16.dp, vertical = 56.dp),
+                    )
+                }
+            }
             if (spec.zoomControls) {
-                ZoomButtons(
-                    onZoomIn = { scope.launch { mapState.animateCamera(CameraUpdate(zoom = mapState.cameraPosition.zoom + 1.0)) } },
-                    onZoomOut = { scope.launch { mapState.animateCamera(CameraUpdate(zoom = mapState.cameraPosition.zoom - 1.0)) } },
-                    // Mid-height: the bottom corners hold the logo and the attribution.
-                    modifier = Modifier.align(Alignment.CenterEnd).padding(12.dp),
-                )
+                WithMiuixThemeFallback(dark = dark) {
+                    ZoomButtons(
+                        onZoomIn = { scope.launch { mapState.animateCamera(CameraUpdate(zoom = mapState.cameraPosition.zoom + 1.0)) } },
+                        onZoomOut = { scope.launch { mapState.animateCamera(CameraUpdate(zoom = mapState.cameraPosition.zoom - 1.0)) } },
+                        // Mid-height: the bottom corners hold the logo and the attribution.
+                        modifier = Modifier.align(Alignment.CenterEnd).padding(12.dp),
+                    )
+                }
             }
         },
     )
@@ -499,18 +544,79 @@ private fun MarkerLabel(marker: MapMarker, modifier: Modifier = Modifier) {
     }
 }
 
+/** 缩放按钮（纯 Miuix 0.9.4，44dp 热区）。 */
 @Composable
 private fun ZoomButtons(onZoomIn: () -> Unit, onZoomOut: () -> Unit, modifier: Modifier = Modifier) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        FilledTonalIconButton(onClick = onZoomIn) { Icon(Icons.Filled.Add, contentDescription = "放大") }
-        FilledTonalIconButton(onClick = onZoomOut) { Icon(Icons.Filled.Remove, contentDescription = "缩小") }
+        MapZoomButton(icon = ChinaIcons.Add, description = "放大", onClick = onZoomIn)
+        MapZoomButton(icon = ChinaIcons.Minus, description = "缩小", onClick = onZoomOut)
     }
 }
 
-private fun hasLocationPermission(context: android.content.Context): Boolean =
-    listOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION).any {
-        ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED
+@Composable
+private fun MapZoomButton(icon: ImageVector, description: String, onClick: () -> Unit) {
+    val colors = MiuixTheme.colorScheme
+    IconButton(
+        onClick = onClick,
+        backgroundColor = colors.surfaceContainer.copy(alpha = 0.96f),
+        cornerRadius = 14.dp,
+        minWidth = 44.dp,
+        minHeight = 44.dp,
+    ) {
+        MiuixIcon(
+            imageVector = icon,
+            contentDescription = description,
+            tint = colors.onSurfaceContainer,
+            modifier = Modifier.size(22.dp),
+        )
     }
+}
+
+/** 底图加载失败或超时时的轻量提示条：一键切到 OpenFreeMap 兜底。 */
+@Composable
+private fun MapStyleFallbackHint(
+    onSwitch: () -> Unit,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = MiuixTheme.colorScheme
+    Card(
+        modifier = modifier,
+        cornerRadius = 16.dp,
+        insideMargin = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+        colors = CardDefaults.defaultColors(color = colors.surfaceContainer),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                MiuixText(
+                    text = "底图未能加载",
+                    style = MiuixTheme.textStyles.body2,
+                    fontWeight = FontWeight.Medium,
+                    color = colors.onSurfaceContainer,
+                )
+                MiuixText(
+                    text = "高德底图暂时不可用，可切换到 OpenFreeMap。",
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = colors.onSurfaceVariantSummary,
+                )
+            }
+            TextButton(
+                text = "切换",
+                onClick = onSwitch,
+                colors = ButtonDefaults.textButtonColorsPrimary(),
+            )
+            TextButton(
+                text = "忽略",
+                onClick = onDismiss,
+                colors = ButtonDefaults.textButtonColors(),
+            )
+        }
+    }
+}
 
 private fun GeoPoint.toPosition() = Position(longitude = longitude, latitude = latitude)
 

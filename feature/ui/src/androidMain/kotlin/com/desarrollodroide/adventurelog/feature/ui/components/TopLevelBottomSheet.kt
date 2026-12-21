@@ -41,6 +41,8 @@ fun TopLevelBottomSheet(
     startAction: @Composable (() -> Unit)? = null,
     endAction: @Composable (() -> Unit)? = null,
     insideMargin: DpSize = BottomSheetDefaults.insideMargin,
+    /** Called once the Miuix dismiss animation has finished and before the host unmounts. */
+    onDismissFinished: (() -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
     var hostMounted by remember { mutableStateOf(show) }
@@ -80,6 +82,7 @@ fun TopLevelBottomSheet(
                     endAction = endAction,
                     onDismissRequest = onDismissRequest,
                     onDismissFinished = {
+                        onDismissFinished?.invoke()
                         if (!show) {
                             hostMounted = false
                         }
