@@ -383,7 +383,7 @@ class LocationsViewModelTest {
         vm.shareLocation(place)
         testScheduler.advanceUntilIdle()
 
-        assertEquals("Nothing on this device can share an image.", vm.actionMessage.value)
+        assertEquals("当前设备没有可分享图片的应用。", vm.actionMessage.value)
     }
 
     @Test
@@ -438,7 +438,7 @@ class LocationsViewModelTest {
         vm.duplicateLocation(place)
         testScheduler.advanceUntilIdle()
 
-        assertEquals("Duplicated as \"Copy of Prado\"", vm.actionMessage.value)
+        assertEquals("已创建副本「Copy of Prado」", vm.actionMessage.value)
         assertNull(vm.busyLocationId.value)
     }
 
