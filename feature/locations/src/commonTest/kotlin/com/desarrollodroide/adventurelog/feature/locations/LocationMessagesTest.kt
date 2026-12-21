@@ -25,6 +25,18 @@ class LocationMessagesTest {
             localizeLocationMessage("Your places could not be loaded. Please try again."),
         )
         assertEquals(
+            "删除失败，请稍后重试。",
+            localizeLocationMessage("Failed to delete location. Please try again."),
+        )
+        assertEquals(
+            "删除失败（HTTP 500），请稍后重试。",
+            localizeLocationMessage("Failed to delete location with HTTP 500"),
+        )
+        assertEquals(
+            "该地点属于其他用户，你无法删除。",
+            localizeLocationMessage("That place belongs to someone else, so it cannot be deleted from here."),
+        )
+        assertEquals(
             "当前设备不支持分享图片。",
             localizeLocationMessage("Nothing on this device can share an image."),
         )

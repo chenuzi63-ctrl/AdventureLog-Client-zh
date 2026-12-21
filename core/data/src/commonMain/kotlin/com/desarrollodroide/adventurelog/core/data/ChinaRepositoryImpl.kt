@@ -379,7 +379,7 @@ class ChinaRepositoryImpl(
     }
 
     private fun ApiResponse.isDegradableToCache(): Boolean =
-        this == ApiResponse.IOException || this == ApiResponse.HttpError
+        this == ApiResponse.IOException || this is ApiResponse.HttpError
 
     companion object {
         const val HOME_DASHBOARD_KEY: String = "home_dashboard"

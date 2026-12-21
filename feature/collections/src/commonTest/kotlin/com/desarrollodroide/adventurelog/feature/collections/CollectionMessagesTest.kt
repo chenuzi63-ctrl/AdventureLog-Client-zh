@@ -19,6 +19,18 @@ class CollectionMessagesTest {
             "保存行程失败，请稍后重试。",
             localizeCollectionMessage("Failed to save collection"),
         )
+        assertEquals(
+            "删除失败，请稍后重试。",
+            localizeCollectionMessage("Failed to delete collection. Please try again."),
+        )
+        assertEquals(
+            "删除失败（HTTP 500），请稍后重试。",
+            localizeCollectionMessage("Failed to delete location with HTTP 500"),
+        )
+        assertEquals(
+            "该行程属于其他用户，只有所有者可以删除。",
+            localizeCollectionMessage("That collection belongs to someone else, so only its owner can delete it."),
+        )
     }
 
     @Test

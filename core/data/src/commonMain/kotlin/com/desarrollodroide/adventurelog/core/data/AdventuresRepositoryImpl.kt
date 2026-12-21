@@ -98,15 +98,12 @@ class AdventuresRepositoryImpl(
             Either.Right(adventures)
         } catch (e: HttpException) {
             logger.e { "HTTP Error during getAdventures: ${e.code}" }
-            when (e.code) {
-                401 -> Either.Left(ApiResponse.InvalidCredentials)
-                403 -> Either.Left(ApiResponse.Forbidden)
-                else -> Either.Left(ApiResponse.HttpError)
-            }
+            Either.Left(e.toApiResponse())
         } catch (e: IOException) {
             logger.e { "IO Error during getAdventures: ${e.message}" }
             Either.Left(ApiResponse.IOException)
         } catch (e: Exception) {
+            if (e is CancellationException) throw e
             logger.e { "Unexpected error during getAdventures: ${e.message}" }
             Either.Left(ApiResponse.HttpError)
         }
@@ -118,11 +115,7 @@ class AdventuresRepositoryImpl(
             Either.Right(adventures)
         } catch (e: HttpException) {
             logger.e { "HTTP Error during getAllAdventuresForMap: ${e.code}" }
-            when (e.code) {
-                401 -> Either.Left(ApiResponse.InvalidCredentials)
-                403 -> Either.Left(ApiResponse.Forbidden)
-                else -> Either.Left(ApiResponse.HttpError)
-            }
+            Either.Left(e.toApiResponse())
         } catch (e: IOException) {
             logger.e { "IO Error during getAllAdventuresForMap: ${e.message}" }
             Either.Left(ApiResponse.IOException)
@@ -130,6 +123,7 @@ class AdventuresRepositoryImpl(
             // A read replaced by a newer one: not a failure, and the newer one answers.
             throw e
         } catch (e: Exception) {
+            if (e is CancellationException) throw e
             logger.e { "Unexpected error during getAllAdventuresForMap: ${e.message}" }
             Either.Left(ApiResponse.HttpError)
         }
@@ -157,15 +151,12 @@ class AdventuresRepositoryImpl(
             Either.Right(location)
         } catch (e: HttpException) {
             logger.e { "HTTP Error during getLocation: ${e.code}" }
-            when (e.code) {
-                401 -> Either.Left(ApiResponse.InvalidCredentials)
-                403 -> Either.Left(ApiResponse.Forbidden)
-                else -> Either.Left(ApiResponse.HttpError)
-            }
+            Either.Left(e.toApiResponse())
         } catch (e: IOException) {
             logger.e { "IO Error during getLocation: ${e.message}" }
             Either.Left(ApiResponse.IOException)
         } catch (e: Exception) {
+            if (e is CancellationException) throw e
             logger.e { "Unexpected error during getLocation: ${e.message}" }
             Either.Left(ApiResponse.HttpError)
         }
@@ -211,15 +202,12 @@ class AdventuresRepositoryImpl(
             Either.Right(adventure)
         } catch (e: HttpException) {
             logger.e { "HTTP Error during createAdventure: ${e.code}" }
-            when (e.code) {
-                401 -> Either.Left(ApiResponse.InvalidCredentials)
-                403 -> Either.Left(ApiResponse.Forbidden)
-                else -> Either.Left(ApiResponse.HttpError)
-            }
+            Either.Left(e.toApiResponse())
         } catch (e: IOException) {
             logger.e { "IO Error during createAdventure: ${e.message}" }
             Either.Left(ApiResponse.IOException)
         } catch (e: Exception) {
+            if (e is CancellationException) throw e
             logger.e { "Unexpected error during createAdventure: ${e.message}" }
             Either.Left(ApiResponse.HttpError)
         }
@@ -240,15 +228,12 @@ class AdventuresRepositoryImpl(
             )
         } catch (e: HttpException) {
             logger.e { "HTTP Error during getRecommendations: ${e.code}" }
-            when (e.code) {
-                401 -> Either.Left(ApiResponse.InvalidCredentials)
-                403 -> Either.Left(ApiResponse.Forbidden)
-                else -> Either.Left(ApiResponse.HttpError)
-            }
+            Either.Left(e.toApiResponse())
         } catch (e: IOException) {
             logger.e { "IO Error during getRecommendations: ${e.message}" }
             Either.Left(ApiResponse.IOException)
         } catch (e: Exception) {
+            if (e is CancellationException) throw e
             logger.e { "Unexpected error during getRecommendations: ${e.message}" }
             Either.Left(ApiResponse.HttpError)
         }
@@ -260,15 +245,12 @@ class AdventuresRepositoryImpl(
             Either.Right(adventures)
         } catch (e: HttpException) {
             logger.e { "HTTP Error during refreshAdventures: ${e.code}" }
-            when (e.code) {
-                401 -> Either.Left(ApiResponse.InvalidCredentials)
-                403 -> Either.Left(ApiResponse.Forbidden)
-                else -> Either.Left(ApiResponse.HttpError)
-            }
+            Either.Left(e.toApiResponse())
         } catch (e: IOException) {
             logger.e { "IO Error during refreshAdventures: ${e.message}" }
             Either.Left(ApiResponse.IOException)
         } catch (e: Exception) {
+            if (e is CancellationException) throw e
             logger.e { "Unexpected error during refreshAdventures: ${e.message}" }
             Either.Left(ApiResponse.HttpError)
         }
@@ -294,14 +276,11 @@ class AdventuresRepositoryImpl(
     private inline fun <T> call(block: () -> T): Either<ApiResponse, T> = try {
         Either.Right(block())
     } catch (e: HttpException) {
-        when (e.code) {
-            401 -> Either.Left(ApiResponse.InvalidCredentials)
-            403 -> Either.Left(ApiResponse.Forbidden)
-            else -> Either.Left(ApiResponse.HttpError)
-        }
+        Either.Left(e.toApiResponse())
     } catch (e: IOException) {
         Either.Left(ApiResponse.IOException)
     } catch (e: Exception) {
+        if (e is CancellationException) throw e
         Either.Left(ApiResponse.HttpError)
     }
 
@@ -320,15 +299,12 @@ class AdventuresRepositoryImpl(
             Either.Right(Unit)
         } catch (e: HttpException) {
             logger.e { "HTTP Error during deleteAdventure: ${e.code}" }
-            when (e.code) {
-                401 -> Either.Left(ApiResponse.InvalidCredentials)
-                403 -> Either.Left(ApiResponse.Forbidden)
-                else -> Either.Left(ApiResponse.HttpError)
-            }
+            Either.Left(e.toApiResponse())
         } catch (e: IOException) {
             logger.e { "IO Error during deleteAdventure: ${e.message}" }
             Either.Left(ApiResponse.IOException)
         } catch (e: Exception) {
+            if (e is CancellationException) throw e
             logger.e { "Unexpected error during deleteAdventure: ${e.message}" }
             Either.Left(ApiResponse.HttpError)
         }
@@ -383,15 +359,12 @@ class AdventuresRepositoryImpl(
             Either.Right(adventure)
         } catch (e: HttpException) {
             logger.e { "HTTP Error during updateAdventure: ${e.code}" }
-            when (e.code) {
-                401 -> Either.Left(ApiResponse.InvalidCredentials)
-                403 -> Either.Left(ApiResponse.Forbidden)
-                else -> Either.Left(ApiResponse.HttpError)
-            }
+            Either.Left(e.toApiResponse())
         } catch (e: IOException) {
             logger.e { "IO Error during updateAdventure: ${e.message}" }
             Either.Left(ApiResponse.IOException)
         } catch (e: Exception) {
+            if (e is CancellationException) throw e
             logger.e { "Unexpected error during updateAdventure: ${e.message}" }
             Either.Left(ApiResponse.HttpError)
         }
@@ -410,15 +383,12 @@ class AdventuresRepositoryImpl(
             Either.Right(location)
         } catch (e: HttpException) {
             logger.e { "HTTP Error during updateLocationCollections: ${e.code}" }
-            when (e.code) {
-                401 -> Either.Left(ApiResponse.InvalidCredentials)
-                403 -> Either.Left(ApiResponse.Forbidden)
-                else -> Either.Left(ApiResponse.HttpError)
-            }
+            Either.Left(e.toApiResponse())
         } catch (e: IOException) {
             logger.e { "IO Error during updateLocationCollections: ${e.message}" }
             Either.Left(ApiResponse.IOException)
         } catch (e: Exception) {
+            if (e is CancellationException) throw e
             logger.e { "Unexpected error during updateLocationCollections: ${e.message}" }
             Either.Left(ApiResponse.HttpError)
         }

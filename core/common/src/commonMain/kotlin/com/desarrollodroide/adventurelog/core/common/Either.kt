@@ -20,7 +20,19 @@ sealed class Either<out A, out B> {
  * - [ApiResponse.Forbidden] the session is fine; the server refused this one thing (403).
  */
 sealed interface ApiResponse {
-    data object HttpError : ApiResponse
+    sealed class HttpError(
+        open val statusCode: Int? = null,
+        open val detail: String? = null,
+    ) : ApiResponse {
+        /** An HTTP failure whose status and safe server-provided reason survived the repository. */
+        data class WithDetails(
+            override val statusCode: Int,
+            override val detail: String? = null,
+        ) : HttpError(statusCode, detail)
+
+        /** Generic HTTP failure kept source-compatible with existing repository and test code. */
+        companion object : HttpError()
+    }
     data object IOException : ApiResponse
     data object InvalidCredentials : ApiResponse
 

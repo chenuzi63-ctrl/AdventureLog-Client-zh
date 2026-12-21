@@ -18,9 +18,12 @@ import kotlin.test.assertEquals
  */
 class RefusalIsNotASessionTest {
 
-    private class Server(private val status: Int) : AdventureLogNetworkStub() {
+    private class Server(
+        private val status: Int,
+        private val detail: String? = null,
+    ) : AdventureLogNetworkStub() {
         override suspend fun deleteAdventure(adventureId: String) {
-            throw HttpException(status, "refused")
+            throw HttpException(status, "HTTP $status", detail)
         }
         override suspend fun getAdventures(page: Int, pageSize: Int) = throw HttpException(status, "refused")
     }
@@ -31,7 +34,7 @@ class RefusalIsNotASessionTest {
 
         assertEquals(Either.Left(ApiResponse.Forbidden), repository.deleteLocation("owner-place"))
         assertEquals(
-            Either.Left("That place belongs to someone else, so it cannot be deleted from here."),
+            Either.Left("该地点属于其他用户，你无法删除。"),
             DeleteLocationUseCase(repository)("owner-place")
         )
     }
@@ -41,7 +44,35 @@ class RefusalIsNotASessionTest {
         val repository = AdventuresRepositoryImpl(Server(401))
 
         assertEquals(Either.Left(ApiResponse.InvalidCredentials), repository.deleteLocation("any"))
-        assertEquals(Either.Left("Session expired. Please log in again."), DeleteLocationUseCase(repository)("any"))
+        assertEquals(Either.Left("登录状态已过期，请重新登录。"), DeleteLocationUseCase(repository)("any"))
+    }
+
+    @Test
+    fun `delete diagnostics retain the status and server reason in Chinese`() = runTest {
+        val repository = AdventuresRepositoryImpl(Server(500, "地点仍被行程引用"))
+
+        assertEquals(
+            Either.Left(ApiResponse.HttpError.WithDetails(500, "地点仍被行程引用")),
+            repository.deleteLocation("p1"),
+        )
+        assertEquals(
+            Either.Left("删除失败（HTTP 500）：地点仍被行程引用"),
+            DeleteLocationUseCase(repository)("p1"),
+        )
+    }
+
+    @Test
+    fun `delete diagnostics retain the HTTP status when no safe detail exists`() = runTest {
+        val repository = AdventuresRepositoryImpl(Server(503))
+
+        assertEquals(
+            Either.Left(ApiResponse.HttpError.WithDetails(503)),
+            repository.deleteLocation("p1"),
+        )
+        assertEquals(
+            Either.Left("删除失败（HTTP 503），请稍后重试。"),
+            DeleteLocationUseCase(repository)("p1"),
+        )
     }
 
     @Test

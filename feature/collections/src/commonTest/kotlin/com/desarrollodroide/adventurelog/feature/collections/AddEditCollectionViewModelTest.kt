@@ -9,6 +9,7 @@ import com.desarrollodroide.adventurelog.core.model.Collection
 import com.desarrollodroide.adventurelog.core.testing.CollectionsRepositoryStub
 import com.desarrollodroide.adventurelog.feature.collections.ui.screens.addEdit.data.CollectionFormData
 import com.desarrollodroide.adventurelog.feature.collections.viewmodel.AddEditCollectionViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -21,6 +22,7 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /** The collection form's save. */
@@ -89,5 +91,20 @@ class AddEditCollectionViewModelTest {
         advanceUntilIdle()
 
         assertEquals("https://example.org/peru", repo.sentLink)
+    }
+
+    @Test
+    fun cancellationDoesNotBecomeASaveError() = runTest(dispatcher) {
+        val repo = Repo()
+        val vm = viewModel(repo)
+
+        vm.saveCollection(CollectionFormData(name = "Peru"))
+        advanceUntilIdle()
+        repo.answer.completeExceptionally(CancellationException("page closed"))
+        advanceUntilIdle()
+
+        assertTrue(vm.uiState.value.isSaving)
+        assertNull(vm.uiState.value.errorMessage)
+        assertFalse(vm.uiState.value.isSaved)
     }
 }
