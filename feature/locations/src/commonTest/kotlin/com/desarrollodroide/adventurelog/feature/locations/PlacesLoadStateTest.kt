@@ -28,7 +28,7 @@ class PlacesLoadStateTest {
     @Test
     fun `no network is said in words and not as the exception`() {
         assertEquals(
-            "Can't reach the server. Check your connection.",
+            "无法连接服务器，请检查网络连接。",
             placesLoadErrorMessage(IOException("Unable to resolve host \"ds224.boga-aeolian.ts.net\": No address associated with hostname"))
         )
         assertEquals("Your places could not be loaded. Please try again.", placesLoadErrorMessage(IllegalStateException("status: 500")))
