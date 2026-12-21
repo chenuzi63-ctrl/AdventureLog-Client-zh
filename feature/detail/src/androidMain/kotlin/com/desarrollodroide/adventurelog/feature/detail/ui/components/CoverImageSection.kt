@@ -2,134 +2,125 @@ package com.desarrollodroide.adventurelog.feature.detail.ui.components
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import coil3.compose.rememberAsyncImagePainter
-import com.desarrollodroide.adventurelog.feature.ui.components.LocationPlaceholder
 import com.desarrollodroide.adventurelog.feature.ui.di.LocalImageLoader
+import com.desarrollodroide.adventurelog.feature.ui.icons.ChinaIcons
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.basic.HorizontalDivider
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.squircle.squircleBackground
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-/** The top of a place's page when it has a photograph. Without one, see [CompactPlaceBar]. */
+/** 有封面照片时的顶部封面与悬浮操作按钮（纯 Miuix 0.9.4）。 */
 @Composable
 fun CoverImageWithButtons(
     imageUrl: String,
     onBackClick: () -> Unit,
     onShareClick: () -> Unit,
-    /** Null where this page has nowhere to edit the place from. */
     onEditClick: (() -> Unit)? = null,
-    // False when this page is a pane beside the list it came from: there is nothing to go back
-    // to, because the list never left.
     showBack: Boolean = true,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     val imageLoader = LocalImageLoader.current
 
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(300.dp)
+            .height(300.dp),
     ) {
         Image(
             painter = rememberAsyncImagePainter(
                 model = imageUrl,
-                imageLoader = imageLoader
+                imageLoader = imageLoader,
             ),
             contentDescription = "地点照片",
             contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize()
+            modifier = Modifier.fillMaxSize(),
         )
 
-        // Back button
-        if (showBack) Box(
-            modifier = Modifier
-                .padding(16.dp)
-                .padding(top = 24.dp)
-                .size(40.dp)
-                .clip(CircleShape)
-                .background(Color.White.copy(alpha = 0.7f))
-                .align(Alignment.TopStart)
-                .clickable { onBackClick() },
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                contentDescription = "返回",
-                tint = Color.Black,
-                modifier = Modifier.size(24.dp)
+        if (showBack) {
+            CoverButton(
+                icon = ChinaIcons.Back,
+                description = "返回",
+                onClick = onBackClick,
+                modifier = Modifier
+                    .statusBarsPadding()
+                    .padding(16.dp)
+                    .align(Alignment.TopStart),
             )
         }
 
-        // Edit and Share. The page had no way to edit the place: the callback existed and was never
-        // attached to anything.
         Row(
             modifier = Modifier
+                .statusBarsPadding()
                 .padding(16.dp)
-                .padding(top = 24.dp)
                 .align(Alignment.TopEnd),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             if (onEditClick != null) {
-                CoverButton(icon = Icons.Default.Edit, description = "编辑地点", onClick = onEditClick)
+                CoverButton(icon = ChinaIcons.Edit, description = "编辑地点", onClick = onEditClick)
             }
-            CoverButton(icon = Icons.Default.Share, description = "分享", onClick = onShareClick)
+            CoverButton(icon = ChinaIcons.Share, description = "分享", onClick = onShareClick)
         }
     }
 }
 
 @Composable
-private fun CoverButton(icon: androidx.compose.ui.graphics.vector.ImageVector, description: String, onClick: () -> Unit) {
-    Box(
-        modifier = Modifier
-            .size(40.dp)
-            .clip(CircleShape)
-            .background(Color.White.copy(alpha = 0.7f))
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center
+private fun CoverButton(
+    icon: ImageVector,
+    description: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = MiuixTheme.colorScheme
+    IconButton(
+        onClick = onClick,
+        modifier = modifier,
+        backgroundColor = colors.surface.copy(alpha = 0.85f),
+        cornerRadius = 22.dp,
+        minWidth = 44.dp,
+        minHeight = 44.dp,
     ) {
         Icon(
             imageVector = icon,
             contentDescription = description,
-            tint = Color.Black,
-            modifier = Modifier.size(24.dp)
+            tint = colors.onSurface,
+            modifier = Modifier.size(22.dp),
         )
     }
 }
 
 /**
- * The top of a place's page when it has no photograph: a plain bar in place of a 300dp cover.
- *
- * A stand-in picture that tall is the first screen of the page spent on nothing. The actions the
- * cover carried stay. The name doesn't: the page's own heading is right under the bar, and the bar
- * repeating it said the same thing twice in one glance.
+ * 地点无封面照片时的紧凑顶栏（纯 Miuix 0.9.4）。
  */
 @Composable
 fun CompactPlaceBar(
@@ -137,71 +128,70 @@ fun CompactPlaceBar(
     onShareClick: () -> Unit,
     onEditClick: (() -> Unit)? = null,
     showBack: Boolean = true,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
+    val colors = MiuixTheme.colorScheme
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surface)
-            .statusBarsPadding()
+            .background(colors.surface)
+            .statusBarsPadding(),
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 6.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically
+                .padding(horizontal = 8.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             if (showBack) {
-                BarButton(icon = Icons.AutoMirrored.Filled.ArrowBack, description = "返回", onClick = onBackClick)
+                BarButton(icon = ChinaIcons.Back, description = "返回", onClick = onBackClick)
             }
             Spacer(Modifier.weight(1f))
             if (onEditClick != null) {
-                BarButton(icon = Icons.Outlined.Edit, description = "编辑地点", onClick = onEditClick)
+                BarButton(icon = ChinaIcons.Edit, description = "编辑地点", onClick = onEditClick)
             }
-            BarButton(icon = Icons.Default.Share, description = "分享", onClick = onShareClick)
+            BarButton(icon = ChinaIcons.Share, description = "分享", onClick = onShareClick)
         }
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        HorizontalDivider(color = colors.dividerLine.copy(alpha = 0.45f))
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun BarButton(icon: ImageVector, description: String, onClick: () -> Unit) {
+    val colors = MiuixTheme.colorScheme
     IconButton(
         onClick = onClick,
-        shapes = IconButtonDefaults.shapes(),
-        modifier = Modifier.size(48.dp)
+        minWidth = 44.dp,
+        minHeight = 44.dp,
+        cornerRadius = 22.dp,
     ) {
         Icon(
             imageVector = icon,
             contentDescription = description,
-            tint = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.size(22.dp)
+            tint = colors.onSurface,
+            modifier = Modifier.size(22.dp),
         )
     }
 }
 
 /**
- * Where a place's photograph would be, said once and with the way to add one.
- *
- * Laid across rather than as a tall block, so it doesn't take the height the cover gave back. There
- * is no upload here: photos are added in the place editor, so the button opens that.
+ * 地点暂无照片时的引导卡片（纯 Miuix 0.9.4，虚线超椭圆外框 + 分类图标占位 + 添加照片入口）。
  */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun NoPhotoCard(
     categoryIcon: String?,
     onAddPhoto: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
-    val corner = 24.dp
-    val shape = RoundedCornerShape(corner)
-    val dash = MaterialTheme.colorScheme.outlineVariant
+    val colors = MiuixTheme.colorScheme
+    val corner = 20.dp
+    val dash = colors.outline.copy(alpha = 0.5f)
+    val emoji = categoryIcon?.takeIf { it.isNotBlank() }
+
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .clip(shape)
-            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+            .squircleBackground(color = colors.surfaceContainer, cornerRadius = corner)
             .drawBehind {
                 val stroke = 1.dp.toPx()
                 drawRoundRect(
@@ -211,36 +201,55 @@ fun NoPhotoCard(
                     cornerRadius = CornerRadius(corner.toPx()),
                     style = Stroke(
                         width = stroke,
-                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx()))
-                    )
+                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx())),
+                    ),
                 )
             }
             .padding(16.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp)
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        LocationPlaceholder(
-            icon = categoryIcon,
-            modifier = Modifier.size(56.dp).clip(RoundedCornerShape(16.dp))
-        )
+        Box(
+            modifier = Modifier
+                .size(56.dp)
+                .squircleBackground(
+                    color = if (emoji != null) colors.secondaryContainer else colors.surfaceContainerHigh,
+                    cornerRadius = 16.dp,
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (emoji != null) {
+                Text(text = emoji, fontSize = 24.sp)
+            } else {
+                Icon(
+                    imageVector = ChinaIcons.Location,
+                    contentDescription = null,
+                    tint = colors.onSurfaceVariantSummary,
+                    modifier = Modifier.size(26.dp),
+                )
+            }
+        }
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = "暂无照片",
-                style = MaterialTheme.typography.titleMedium
+                style = MiuixTheme.textStyles.body1,
+                fontWeight = FontWeight.SemiBold,
+                color = colors.onSurfaceContainer,
             )
             Spacer(Modifier.height(2.dp))
             Text(
                 text = "在地点编辑页添加一张照片，它就会成为封面图。",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                style = MiuixTheme.textStyles.footnote1,
+                color = colors.onSurfaceVariantSummary,
             )
         }
-        Button(
+        TextButton(
+            text = "添加照片",
             onClick = onAddPhoto,
-            shapes = ButtonDefaults.shapes(),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
-        ) {
-            Text("添加照片", style = MaterialTheme.typography.labelLarge)
-        }
+            colors = ButtonDefaults.textButtonColorsPrimary(),
+            cornerRadius = 14.dp,
+            minHeight = 36.dp,
+            insideMargin = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+        )
     }
 }

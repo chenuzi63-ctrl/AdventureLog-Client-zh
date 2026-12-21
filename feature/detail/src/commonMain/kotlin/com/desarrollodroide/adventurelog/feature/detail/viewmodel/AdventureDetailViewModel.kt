@@ -126,9 +126,9 @@ class AdventureDetailViewModel(
             _attachmentMessage.value = when (
                 fileHandoff.open(attachment.file, attachment.displayFileName())
             ) {
-                Handoff.COULD_NOT_FETCH -> "Could not download this attachment."
+                Handoff.COULD_NOT_FETCH -> "无法下载该附件。"
                 Handoff.NOTHING_TAKES_IT ->
-                    "Nothing on this device can open a .${attachment.extension} file."
+                    "当前设备没有可打开 .${attachment.extension} 文件的应用。"
                 Handoff.DONE -> null
             }
             _openingAttachmentId.value = null
@@ -147,7 +147,7 @@ class AdventureDetailViewModel(
                     val fileName = location.name.toSafeFileName(extension = "png")
                     when (fileHandoff.share(result.value, fileName)) {
                         Handoff.DONE -> null
-                        else -> "Nothing on this device can share an image."
+                        else -> "当前设备不支持分享图片。"
                     }
                 }
             }

@@ -4,39 +4,34 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Place
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.remember
-import androidx.compose.ui.Modifier
 import com.desarrollodroide.adventurelog.core.model.TrackLine
+import com.desarrollodroide.adventurelog.feature.ui.icons.ChinaIcons
 import com.desarrollodroide.adventurelog.feature.ui.map.AppMap
 import com.desarrollodroide.adventurelog.feature.ui.map.GeoBounds
 import com.desarrollodroide.adventurelog.feature.ui.map.GeoPoint
 import com.desarrollodroide.adventurelog.feature.ui.map.MapMarker
 import com.desarrollodroide.adventurelog.feature.ui.map.geoPoints
-import com.desarrollodroide.adventurelog.feature.ui.map.rememberTrackPolylines
 import com.desarrollodroide.adventurelog.feature.ui.map.rememberAppMapCamera
+import com.desarrollodroide.adventurelog.feature.ui.map.rememberTrackPolylines
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
- * The place on a small map, with its pin: the Map tab's pin, not Google's red drop - a rounded
- * square on a short point, inked once visited, with the category's emoji.
- *
- * A place with a GPX file shows its track too, and the camera frames the track and the pin
- * together: at the pin's street level a hike starting a few kilometres off was nowhere in view.
+ * 地点详情页嵌入式小地图（纯 Miuix 0.9.4 标点配色），支持坐标点位与 GPX 轨迹自动框选。
  */
 @Composable
 fun MapView(
@@ -61,9 +56,6 @@ fun MapView(
         zoom = 15f,
     )
 
-    // The camera is only placed when the map is first created. On a tablet the detail pane stays
-    // composed while the list picks another place, so the map kept showing the previous one (seen:
-    // Trolltunga's page over a map of Kyoto). Follow the coordinates instead.
     LaunchedEffect(point, trackBounds) {
         when {
             trackBounds != null -> camera.fit(trackBounds, padding = 32.dp, animate = false)
@@ -83,7 +75,7 @@ fun MapView(
                     iconKey = (emoji ?: "") to visited,
                     content = { PlacePin(emoji = emoji, visited = visited) },
                 )
-            }
+            },
         ),
         polylines = rememberTrackPolylines(tracks),
     )
@@ -91,8 +83,8 @@ fun MapView(
 
 @Composable
 private fun PlacePin(emoji: String?, visited: Boolean) {
-    val colors = MaterialTheme.colorScheme
-    val fill = if (visited) colors.primary else colors.surfaceContainerLowest
+    val colors = MiuixTheme.colorScheme
+    val fill = if (visited) colors.primary else colors.surface
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
             Modifier
@@ -102,9 +94,23 @@ private fun PlacePin(emoji: String?, visited: Boolean) {
                 .then(if (visited) Modifier else Modifier.border(2.dp, colors.primary, RoundedCornerShape(14.dp))),
             contentAlignment = Alignment.Center,
         ) {
-            if (!emoji.isNullOrBlank()) Text(emoji, fontSize = 18.sp)
-            else Icon(Icons.Default.Place, contentDescription = null, tint = if (visited) colors.onPrimary else colors.primary)
+            if (!emoji.isNullOrBlank()) {
+                Text(emoji, fontSize = 18.sp)
+            } else {
+                Icon(
+                    imageVector = ChinaIcons.Location,
+                    contentDescription = null,
+                    tint = if (visited) colors.onPrimary else colors.primary,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
         }
-        Box(Modifier.offset(y = (-6).dp).size(10.dp).rotate(45f).background(if (visited) fill else colors.primary))
+        Box(
+            Modifier
+                .offset(y = (-6).dp)
+                .size(10.dp)
+                .rotate(45f)
+                .background(if (visited) fill else colors.primary),
+        )
     }
 }
