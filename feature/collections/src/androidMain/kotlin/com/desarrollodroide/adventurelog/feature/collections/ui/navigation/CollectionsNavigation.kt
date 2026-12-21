@@ -183,7 +183,12 @@ fun NavGraphBuilder.collectionsScreen(
         CollectionsThemeHost {
             Scaffold(
                 modifier = Modifier.fillMaxSize(),
-                snackbarHost = { FloatingBottomBarSnackbarHost(state = snackbarHostState) },
+                snackbarHost = {
+                    FloatingBottomBarSnackbarHost(
+                        state = snackbarHostState,
+                        bottomBarClearance = 16.dp,
+                    )
+                },
                 containerColor = Color.Transparent,
                 contentWindowInsets = WindowInsets(0),
             ) {
@@ -197,7 +202,6 @@ fun NavGraphBuilder.collectionsScreen(
                         onSave = { formData -> viewModel.saveCollection(formData) },
                         initialData = uiState.initialData,
                         isSaving = uiState.isSaving,
-                        bottomBarClearance = 16.dp,
                     )
                 }
             }
@@ -235,7 +239,12 @@ fun NavGraphBuilder.collectionsScreen(
         CollectionsThemeHost {
             Scaffold(
                 modifier = Modifier.fillMaxSize(),
-                snackbarHost = { FloatingBottomBarSnackbarHost(state = snackbarHostState) },
+                snackbarHost = {
+                    FloatingBottomBarSnackbarHost(
+                        state = snackbarHostState,
+                        bottomBarClearance = 16.dp,
+                    )
+                },
                 containerColor = Color.Transparent,
                 contentWindowInsets = WindowInsets(0),
             ) {
@@ -249,7 +258,6 @@ fun NavGraphBuilder.collectionsScreen(
                         onSave = { formData -> viewModel.saveCollection(formData) },
                         initialData = uiState.initialData,
                         isSaving = uiState.isSaving,
-                        bottomBarClearance = 16.dp,
                     )
                 }
             }
