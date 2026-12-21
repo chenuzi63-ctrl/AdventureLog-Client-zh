@@ -162,7 +162,7 @@ class MapViewModelChinaTest {
         val calls = mutableListOf<Pair<String, String?>>()
         val chinaRepo = object : ChinaRepositoryStub() {
             override suspend fun searchPoi(query: String, city: String?, page: Int, size: Int) =
-                Either.Right(ChinaPoiSearchResult(provider = "amap", results = emptyList()))
+                Either.Right(ChinaPoiSearchResult(provider = "amap", degraded = false, results = emptyList()))
                     .also { calls += query to city }
         }
         val locationsRepo = object : LocationsRepositoryStub() {
