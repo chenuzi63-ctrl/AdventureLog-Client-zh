@@ -49,7 +49,7 @@ import com.desarrollodroide.adventurelog.feature.locations.localizedCategoryDisp
 import com.desarrollodroide.adventurelog.feature.locations.model.LocationSortField
 import com.desarrollodroide.adventurelog.feature.locations.model.VisitedFilter
 import com.desarrollodroide.adventurelog.feature.locations.ui.components.LocationListCard
-import com.desarrollodroide.adventurelog.feature.locations.ui.components.LocationManageCollectionsSheet
+import com.adventurelog.china.ui.components.ManageCollectionsSheet
 import com.desarrollodroide.adventurelog.feature.locations.ui.components.LocationPhotoCard
 import com.desarrollodroide.adventurelog.feature.locations.ui.components.LocationsErrorCard
 import com.desarrollodroide.adventurelog.feature.locations.ui.components.LocationsFilterBottomSheet
@@ -306,7 +306,7 @@ fun LocationListScreen(
                     },
                 )
 
-                LocationManageCollectionsSheet(
+                ManageCollectionsSheet(
                     location = locationToManageCollections,
                     allCollections = collections,
                     isLoadingCollections = collectionsLoading,

@@ -15,9 +15,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Place
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -51,6 +49,7 @@ import com.desarrollodroide.adventurelog.feature.ui.map.AppMapSpec
 import com.desarrollodroide.adventurelog.feature.ui.map.GeoBounds
 import com.desarrollodroide.adventurelog.feature.ui.map.GeoPoint
 import com.desarrollodroide.adventurelog.feature.ui.map.MapMarker
+import com.desarrollodroide.adventurelog.feature.ui.theme.LocalAppDarkTheme
 import com.desarrollodroide.adventurelog.feature.ui.theme.WithMiuixThemeFallback
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -131,8 +130,8 @@ internal fun MapLibreMap(spec: AppMapSpec, modifier: Modifier) {
     val context = LocalContext.current
     remember { MapLibreSetup.ensure(context.applicationContext) }
 
-    val colors = MaterialTheme.colorScheme
-    val dark = colors.background.luminance() < 0.5f
+    val colors = MiuixTheme.colorScheme
+    val dark = if (MiuixTheme.colorSchemeMode != null) colors.background.luminance() < 0.5f else (LocalAppDarkTheme.current ?: isSystemInDarkTheme())
     // 高德底图加载失败或迟迟不出图时，用户可以一键切到 OpenFreeMap 兜底（只影响本次地图实例）。
     var useFallbackBasemap by remember { mutableStateOf(false) }
     var styleTrouble by remember { mutableStateOf(false) }
@@ -506,7 +505,7 @@ private class MapLibreCameraDriver(
 /** The map's standard pin, for markers that bring no look of their own. */
 @Composable
 private fun StandardPin() {
-    Icon(
+    MiuixIcon(
         imageVector = Icons.Filled.Place,
         contentDescription = null,
         tint = Color(0xFFEA4335),
@@ -517,26 +516,26 @@ private fun StandardPin() {
 /** What Google shows as an info window: the tapped marker's title, and its snippet. */
 @Composable
 private fun MarkerLabel(marker: MapMarker, modifier: Modifier = Modifier) {
-    val colors = MaterialTheme.colorScheme
+    val colors = MiuixTheme.colorScheme
     Column(
         modifier
             .widthIn(max = 260.dp)
             .clip(RoundedCornerShape(12.dp))
-            .background(colors.inverseSurface)
+            .background(colors.surfaceContainerHighest)
             .padding(horizontal = 12.dp, vertical = 8.dp),
     ) {
-        Text(
+        MiuixText(
             text = marker.title.orEmpty(),
-            style = MaterialTheme.typography.titleSmall,
-            color = colors.inverseOnSurface,
+            style = MiuixTheme.textStyles.body2,
+            color = colors.onSurfaceContainerHighest,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
         marker.snippet?.takeIf { it.isNotBlank() }?.let {
-            Text(
+            MiuixText(
                 text = it,
-                style = MaterialTheme.typography.bodySmall,
-                color = colors.inverseOnSurface.copy(alpha = 0.8f),
+                style = MiuixTheme.textStyles.footnote1,
+                color = colors.onSurfaceContainerHighest.copy(alpha = 0.8f),
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )

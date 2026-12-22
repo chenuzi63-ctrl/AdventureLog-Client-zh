@@ -7,8 +7,10 @@ import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import com.desarrollodroide.adventurelog.feature.ui.theme.LocalAppDarkTheme
 import com.desarrollodroide.adventurelog.core.constants.ThemeMode
 import com.desarrollodroide.adventurelog.core.domain.repository.SettingsRepository
 import org.koin.compose.koinInject
@@ -116,11 +118,13 @@ fun AppTheme(
 
     // Expressive, not plain Material: it installs the spring-based motion scheme components read
     // for their own animations, and marks the composition so components take expressive defaults.
-    MaterialExpressiveTheme(
-        colorScheme = colorScheme,
-        motionScheme = MotionScheme.expressive(),
-        shapes = AdventureShapes,
-        typography = getAppTypography(),
-        content = content
-    )
+    CompositionLocalProvider(LocalAppDarkTheme provides isDarkTheme) {
+        MaterialExpressiveTheme(
+            colorScheme = colorScheme,
+            motionScheme = MotionScheme.expressive(),
+            shapes = AdventureShapes,
+            typography = getAppTypography(),
+            content = content
+        )
+    }
 }
