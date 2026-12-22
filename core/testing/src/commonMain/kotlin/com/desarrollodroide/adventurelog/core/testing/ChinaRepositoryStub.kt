@@ -2,6 +2,7 @@ package com.desarrollodroide.adventurelog.core.testing
 
 import com.desarrollodroide.adventurelog.core.common.ApiResponse
 import com.desarrollodroide.adventurelog.core.common.Either
+import com.desarrollodroide.adventurelog.core.domain.repository.CollectionTripExtensions
 import com.desarrollodroide.adventurelog.core.domain.repository.ChinaRepository
 import com.desarrollodroide.adventurelog.core.model.AnnualFootprintReport
 import com.desarrollodroide.adventurelog.core.model.ChinaHomeDashboard
@@ -44,6 +45,10 @@ open class ChinaRepositoryStub : ChinaRepository {
     override suspend fun getPackingTemplates(): Either<ApiResponse, List<ChinaPackingTemplate>> = unused()
 
     override suspend fun getHomeDashboard(): Either<ApiResponse, ChinaHomeDashboard> = unused()
+
+    override suspend fun getCollectionTripExtensions(
+        collectionId: String,
+    ): Either<ApiResponse, CollectionTripExtensions> = unused()
 
     override suspend fun getTripExt(
         kind: ChinaTripExtKind,

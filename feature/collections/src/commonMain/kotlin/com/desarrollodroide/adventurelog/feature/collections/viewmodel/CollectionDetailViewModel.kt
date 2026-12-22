@@ -571,64 +571,82 @@ class CollectionDetailViewModel(
         extInFlight += allKeys
 
         extJob = viewModelScope.launch {
-            supervisorScope {
-                val concurrency = Semaphore(EXT_MAX_CONCURRENCY)
-                val transportDeferred = transportIds.map { id ->
-                    async {
-                        val key = "${ChinaTripExtKind.TRANSPORTATION.name}:$id"
-                        try {
-                            val result = concurrency.withPermit {
-                                repo.getTripExt(ChinaTripExtKind.TRANSPORTATION, id)
-                            }
-                            if (result is Either.Right) extFetchedAt[key] = currentTimeMillis()
-                            ((result as? Either.Right)?.value?.data as? ChinaTripExtData.Transportation)
-                                ?.takeIf { it.hasDisplayableFields() }?.let { id to it }
-                        } finally {
-                            extInFlight.remove(key)
-                        }
+            try {
+                when (val result = repo.getCollectionTripExtensions(collection.id)) {
+                    is Either.Right -> {
+                        if (activeTripId != collection.id) return@launch
+                        val batch = result.value
+                        _chinaExts.value = CollectionChinaExtMap(
+                            transportations = batch.transportation.filterValues { it.hasDisplayableFields() },
+                            lodging = batch.lodging.filterValues { it.hasDisplayableFields() },
+                            locations = batch.location.filterValues { it.hasDisplayableFields() },
+                        )
+                        // A missing entry is also a successful lookup.
+                        val fetchedAt = currentTimeMillis()
+                        allKeys.forEach { extFetchedAt[it] = fetchedAt }
+                    }
+                    is Either.Left -> if ((result.value as? ApiResponse.HttpError)?.statusCode == 404) {
+                        loadLegacyTripExtensions(collection.id, transportIds, lodgingIds, locationIds)
                     }
                 }
-                val lodgingDeferred = lodgingIds.map { id ->
-                    async {
-                        val key = "${ChinaTripExtKind.LODGING.name}:$id"
-                        try {
-                            val result = concurrency.withPermit {
-                                repo.getTripExt(ChinaTripExtKind.LODGING, id)
-                            }
-                            if (result is Either.Right) extFetchedAt[key] = currentTimeMillis()
-                            ((result as? Either.Right)?.value?.data as? ChinaTripExtData.Lodging)
-                                ?.takeIf { it.hasDisplayableFields() }?.let { id to it }
-                        } finally {
-                            extInFlight.remove(key)
-                        }
+            } finally {
+                extInFlight.removeAll(allKeys.toSet())
+            }
+        }
+    }
+
+    private suspend fun loadLegacyTripExtensions(
+        collectionId: String,
+        transportIds: List<String>,
+        lodgingIds: List<String>,
+        locationIds: List<String>,
+    ) {
+        val repo = chinaRepository ?: return
+        supervisorScope {
+            val concurrency = Semaphore(EXT_MAX_CONCURRENCY)
+            val transportDeferred = transportIds.map { id ->
+                async {
+                    val key = "${ChinaTripExtKind.TRANSPORTATION.name}:$id"
+                    val result = concurrency.withPermit {
+                        repo.getTripExt(ChinaTripExtKind.TRANSPORTATION, id)
                     }
+                    if (result is Either.Right) extFetchedAt[key] = currentTimeMillis()
+                    ((result as? Either.Right)?.value?.data as? ChinaTripExtData.Transportation)
+                        ?.takeIf { it.hasDisplayableFields() }?.let { id to it }
                 }
-                val locationDeferred = locationIds.map { id ->
-                    async {
-                        val key = "${ChinaTripExtKind.LOCATION.name}:$id"
-                        try {
-                            val result = concurrency.withPermit {
-                                repo.getTripExt(ChinaTripExtKind.LOCATION, id)
-                            }
-                            if (result is Either.Right) extFetchedAt[key] = currentTimeMillis()
-                            ((result as? Either.Right)?.value?.data as? ChinaTripExtData.Location)
-                                ?.takeIf { it.hasDisplayableFields() }?.let { id to it }
-                        } finally {
-                            extInFlight.remove(key)
-                        }
+            }
+            val lodgingDeferred = lodgingIds.map { id ->
+                async {
+                    val key = "${ChinaTripExtKind.LODGING.name}:$id"
+                    val result = concurrency.withPermit {
+                        repo.getTripExt(ChinaTripExtKind.LODGING, id)
                     }
+                    if (result is Either.Right) extFetchedAt[key] = currentTimeMillis()
+                    ((result as? Either.Right)?.value?.data as? ChinaTripExtData.Lodging)
+                        ?.takeIf { it.hasDisplayableFields() }?.let { id to it }
                 }
-                val transportMap = transportDeferred.awaitAll().filterNotNull().toMap()
-                val lodgingMap = lodgingDeferred.awaitAll().filterNotNull().toMap()
-                val locationMap = locationDeferred.awaitAll().filterNotNull().toMap()
-                if (activeTripId == collection.id) {
-                    val current = _chinaExts.value
-                    _chinaExts.value = CollectionChinaExtMap(
-                        transportations = current.transportations - transportIds + transportMap,
-                        lodging = current.lodging - lodgingIds + lodgingMap,
-                        locations = current.locations - locationIds + locationMap,
-                    )
+            }
+            val locationDeferred = locationIds.map { id ->
+                async {
+                    val key = "${ChinaTripExtKind.LOCATION.name}:$id"
+                    val result = concurrency.withPermit {
+                        repo.getTripExt(ChinaTripExtKind.LOCATION, id)
+                    }
+                    if (result is Either.Right) extFetchedAt[key] = currentTimeMillis()
+                    ((result as? Either.Right)?.value?.data as? ChinaTripExtData.Location)
+                        ?.takeIf { it.hasDisplayableFields() }?.let { id to it }
                 }
+            }
+            val transportMap = transportDeferred.awaitAll().filterNotNull().toMap()
+            val lodgingMap = lodgingDeferred.awaitAll().filterNotNull().toMap()
+            val locationMap = locationDeferred.awaitAll().filterNotNull().toMap()
+            if (activeTripId == collectionId) {
+                val current = _chinaExts.value
+                _chinaExts.value = CollectionChinaExtMap(
+                    transportations = current.transportations - transportIds + transportMap,
+                    lodging = current.lodging - lodgingIds + lodgingMap,
+                    locations = current.locations - locationIds + locationMap,
+                )
             }
         }
     }

@@ -221,6 +221,33 @@ class KtorChinaApiTest {
     }
 
     @Test
+    fun `collection trip extensions decode grouped entries and missing groups`() = runTest {
+        var body = """
+            {
+              "transportation":{"t":{"id":"t","china_ext":{"gate":"A1"}}},
+              "lodging":{"h":{"id":"h","china_ext":{"phone":"123"}}},
+              "location":{"l":{"id":"l","china_ext":{"opening_hours":"9-5"}}}
+            }
+        """.trimIndent()
+        val api = KtorChinaApi(
+            httpClient = client { req ->
+                assertEquals(HttpMethod.Get, req.method)
+                assertEquals("/api/china/collections/trip-1/trip-ext/", req.url.encodedPath)
+                respond(content = body, status = HttpStatusCode.OK, headers = jsonHeaders)
+            },
+            sessionProvider = { SessionInfo("https://api.example.com", "tok") },
+        )
+        val batch = api.getCollectionTripExtensions("trip-1")
+        assertEquals("A1", batch.transportation.getValue("t").chinaExt.getValue("gate").jsonPrimitive.content)
+        assertEquals("123", batch.lodging.getValue("h").chinaExt.getValue("phone").jsonPrimitive.content)
+        assertEquals("9-5", batch.location.getValue("l").chinaExt.getValue("opening_hours").jsonPrimitive.content)
+
+        body = "{}"
+        val empty = api.getCollectionTripExtensions("trip-1")
+        assertEquals(0, empty.transportation.size + empty.lodging.size + empty.location.size)
+    }
+
+    @Test
     fun `getTripExt and patchTripExt wrap payload under china_ext and decode typed domain`() = runTest {
         var patchMethod: HttpMethod? = null
         var patchBody = ""

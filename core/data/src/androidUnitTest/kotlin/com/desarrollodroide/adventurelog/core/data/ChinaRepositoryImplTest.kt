@@ -27,6 +27,7 @@ import com.desarrollodroide.adventurelog.core.network.model.china.ChinaPackingTe
 import com.desarrollodroide.adventurelog.core.network.model.china.ChinaPoiItemDTO
 import com.desarrollodroide.adventurelog.core.network.model.china.ChinaPoiSearchResponseDTO
 import com.desarrollodroide.adventurelog.core.network.model.china.ChinaReverseGeocodeResponseDTO
+import com.desarrollodroide.adventurelog.core.network.model.china.CollectionTripExtensionsDTO
 import com.desarrollodroide.adventurelog.core.network.model.china.ChinaTripExtResponseDTO
 import com.desarrollodroide.adventurelog.core.network.model.china.ChinaWeatherLiveDTO
 import com.desarrollodroide.adventurelog.core.network.model.china.ChinaWeatherResponseDTO
@@ -183,6 +184,9 @@ class ChinaRepositoryImplTest {
             dashboardCalls++
             return dashboardResponder()
         }
+
+        override suspend fun getCollectionTripExtensions(collectionId: String): CollectionTripExtensionsDTO =
+            CollectionTripExtensionsDTO()
 
         override suspend fun getTripExt(kind: String, id: String) =
             ChinaTripExtResponseDTO(id = id, chinaExt = JsonObject(emptyMap()))
