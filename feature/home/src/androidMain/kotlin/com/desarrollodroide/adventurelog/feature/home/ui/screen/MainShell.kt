@@ -1341,7 +1341,7 @@ private fun BrandTitle() {
         )
         Spacer(Modifier.width(12.dp))
         Text(
-            text = "旅迹",
+            text = "云旅迹",
             style = MaterialTheme.typography.titleLarge,
             maxLines = 1,
         )

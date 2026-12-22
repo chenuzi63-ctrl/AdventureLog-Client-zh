@@ -40,7 +40,7 @@ class LegalTextsTest {
 
     @Test
     fun `the terms name the Chinese edition and keep the upstream credit`() {
-        assertTrue("旅迹" in terms)
+        assertTrue("云旅迹" in terms)
         assertTrue("中文发行版" in terms)
         assertTrue("Antonio Corrales" in terms)
     }
