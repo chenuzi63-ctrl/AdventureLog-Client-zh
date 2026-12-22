@@ -155,7 +155,7 @@ abstract class AdventureLogNetworkStub : AdventureLogNetwork {
     ): TrailDTO = unused()
     override suspend fun deleteTrail(trailId: String): Unit = unused()
     override suspend fun duplicateLocation(locationId: String): LocationDTO = unused()
-    override suspend fun getShareImage(locationId: String, aspect: String): ByteArray = unused()
+    override suspend fun getShareImage(locationId: String, aspect: String, qr: Boolean?): ByteArray = unused()
     override suspend fun duplicateCollection(collectionId: String): CollectionDTO = unused()
     override suspend fun setCollectionArchived(collectionId: String, archived: Boolean): CollectionDTO = unused()
     override suspend fun getCollectionShareImage(collectionId: String, aspect: String, qr: Boolean?): ByteArray = unused()

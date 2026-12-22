@@ -85,8 +85,17 @@ interface LocationsRepository {
     /** Asks the server for a copy of a location. */
     suspend fun duplicateLocation(locationId: String): Either<ApiResponse, Location>
 
-    /** The PNG the server renders for sharing a location. */
-    suspend fun getShareImage(locationId: String, aspect: String): Either<ApiResponse, ByteArray>
+    /**
+     * The PNG the server renders for sharing a location.
+     *
+     * [includeQr] keeps the link QR code when true, leaves it out when false, and lets the server
+     * decide from whether the location is public when null.
+     */
+    suspend fun getShareImage(
+        locationId: String,
+        aspect: String,
+        includeQr: Boolean? = null,
+    ): Either<ApiResponse, ByteArray>
 
     suspend fun deleteLocation(
         adventureId: String

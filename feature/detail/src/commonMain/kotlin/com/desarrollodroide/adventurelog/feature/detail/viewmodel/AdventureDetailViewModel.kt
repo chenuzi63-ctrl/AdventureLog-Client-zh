@@ -139,9 +139,9 @@ class AdventureDetailViewModel(
      * Shares the card the server renders, not a link: this server sits on a private network, so a
      * URL would be useless to whoever receives it.
      */
-    fun shareLocation(location: Location) {
+    fun shareLocation(location: Location, includeQr: Boolean? = null) {
         viewModelScope.launch {
-            _attachmentMessage.value = when (val result = getShareImageUseCase(location.id)) {
+            _attachmentMessage.value = when (val result = getShareImageUseCase(location.id, includeQr = includeQr)) {
                 is Either.Left -> result.value
                 is Either.Right -> {
                     val fileName = location.name.toSafeFileName(extension = "png")

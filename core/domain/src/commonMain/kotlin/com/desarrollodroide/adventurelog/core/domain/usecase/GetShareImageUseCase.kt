@@ -13,9 +13,10 @@ class GetShareImageUseCase(
 ) {
     suspend operator fun invoke(
         locationId: String,
-        aspect: String = ASPECT_SQUARE
+        aspect: String = ASPECT_SQUARE,
+        includeQr: Boolean? = null,
     ): Either<String, ByteArray> =
-        when (val result = locationsRepository.getShareImage(locationId, aspect)) {
+        when (val result = locationsRepository.getShareImage(locationId, aspect, includeQr)) {
             is Either.Left -> Either.Left(
                 when (result.value) {
                     is ApiResponse.IOException -> CANT_REACH_SERVER

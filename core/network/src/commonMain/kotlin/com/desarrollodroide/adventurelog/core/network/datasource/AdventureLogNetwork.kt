@@ -324,7 +324,7 @@ interface AdventureLogNetwork {
 
     suspend fun duplicateLocation(locationId: String): LocationDTO
 
-    suspend fun getShareImage(locationId: String, aspect: String): ByteArray
+    suspend fun getShareImage(locationId: String, aspect: String, qr: Boolean? = null): ByteArray
 
     suspend fun duplicateCollection(collectionId: String): CollectionDTO
 

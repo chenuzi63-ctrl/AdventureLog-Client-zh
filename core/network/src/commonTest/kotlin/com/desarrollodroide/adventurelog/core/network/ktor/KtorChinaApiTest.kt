@@ -183,7 +183,7 @@ class KtorChinaApiTest {
                           "next_trip": {"trip_id": "t1", "title": "云南行", "status": "upcoming", "days_offset": 5, "checklist_done": 2, "checklist_total": 6},
                           "upcoming_schedule": [{"type": "transport", "id": "tr1", "trip_id": "t1", "title": "G79"}],
                           "budget_summary": {"trip_id": "t1", "currency": "CNY", "total_budget_cents": 500000, "total_spent_cents": 120000, "remaining_cents": 380000, "is_over_budget": false},
-                          "footprint_summary": {"visited_provinces": 3, "visited_cities": 8, "visited_locations": 1, "districts_count": 1, "location_count": 6},
+                          "footprint_summary": {"provinces_count": 2, "provinces_total": 34, "cities_count": 5, "districts_count": 7, "scenic_5a_count": 3, "scenic_4a_count": 4, "rail_lines_count": 2, "national_roads_count": 1, "province_adcodes": ["510000", "530000"]},
                           "generated_at": "2026-12-19T12:00:00+08:00"
                         }
                     """
@@ -207,9 +207,17 @@ class KtorChinaApiTest {
         assertEquals("云南行", dashboard.nextTrip?.title)
         assertEquals("G79", dashboard.upcomingSchedule.single().title)
         assertEquals(500000L, dashboard.budgetSummary?.totalBudgetCents)
-        assertEquals(1, dashboard.footprintSummary?.visitedLocations)
-        assertEquals(6, dashboard.footprintSummary?.totalLocations)
-        assertEquals(1, dashboard.footprintSummary?.districtsCount)
+        assertEquals(2, dashboard.footprintSummary?.visitedProvinces)
+        assertEquals(34, dashboard.footprintSummary?.provincesTotal)
+        assertEquals(5, dashboard.footprintSummary?.visitedCities)
+        assertEquals(7, dashboard.footprintSummary?.districtsCount)
+        assertEquals(3, dashboard.footprintSummary?.scenic5aCount)
+        assertEquals(4, dashboard.footprintSummary?.scenic4aCount)
+        assertEquals(2, dashboard.footprintSummary?.railLinesCount)
+        assertEquals(1, dashboard.footprintSummary?.nationalRoadsCount)
+        assertEquals(listOf("510000", "530000"), dashboard.footprintSummary?.provinceAdcodes)
+        assertEquals(0, dashboard.footprintSummary?.visitedLocations)
+        assertNull(dashboard.footprintSummary?.totalLocations)
     }
 
     @Test

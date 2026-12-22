@@ -609,11 +609,10 @@ private fun ChinaWeather.weatherSummary(): String? {
 
 private fun ChinaFootprintSummary.toUiModel(): FootprintSummaryUiModel = FootprintSummaryUiModel(
     provincesCount = visitedProvinces,
-    provincesTotal = 34,
+    provincesTotal = provincesTotal,
     citiesCount = visitedCities,
-    // 区县沿用聚合接口 districts_count；首页没有 5A 数据，不错用旅行地点数填充。
     districtsCount = districtsCount,
-    scenic5ACount = 0,
+    scenic5ACount = scenic5aCount,
 )
 
 private fun ChinaBudgetSummary.toUiModel(): TripBudgetSummaryUiModel = TripBudgetSummaryUiModel(

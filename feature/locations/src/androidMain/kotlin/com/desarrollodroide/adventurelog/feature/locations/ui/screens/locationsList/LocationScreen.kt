@@ -62,6 +62,7 @@ import com.desarrollodroide.adventurelog.feature.locations.viewmodel.LocationsVi
 import com.desarrollodroide.adventurelog.feature.locations.viewmodel.LocationsViewModel.CategoriesState
 import com.desarrollodroide.adventurelog.feature.ui.components.ContentColumn
 import com.desarrollodroide.adventurelog.feature.ui.components.FloatingBottomBarSnackbarHost
+import com.desarrollodroide.adventurelog.feature.ui.components.PrivateLocationShareDialog
 import com.desarrollodroide.adventurelog.feature.ui.components.rememberShellAction
 import com.desarrollodroide.adventurelog.feature.ui.icons.ChinaIcons
 import org.koin.compose.viewmodel.koinViewModel
@@ -113,6 +114,7 @@ fun LocationListScreen(
     val categoryOperationState by viewModel.categoryOperationState.collectAsStateWithLifecycle()
 
     var locationToManageCollections by remember { mutableStateOf<Location?>(null) }
+    var privateShareTarget by remember { mutableStateOf<Location?>(null) }
     var showSort by remember { mutableStateOf(false) }
     var showCategories by remember { mutableStateOf(false) }
     var showManageCategories by remember { mutableStateOf(false) }
@@ -223,7 +225,13 @@ fun LocationListScreen(
             onEditAdventure = onEditAdventure,
             onAddPhoto = onAddPhoto,
             onDuplicateAdventure = viewModel::duplicateLocation,
-            onShareAdventure = viewModel::shareLocation,
+            onShareAdventure = { adventure ->
+                if (adventure.isPublic) {
+                    viewModel.shareLocation(adventure)
+                } else {
+                    privateShareTarget = adventure
+                }
+            },
             onDeleteAdventure = { adventure ->
                 viewModel.deleteAdventure(adventure.id)
             },
@@ -308,6 +316,21 @@ fun LocationListScreen(
                     },
                     onRefreshCollections = { viewModel.refreshCollections() },
                     onDismiss = { locationToManageCollections = null },
+                )
+
+                PrivateLocationShareDialog(
+                    show = privateShareTarget != null,
+                    onShareWithoutQr = {
+                        val target = privateShareTarget
+                        privateShareTarget = null
+                        target?.let { viewModel.shareLocation(it, includeQr = false) }
+                    },
+                    onShareWithQr = {
+                        val target = privateShareTarget
+                        privateShareTarget = null
+                        target?.let { viewModel.shareLocation(it, includeQr = true) }
+                    },
+                    onDismiss = { privateShareTarget = null },
                 )
             },
             modifier = modifier,

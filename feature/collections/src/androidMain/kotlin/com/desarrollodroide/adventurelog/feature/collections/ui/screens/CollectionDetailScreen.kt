@@ -126,6 +126,7 @@ import com.desarrollodroide.adventurelog.feature.ui.components.FloatingBottomBar
 import com.desarrollodroide.adventurelog.feature.ui.components.HideShellChrome
 import com.desarrollodroide.adventurelog.feature.ui.components.LocalShellActionHost
 import com.desarrollodroide.adventurelog.feature.ui.components.TopLevelBottomSheet
+import com.desarrollodroide.adventurelog.feature.ui.components.PrivateLocationShareDialog
 import com.desarrollodroide.adventurelog.feature.ui.components.TopLevelDialog
 import com.desarrollodroide.adventurelog.feature.ui.icons.ChinaIcons
 import com.desarrollodroide.adventurelog.feature.ui.session.rememberCurrentUserId
@@ -230,6 +231,7 @@ fun CollectionDetailScreen(
     }
 
     var locationToManageCollections by remember { mutableStateOf<Location?>(null) }
+    var privateShareTarget by remember { mutableStateOf<Location?>(null) }
     var dayPick by rememberSaveable(collectionId) { mutableStateOf<Int?>(null) }
     val itinerary = remember(uiState.collection) { uiState.collection?.itinerary() }
     val itineraryDay = dayPick ?: itinerary?.firstDay(rememberToday()) ?: 0
@@ -379,7 +381,15 @@ fun CollectionDetailScreen(
                                     }
                                 },
                                 onDuplicateAdventure = viewModel::duplicateLocation,
-                                onShareAdventure = viewModel::shareLocation,
+                                onShareAdventure = { adventure ->
+                                    if (!viewModel.notifyOfflineWriteBlocked()) {
+                                        if (adventure.isPublic) {
+                                            viewModel.shareLocation(adventure)
+                                        } else {
+                                            privateShareTarget = adventure
+                                        }
+                                    }
+                                },
                                 onRemoveFromCollection = { adventure ->
                                     viewModel.removeFromCollection(adventure, collectionId)
                                 },
@@ -492,6 +502,21 @@ fun CollectionDetailScreen(
                     },
                     onRefreshCollections = { viewModel.refreshCollections() },
                     onDismiss = { locationToManageCollections = null },
+                )
+
+                PrivateLocationShareDialog(
+                    show = privateShareTarget != null,
+                    onShareWithoutQr = {
+                        val target = privateShareTarget
+                        privateShareTarget = null
+                        target?.let { viewModel.shareLocation(it, includeQr = false) }
+                    },
+                    onShareWithQr = {
+                        val target = privateShareTarget
+                        privateShareTarget = null
+                        target?.let { viewModel.shareLocation(it, includeQr = true) }
+                    },
+                    onDismiss = { privateShareTarget = null },
                 )
             }
         }

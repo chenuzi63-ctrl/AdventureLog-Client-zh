@@ -140,6 +140,12 @@ data class ChinaFootprintSummary(
     /** 用户实际地点总数；聚合接口未提供且全量地点尚未加载时必须保持未知。 */
     val totalLocations: Int? = null,
     val districtsCount: Int = 0,
+    val provincesTotal: Int = 34,
+    val scenic5aCount: Int = 0,
+    val scenic4aCount: Int = 0,
+    val railLinesCount: Int = 0,
+    val nationalRoadsCount: Int = 0,
+    val provinceAdcodes: List<String> = emptyList(),
 )
 
 /** 仅接受有限且位于地球有效范围内的经纬度，供天气逆地理兜底共用。 */
