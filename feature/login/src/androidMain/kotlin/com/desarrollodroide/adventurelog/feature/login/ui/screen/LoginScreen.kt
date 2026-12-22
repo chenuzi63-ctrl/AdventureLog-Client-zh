@@ -626,7 +626,7 @@ private fun FjordHero(modifier: Modifier = Modifier) {
                 contentDescription = null,
             )
             Text(
-                text = "旅迹",
+                text = "云旅迹",
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Bold,
                 color = colors.onSurfaceContainer,

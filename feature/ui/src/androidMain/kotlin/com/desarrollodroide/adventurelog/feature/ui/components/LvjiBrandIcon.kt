@@ -23,7 +23,7 @@ fun LvjiBrandIcon(
     modifier: Modifier = Modifier,
     size: Dp = 40.dp,
     cornerRadius: Dp = 12.dp,
-    contentDescription: String? = "旅迹",
+    contentDescription: String? = "云旅迹",
 ) {
     val shape = RoundedCornerShape(cornerRadius)
     Image(

@@ -55,7 +55,7 @@ private fun termsOfUse(platform: LegalPlatform) = LegalText(
     sections = listOf(
         LegalSection(
             "关于本应用",
-            "旅迹（AdventureLog ${platform.name} 中文发行版，以下简称“本应用”）是面向自托管旅行日志系统 AdventureLog 的独立开源客户端，" +
+            "云旅迹（AdventureLog ${platform.name} 中文发行版，以下简称“本应用”）是面向自托管旅行日志系统 AdventureLog 的独立开源客户端，" +
                 "基于 Antonio Corrales 开发的 AdventureLog 客户端二次开发，与 AdventureLog 官方项目无隶属或背书关系。",
         ),
         LegalSection(
