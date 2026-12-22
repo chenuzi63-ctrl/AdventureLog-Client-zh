@@ -1,10 +1,10 @@
 package com.desarrollodroide.adventurelog.feature.ui.theme
 
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
 import com.desarrollodroide.adventurelog.core.constants.ThemeMode
 import top.yukonga.miuix.kmp.theme.ColorSchemeMode
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -102,9 +102,14 @@ fun WithMiuixThemeFallback(dark: Boolean, content: @Composable () -> Unit) {
 }
 
 /**
- * [WithMiuixThemeFallback] 的默认重载：明暗跟随应用当前的 Material 主题（只读取其背景亮度，不渲染任何 M3 组件）。
+ * 由宿主主题提供的明暗状态；未提供时 [WithMiuixThemeFallback] 自动回退到系统明暗模式。
+ */
+val LocalAppDarkTheme = staticCompositionLocalOf<Boolean?> { null }
+
+/**
+ * [WithMiuixThemeFallback] 的默认重载：优先读取 [LocalAppDarkTheme]，否则跟随系统明暗模式。
  */
 @Composable
 fun WithMiuixThemeFallback(content: @Composable () -> Unit) {
-    WithMiuixThemeFallback(dark = MaterialTheme.colorScheme.background.luminance() < 0.5f, content = content)
+    WithMiuixThemeFallback(dark = LocalAppDarkTheme.current ?: isSystemInDarkTheme(), content = content)
 }

@@ -31,7 +31,7 @@ import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.onRoot
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
-import androidx.compose.material3.Text
+import top.yukonga.miuix.kmp.basic.Text
 import androidx.compose.material3.ExperimentalMaterial3Api
 
 /**
@@ -79,7 +79,7 @@ class SharedComponentsTest {
                 expanded = open,
                 onExpandedChange = { open = it }
             ) {
-                Column { androidx.compose.material3.Text("Inside the card") }
+                Column { Text("Inside the card") }
             }
         }
 

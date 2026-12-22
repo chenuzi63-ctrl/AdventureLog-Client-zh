@@ -4,18 +4,16 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextField
+import top.yukonga.miuix.kmp.basic.TextFieldDefaults
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 fun StyledTextField(
@@ -33,19 +31,15 @@ fun StyledTextField(
     minLines: Int = 1,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     isError: Boolean = false,
-    errorMessage: String = ""
+    errorMessage: String = "",
 ) {
+    val colors = MiuixTheme.colorScheme
     Column(modifier = modifier) {
-        OutlinedTextField(
+        TextField(
             value = value,
             onValueChange = onValueChange,
-            // A label, not a placeholder: a placeholder goes the moment there is text, and a filled
-            // form read "QA123" and "80.00" with nothing saying which was the reservation and
-            // which the price.
-            label = { Text(text = label) },
-            // Only a single-line field gets a fixed height. It used to be forced on every field
-            // together with maxLines = 1, so asking for a multi-line one - a note, a description -
-            // still gave one 55dp line that scrolled sideways.
+            label = label,
+            useLabelAsPlaceholder = false,
             modifier = if (singleLine) {
                 Modifier.fillMaxWidth().heightIn(min = 56.dp)
             } else {
@@ -55,36 +49,31 @@ fun StyledTextField(
             minLines = if (singleLine) 1 else minLines,
             maxLines = if (singleLine) 1 else Int.MAX_VALUE,
             keyboardOptions = keyboardOptions,
-            // Only beside a single line. Material centres a leading icon vertically, so in a
-            // multi-line field it floated halfway down, away from the text it labels.
             leadingIcon = if (singleLine) {
                 {
                     Icon(
                         imageVector = icon,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        tint = if (isError) colors.error else colors.onSurfaceVariantActions,
+                        modifier = Modifier.padding(start = 16.dp),
                     )
                 }
             } else {
                 null
             },
-            isError = isError,
-            // Outlined, as the canvas draws its fields: a 14dp box with its label riding the line,
-            // on the white of the form's section, the border taking the primary colour when focused.
-            shape = RoundedCornerShape(14.dp),
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedContainerColor = Color.Transparent,
-                unfocusedContainerColor = Color.Transparent,
-                focusedBorderColor = if (isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
-                unfocusedBorderColor = if (isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.outline
-            )
+            cornerRadius = 14.dp,
+            colors = TextFieldDefaults.textFieldColors(
+                backgroundColor = colors.secondaryContainer,
+                labelColor = if (isError) colors.error else colors.onSurfaceVariantSummary,
+                borderColor = if (isError) colors.error else colors.primary,
+            ),
         )
         if (isError && errorMessage.isNotEmpty()) {
             Text(
                 text = errorMessage,
-                color = MaterialTheme.colorScheme.error,
-                style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier.padding(start = 16.dp, top = 2.dp)
+                color = colors.error,
+                style = MiuixTheme.textStyles.footnote1,
+                modifier = Modifier.padding(start = 16.dp, top = 2.dp),
             )
         }
     }

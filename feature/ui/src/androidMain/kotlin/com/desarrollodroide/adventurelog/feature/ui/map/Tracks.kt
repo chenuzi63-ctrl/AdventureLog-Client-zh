@@ -1,10 +1,10 @@
 package com.desarrollodroide.adventurelog.feature.ui.map
 
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.unit.dp
 import com.desarrollodroide.adventurelog.core.model.TrackLine
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
  * GPX tracks as lines on a map (issue #64: the server sent them, and nothing drew them). The
@@ -12,7 +12,7 @@ import com.desarrollodroide.adventurelog.core.model.TrackLine
  */
 @Composable
 fun rememberTrackPolylines(tracks: List<TrackLine>): List<MapPolyline> {
-    val color = MaterialTheme.colorScheme.primary
+    val color = MiuixTheme.colorScheme.primary
     return remember(tracks, color) {
         tracks.map { line -> MapPolyline(points = line.geoPoints(), color = color, width = 4.dp) }
     }

@@ -82,7 +82,7 @@ import com.desarrollodroide.adventurelog.feature.collections.ui.components.Colle
 import com.desarrollodroide.adventurelog.feature.collections.ui.components.CollectionsErrorCard
 import com.desarrollodroide.adventurelog.feature.collections.ui.components.CollectionsIconBadge
 import com.desarrollodroide.adventurelog.feature.collections.ui.components.CollectionsLoadingBox
-import com.desarrollodroide.adventurelog.feature.collections.ui.components.CollectionsManageCollectionsSheet
+import com.adventurelog.china.ui.components.ManageCollectionsSheet
 import com.desarrollodroide.adventurelog.feature.collections.ui.components.CollectionsMarkdownText
 import com.desarrollodroide.adventurelog.feature.collections.ui.components.CollectionsMetaChip
 import com.desarrollodroide.adventurelog.feature.collections.ui.components.CollectionsPlaceRow
@@ -492,7 +492,7 @@ fun CollectionDetailScreen(
                     )
                 }
 
-                CollectionsManageCollectionsSheet(
+                ManageCollectionsSheet(
                     location = locationToManageCollections,
                     allCollections = allCollections,
                     isLoadingCollections = collectionsLoading,

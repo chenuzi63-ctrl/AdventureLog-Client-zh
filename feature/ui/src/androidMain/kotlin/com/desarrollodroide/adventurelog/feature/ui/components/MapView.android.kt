@@ -3,8 +3,6 @@ package com.desarrollodroide.adventurelog.feature.ui.components
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -18,6 +16,8 @@ import com.desarrollodroide.adventurelog.feature.ui.map.GeoPoint
 import com.desarrollodroide.adventurelog.feature.ui.map.MapMarker
 import com.desarrollodroide.adventurelog.feature.ui.map.MapPolyline
 import com.desarrollodroide.adventurelog.feature.ui.map.rememberAppMapCamera
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
  * The two ends of a journey on a map: either, both, or neither may be known yet.
@@ -32,7 +32,7 @@ fun MapView(
     destinationLat: Double?,
     destinationLng: Double?,
     onMapClick: (Double, Double) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     val origin = remember(originLat, originLng) {
         if (originLat != null && originLng != null) GeoPoint(originLat, originLng) else null
@@ -46,13 +46,13 @@ fun MapView(
     if (origin == null && destination == null) {
         Box(
             modifier = modifier.fillMaxSize().padding(24.dp),
-            contentAlignment = Alignment.Center
+            contentAlignment = Alignment.Center,
         ) {
             Text(
                 text = "在上方搜索地点，结果会显示在这里。",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center
+                style = MiuixTheme.textStyles.body2,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                textAlign = TextAlign.Center,
             )
         }
         return
@@ -75,7 +75,7 @@ fun MapView(
         destination?.let { MapMarker(key = "to", position = it, title = "目的地") },
     )
     val line = if (origin != null && destination != null) {
-        listOf(MapPolyline(listOf(origin, destination), MaterialTheme.colorScheme.primary, 2.5.dp))
+        listOf(MapPolyline(listOf(origin, destination), MiuixTheme.colorScheme.primary, 2.5.dp))
     } else {
         emptyList()
     }
