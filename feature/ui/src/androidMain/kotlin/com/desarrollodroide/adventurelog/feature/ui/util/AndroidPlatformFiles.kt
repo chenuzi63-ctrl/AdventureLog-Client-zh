@@ -1,14 +1,19 @@
 package com.desarrollodroide.adventurelog.feature.ui.util
 
 import android.content.ActivityNotFoundException
+import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.core.content.FileProvider
-import org.koin.core.scope.Scope
+import co.touchlab.kermit.Logger
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.koin.core.scope.Scope
 import java.io.File
+
+private val logger = Logger.withTag("AndroidPlatformFiles")
 
 class AndroidPlatformFiles(
     private val context: Context
@@ -27,6 +32,7 @@ class AndroidPlatformFiles(
             Intent(Intent.ACTION_SEND).apply {
                 type = mimeType
                 putExtra(Intent.EXTRA_STREAM, uri)
+                clipData = ClipData.newRawUri(null, uri)
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
         }
@@ -63,10 +69,12 @@ class AndroidPlatformFiles(
 
             context.startActivity(chooser)
             true
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: ActivityNotFoundException) {
             false
         } catch (e: Exception) {
-            e.printStackTrace()
+            logger.e(e) { "Failed to hand off file" }
             false
         }
     }
@@ -76,6 +84,7 @@ class AndroidPlatformFiles(
         withContext(Dispatchers.IO) {
             File(context.cacheDir, SHARED_DIR).deleteRecursively()
             File(context.cacheDir, CAMERA_DIR).deleteRecursively()
+            File(context.cacheDir, SHARED_POSTERS_DIR).deleteRecursively()
         }
     }
 
@@ -83,12 +92,17 @@ class AndroidPlatformFiles(
     internal companion object {
         const val SHARED_DIR = "attachments"
         const val CAMERA_DIR = "images"
+        const val SHARED_POSTERS_DIR = "shared_posters"
     }
 }
 
 /** Keeps a server-supplied name from escaping the cache directory. */
 private fun String.sanitisedFileName(): String =
-    substringAfterLast('/').substringAfterLast('\\').ifBlank { "attachment" }
+    substringAfterLast('/')
+        .substringAfterLast('\\')
+        .trim()
+        .takeIf { it.isNotEmpty() && it != "." && it != ".." }
+        ?: "attachment"
 
 /** The Android `Context`, already registered by `androidContext()`. */
 actual fun Scope.createPlatformFiles(): PlatformFiles =

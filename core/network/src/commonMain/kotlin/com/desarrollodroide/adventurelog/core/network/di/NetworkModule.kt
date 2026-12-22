@@ -63,8 +63,4 @@ val networkModule = module {
             }
         }
     }
-
-    single {
-        HttpClient()
-    }
 }

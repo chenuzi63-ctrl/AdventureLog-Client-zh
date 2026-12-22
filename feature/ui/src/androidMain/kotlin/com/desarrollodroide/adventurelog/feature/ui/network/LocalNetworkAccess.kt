@@ -32,7 +32,9 @@ import com.desarrollodroide.adventurelog.feature.ui.theme.WithMiuixThemeFallback
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.withTimeoutOrNull
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.Text
@@ -61,10 +63,17 @@ fun hasLocalNetworkAccess(context: Context): Boolean =
 suspend fun pointsAtLocalNetwork(serverUrl: String?, lookupTimeoutMs: Long = 2_000): Boolean =
     pointsAtLocalNetwork(serverUrl) { host ->
         // The lookup blocks and cannot be cancelled, so the wait is what gets the time limit.
-        val lookup = CoroutineScope(Dispatchers.IO).async {
-            InetAddress.getAllByName(host).map { it.address }
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        try {
+            val lookup = scope.async {
+                runCatching {
+                    InetAddress.getAllByName(host).map { it.address }
+                }.getOrDefault(emptyList())
+            }
+            withTimeoutOrNull(lookupTimeoutMs) { lookup.await() }.orEmpty()
+        } finally {
+            scope.cancel()
         }
-        withTimeoutOrNull(lookupTimeoutMs) { lookup.await() }.orEmpty()
     }
 
 /** The app's standing with the local network, and the way to ask the user for it. */

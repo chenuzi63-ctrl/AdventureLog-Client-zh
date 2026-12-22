@@ -90,6 +90,8 @@ class LoginViewModel(
                 restoreTypedFields()
                 _uiState.update { LoginUiState.Empty }
 
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 logger.e(e) { "Error during initialization" }
                 _loginFormState.update { LoginFormState() }
@@ -132,6 +134,8 @@ class LoginViewModel(
                     )
                 }
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             logger.e(e) { "Error loading remember me credentials" }
             _loginFormState.update { LoginFormState() }
@@ -302,6 +306,8 @@ class LoginViewModel(
                 try {
                     rememberMeCredentialsUseCase.clear()
                     logger.d { "Cleared saved credentials because user unchecked remember me" }
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     logger.e(e) { "Error clearing saved credentials" }
                 }
@@ -358,6 +364,8 @@ class LoginViewModel(
                         }
                     }
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 logger.e(e) { "Unexpected error during login" }
                 val detail = e.message?.takeIf { it.isNotBlank() }
@@ -405,6 +413,8 @@ class LoginViewModel(
                         }
                     }
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 logger.e(e) { "Unexpected error sending the second factor" }
                 _uiState.update { LoginUiState.CodeRequired(error = VerifyLoginCodeUseCase.FAILED) }

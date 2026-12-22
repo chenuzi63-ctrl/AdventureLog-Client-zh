@@ -103,11 +103,15 @@ class AndroidImageBytesProvider(
         val androidUri = uri.toUri()
         var fileName = "image.jpg"
 
-        context.contentResolver.query(androidUri, null, null, null, null)?.use { cursor ->
-            if (cursor.moveToFirst()) {
-                val nameIndex = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-                if (nameIndex != -1) {
-                    fileName = cursor.getString(nameIndex)
+        runCatching {
+            context.contentResolver.query(androidUri, null, null, null, null)?.use { cursor ->
+                if (cursor.moveToFirst()) {
+                    val nameIndex = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                    if (nameIndex != -1) {
+                        cursor.getString(nameIndex)?.takeIf { it.isNotBlank() }?.let {
+                            fileName = it
+                        }
+                    }
                 }
             }
         }
