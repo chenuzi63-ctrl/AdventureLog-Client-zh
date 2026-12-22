@@ -7,7 +7,7 @@ import androidx.navigation.navArgument
 import com.desarrollodroide.adventurelog.core.common.navigation.NavigationRoutes
 import com.desarrollodroide.adventurelog.core.model.Transportation
 import com.desarrollodroide.adventurelog.feature.collections.ui.screens.addEditTransportation.AddEditTransportationScreen
-import kotlinx.serialization.json.Json
+import com.desarrollodroide.adventurelog.feature.ui.navigation.NavigationJson
 
 interface TransportationsNavigator {
     fun navigateToAddTransportation(collectionId: String)
@@ -18,11 +18,6 @@ interface TransportationsNavigator {
 fun NavGraphBuilder.transportationsScreen(
     navigator: TransportationsNavigator
 ) {
-    val json = Json {
-        ignoreUnknownKeys = true
-        encodeDefaults = true
-        isLenient = true
-    }
 
     composable(
         route = NavigationRoutes.Collections.Transportations.addRoute,
@@ -58,7 +53,7 @@ fun NavGraphBuilder.transportationsScreen(
         val transportationJson = backStackEntry.savedStateHandle.get<String>("transportationJson") ?: ""
         
         val transportation = if (transportationJson.isNotEmpty()) {
-            json.decodeFromString<Transportation>(transportationJson)
+            NavigationJson.decodeFromString<Transportation>(transportationJson)
         } else {
             null
         }

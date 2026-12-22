@@ -56,6 +56,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.rememberAsyncImagePainter
 import com.adventurelog.china.contract.ChinaPoiSearchItemUiModel
+import com.adventurelog.china.ui.components.ChinaIconBadge
 import com.adventurelog.china.ui.components.ChinaPoiSearchResultItem
 import com.desarrollodroide.adventurelog.core.constants.ThemeMode
 import com.desarrollodroide.adventurelog.core.domain.repository.SettingsRepository
@@ -197,21 +198,15 @@ internal fun MapIconBadge(
     cornerRadius: Dp = 11.dp,
     tint: Color = MiuixTheme.colorScheme.primary,
     containerColor: Color = tint.copy(alpha = 0.14f),
-) {
-    Box(
-        modifier = modifier
-            .size(size)
-            .squircleBackground(color = containerColor, cornerRadius = cornerRadius),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = tint,
-            modifier = Modifier.size(iconSize),
-        )
-    }
-}
+) = ChinaIconBadge(
+    icon = icon,
+    modifier = modifier,
+    size = size,
+    iconSize = iconSize,
+    cornerRadius = cornerRadius,
+    tint = tint,
+    containerColor = containerColor,
+)
 
 /**
  * 格式化地点副标题（如「云南省 · 景区」），并将 `General` 分类本地化为「通用」。

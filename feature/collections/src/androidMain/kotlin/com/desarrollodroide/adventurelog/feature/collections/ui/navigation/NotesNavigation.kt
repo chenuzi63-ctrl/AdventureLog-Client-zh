@@ -8,7 +8,7 @@ import androidx.navigation.navArgument
 import com.desarrollodroide.adventurelog.core.common.navigation.NavigationRoutes
 import com.desarrollodroide.adventurelog.core.model.Note
 import com.desarrollodroide.adventurelog.feature.collections.ui.screens.addEditNote.AddEditNoteScreen
-import kotlinx.serialization.json.Json
+import com.desarrollodroide.adventurelog.feature.ui.navigation.NavigationJson
 
 interface NotesNavigator {
     fun navigateToAddNote(collectionId: String)
@@ -17,11 +17,6 @@ interface NotesNavigator {
 }
 
 fun NavGraphBuilder.notesScreen(navigator: NotesNavigator) {
-    val json = Json {
-        ignoreUnknownKeys = true
-        encodeDefaults = true
-        isLenient = true
-    }
 
     composable(
         route = NavigationRoutes.Collections.Notes.addRoute,
@@ -50,7 +45,7 @@ fun NavGraphBuilder.notesScreen(navigator: NotesNavigator) {
     ) { entry ->
         val noteJson = entry.routeArgument("noteJson")
         val note = if (noteJson.isNotEmpty()) {
-            runCatching { json.decodeFromString<Note>(noteJson) }.getOrNull()
+            runCatching { NavigationJson.decodeFromString<Note>(noteJson) }.getOrNull()
         } else {
             null
         }

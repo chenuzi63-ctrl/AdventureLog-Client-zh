@@ -8,7 +8,7 @@ import androidx.navigation.navArgument
 import com.desarrollodroide.adventurelog.core.common.navigation.NavigationRoutes
 import com.desarrollodroide.adventurelog.core.model.Lodging
 import com.desarrollodroide.adventurelog.feature.collections.ui.screens.addEditLodging.AddEditLodgingScreen
-import kotlinx.serialization.json.Json
+import com.desarrollodroide.adventurelog.feature.ui.navigation.NavigationJson
 
 interface LodgingNavigator {
     fun navigateToAddLodging(collectionId: String)
@@ -17,11 +17,6 @@ interface LodgingNavigator {
 }
 
 fun NavGraphBuilder.lodgingScreen(navigator: LodgingNavigator) {
-    val json = Json {
-        ignoreUnknownKeys = true
-        encodeDefaults = true
-        isLenient = true
-    }
 
     composable(
         route = NavigationRoutes.Collections.Lodgings.addRoute,
@@ -50,7 +45,7 @@ fun NavGraphBuilder.lodgingScreen(navigator: LodgingNavigator) {
     ) { entry ->
         val lodgingJson = entry.routeArgument("lodgingJson")
         val lodging = if (lodgingJson.isNotEmpty()) {
-            runCatching { json.decodeFromString<Lodging>(lodgingJson) }.getOrNull()
+            runCatching { NavigationJson.decodeFromString<Lodging>(lodgingJson) }.getOrNull()
         } else {
             null
         }

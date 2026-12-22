@@ -26,18 +26,13 @@ import com.desarrollodroide.adventurelog.feature.locations.ui.navigation.locatio
 import com.desarrollodroide.adventurelog.feature.login.ui.navigation.LoginNavigator
 import com.desarrollodroide.adventurelog.feature.login.ui.navigation.loginNavGraph
 import com.desarrollodroide.adventurelog.feature.ui.navigation.AnimatedNavHost
-import kotlinx.serialization.json.Json
+import com.desarrollodroide.adventurelog.feature.ui.navigation.NavigationJson
 
 @Composable
 fun AdventureLogNavGraph(
     modifier: Modifier = Modifier,
     navController: NavHostController = rememberNavController()
 ) {
-    val json = Json {
-        ignoreUnknownKeys = true
-        encodeDefaults = true
-        isLenient = true
-    }
 
     val loginNavigator = object : LoginNavigator {
         override fun goToHome() {
@@ -76,7 +71,7 @@ fun AdventureLogNavGraph(
 
         override fun navigateToEditLocation(location: Location, openImages: Boolean, openVisits: Boolean) {
             navController.navigate(
-                NavigationRoutes.Locations.createEditRoute(location.id, json.encodeToString(location), openImages, openVisits)
+                NavigationRoutes.Locations.createEditRoute(location.id, NavigationJson.encodeToString(location), openImages, openVisits)
             ) { launchSingleTop = true }
         }
     }
@@ -130,7 +125,7 @@ fun AdventureLogNavGraph(
             navController.navigate(
                 NavigationRoutes.Locations.createEditRoute(
                     adventure.id,
-                    json.encodeToString(adventure),
+                    NavigationJson.encodeToString(adventure),
                     openImages,
                 )
             ) { launchSingleTop = true }

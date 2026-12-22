@@ -13,7 +13,7 @@ import com.desarrollodroide.adventurelog.core.common.navigation.NavigationRoutes
 import com.desarrollodroide.adventurelog.core.model.Location
 import com.desarrollodroide.adventurelog.feature.locations.ui.screens.addEdit.AddEditLocationScreen
 import com.desarrollodroide.adventurelog.feature.locations.ui.screens.locationsList.LocationListScreen
-import kotlinx.serialization.json.Json
+import com.desarrollodroide.adventurelog.feature.ui.navigation.NavigationJson
 
 /**
  * Navigator interface for Locations feature
@@ -40,11 +40,6 @@ fun NavGraphBuilder.locationsScreen(
     standalone: Boolean = false
 ) {
     val formModifier = if (standalone) Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding() else Modifier
-    val json = Json {
-        ignoreUnknownKeys = true
-        encodeDefaults = true
-        isLenient = true
-    }
     
     // Locations List Screen
     if (registerListRoute) composable(route = NavigationRoutes.Locations.route) {
@@ -56,11 +51,11 @@ fun NavGraphBuilder.locationsScreen(
                 navigator.navigateToAddLocation()
             },
             onEditAdventure = { adventure ->
-                val adventureJson = json.encodeToString(adventure)
+                val adventureJson = NavigationJson.encodeToString(adventure)
                 navigator.navigateToEditLocation(adventure.id, adventureJson)
             },
             onAddPhoto = { adventure ->
-                navigator.navigateToEditLocation(adventure.id, json.encodeToString(adventure), openImages = true)
+                navigator.navigateToEditLocation(adventure.id, NavigationJson.encodeToString(adventure), openImages = true)
             }
         )
     }
@@ -114,7 +109,7 @@ fun NavGraphBuilder.locationsScreen(
         val openVisits = backStackEntry.savedStateHandle.get<Boolean>("openVisits") ?: false
         
         val location = if (adventureJson.isNotEmpty()) {
-            json.decodeFromString<Location>(adventureJson)
+            NavigationJson.decodeFromString<Location>(adventureJson)
         } else {
             null
         }

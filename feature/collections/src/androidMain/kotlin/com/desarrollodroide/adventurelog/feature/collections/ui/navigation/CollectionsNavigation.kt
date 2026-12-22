@@ -33,7 +33,7 @@ import com.desarrollodroide.adventurelog.feature.collections.ui.screens.Collecti
 import com.desarrollodroide.adventurelog.feature.collections.ui.screens.CollectionsScreen
 import com.desarrollodroide.adventurelog.feature.collections.viewmodel.AddEditCollectionViewModel
 import com.desarrollodroide.adventurelog.feature.ui.components.FloatingBottomBarSnackbarHost
-import kotlinx.serialization.json.Json
+import com.desarrollodroide.adventurelog.feature.ui.navigation.NavigationJson
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 import top.yukonga.miuix.kmp.basic.Scaffold
@@ -71,11 +71,6 @@ fun NavGraphBuilder.collectionsScreen(
     registerListRoute: Boolean = true,
     standalone: Boolean = false,
 ) {
-    val json = Json {
-        ignoreUnknownKeys = true
-        encodeDefaults = true
-        isLenient = true
-    }
 
     // Collections List Screen
     if (registerListRoute) composable(route = NavigationRoutes.Collections.route) { backStackEntry ->
@@ -126,7 +121,7 @@ fun NavGraphBuilder.collectionsScreen(
             onAddPlace = { navigator.navigateToAddPlace(collectionId) },
             onAddTransportation = { navigator.navigateToAddTransportation(collectionId) },
             onEditTransportation = { transportation ->
-                val transportationJson = json.encodeToString(
+                val transportationJson = NavigationJson.encodeToString(
                     serializer = Transportation.serializer(),
                     value = transportation,
                 )
@@ -139,21 +134,21 @@ fun NavGraphBuilder.collectionsScreen(
                 navigator.navigateToEditLodging(
                     collectionId = id,
                     lodgingId = stay.id,
-                    lodgingJson = json.encodeToString(serializer = Lodging.serializer(), value = stay),
+                    lodgingJson = NavigationJson.encodeToString(serializer = Lodging.serializer(), value = stay),
                 )
             },
             onEditChecklist = { id, list ->
                 navigator.navigateToEditChecklist(
                     collectionId = id,
                     checklistId = list.id,
-                    checklistJson = json.encodeToString(serializer = Checklist.serializer(), value = list),
+                    checklistJson = NavigationJson.encodeToString(serializer = Checklist.serializer(), value = list),
                 )
             },
             onEditNote = { id, note ->
                 navigator.navigateToEditNote(
                     collectionId = id,
                     noteId = note.id,
-                    noteJson = json.encodeToString(serializer = Note.serializer(), value = note),
+                    noteJson = NavigationJson.encodeToString(serializer = Note.serializer(), value = note),
                 )
             },
         )

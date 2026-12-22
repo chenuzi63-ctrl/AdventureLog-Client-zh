@@ -8,7 +8,7 @@ import androidx.navigation.navArgument
 import com.desarrollodroide.adventurelog.core.common.navigation.NavigationRoutes
 import com.desarrollodroide.adventurelog.core.model.Checklist
 import com.desarrollodroide.adventurelog.feature.collections.ui.screens.addEditChecklist.AddEditChecklistScreen
-import kotlinx.serialization.json.Json
+import com.desarrollodroide.adventurelog.feature.ui.navigation.NavigationJson
 
 interface ChecklistsNavigator {
     fun navigateToAddChecklist(collectionId: String)
@@ -17,11 +17,6 @@ interface ChecklistsNavigator {
 }
 
 fun NavGraphBuilder.checklistsScreen(navigator: ChecklistsNavigator) {
-    val json = Json {
-        ignoreUnknownKeys = true
-        encodeDefaults = true
-        isLenient = true
-    }
 
     composable(
         route = NavigationRoutes.Collections.Checklists.addRoute,
@@ -50,7 +45,7 @@ fun NavGraphBuilder.checklistsScreen(navigator: ChecklistsNavigator) {
     ) { entry ->
         val checklistJson = entry.routeArgument("checklistJson")
         val checklist = if (checklistJson.isNotEmpty()) {
-            runCatching { json.decodeFromString<Checklist>(checklistJson) }.getOrNull()
+            runCatching { NavigationJson.decodeFromString<Checklist>(checklistJson) }.getOrNull()
         } else {
             null
         }
