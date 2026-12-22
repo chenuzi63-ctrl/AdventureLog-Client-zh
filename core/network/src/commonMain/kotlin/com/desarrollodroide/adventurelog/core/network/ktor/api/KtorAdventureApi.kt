@@ -1,7 +1,13 @@
 package com.desarrollodroide.adventurelog.core.network.ktor.api
 
 import com.desarrollodroide.adventurelog.core.network.ktor.runNetworkCatching
+import com.desarrollodroide.adventurelog.core.network.datasource.SEARCH_LOCATION_PAGE_LIMIT
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -106,7 +112,7 @@ internal class KtorAdventureApi(
 
         // If there's a search query, use the search endpoint
         if (!searchQuery.isNullOrBlank()) {
-            return searchLocations(searchQuery, page = page, pageSize = pageSize)
+            return searchLocations(searchQuery, page, pageSize.coerceIn(1, SEARCH_LOCATION_PAGE_LIMIT))
         }
 
         // Otherwise use the filtered endpoint
@@ -273,15 +279,23 @@ internal class KtorAdventureApi(
 
         // A hit whose location cannot be loaded is dropped rather than failing the page: the
         // search index can outlive the record it points at.
-        val locations = ids.mapNotNull { id ->
-            try {
-                getAdventureDetail(id)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                logger.w { "Skipping search hit $id: ${e.message}" }
-                null
-            }
+        // Filters need tags, collections and visit state absent from the ranked search hits.
+        val locations = coroutineScope {
+            val permits = Semaphore(4)
+            ids.take(pageSize).map { id ->
+                async {
+                    permits.withPermit {
+                        try {
+                            getAdventureDetail(id)
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            logger.w { "Skipping search hit $id: ${e.message}" }
+                            null
+                        }
+                    }
+                }
+            }.awaitAll().filterNotNull()
         }
 
         logger.d { "📦 Search Response - ${locations.size} of ${ids.size} hits loaded for '$searchQuery'" }

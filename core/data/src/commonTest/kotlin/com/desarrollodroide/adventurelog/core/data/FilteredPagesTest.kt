@@ -133,7 +133,16 @@ class FilteredPagesTest {
 
         source(server, search = "place", tags = listOf("coast")).page()
 
-        assertEquals(listOf(30), server.sizesAsked)
+        assertEquals(listOf(15), server.sizesAsked)
+    }
+
+    @Test
+    fun searchContinuesAcrossTheDetailLimit() = runTest {
+        val source = source(Server(total = 16), search = "place")
+        val first = source.page()
+        assertEquals(15, first.data.size)
+        assertEquals(2, first.nextKey)
+        assertEquals(listOf("p15"), source.page(key = first.nextKey).data.map { it.id })
     }
 
     @Test

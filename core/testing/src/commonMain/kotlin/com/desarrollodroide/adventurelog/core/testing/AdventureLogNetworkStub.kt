@@ -333,6 +333,8 @@ abstract class AdventureLogNetworkStub : AdventureLogNetwork {
         imageBytes: ByteArray,
         fileName: String
     ): ContentImageDTO? = unused()
+    override suspend fun uploadAttachment(contentType: String, objectId: String, bytes: ByteArray, fileName: String): Unit = unused()
+
     override suspend fun deleteImage(imageId: String): Unit = unused()
     override suspend fun setPrimaryImage(imageId: String): Unit = unused()
     override suspend fun updateLocationCollections(locationId: String, collections: List<String>): LocationDTO = unused()

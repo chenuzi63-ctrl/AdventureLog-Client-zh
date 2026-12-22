@@ -11,6 +11,8 @@ interface ContentApi {
         fileName: String
     ): ContentImageDTO?
 
+    suspend fun uploadAttachment(contentType: String, objectId: String, bytes: ByteArray, fileName: String)
+
     suspend fun deleteImage(imageId: String)
 
     /** The server refuses (400) an image that is already the primary one. */

@@ -1,5 +1,6 @@
 package com.desarrollodroide.adventurelog.core.data.paging
 
+import com.desarrollodroide.adventurelog.core.network.datasource.SEARCH_LOCATION_PAGE_LIMIT
 import kotlinx.coroutines.CancellationException
 import app.cash.paging.PagingSource
 import app.cash.paging.PagingState
@@ -45,7 +46,11 @@ class AdventuresPagingSourceFiltered(
      * its largest size: a tag few places carry would otherwise take a request per 30 places.
      * A search stays in small pages, since each of its hits costs a request of its own.
      */
-    private val requestSize = if (!tags.isNullOrEmpty() && !searching) MAX_PAGE_SIZE else pageSize
+    private val requestSize = when {
+        searching -> minOf(pageSize, SEARCH_LOCATION_PAGE_LIMIT)
+        !tags.isNullOrEmpty() -> MAX_PAGE_SIZE
+        else -> pageSize
+    }
 
     /**
      * Whether a place belongs in the list. The search endpoint ignores every filter, so for a

@@ -1192,6 +1192,9 @@ class KtorAdventureLogNetwork(
         )
     }
 
+    override suspend fun uploadAttachment(contentType: String, objectId: String, bytes: ByteArray, fileName: String) =
+        contentDataSource.uploadAttachment(contentType, objectId, bytes, fileName)
+
     override suspend fun deleteImage(imageId: String) {
         ensureInitialized()
         contentDataSource.deleteImage(imageId)

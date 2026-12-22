@@ -93,6 +93,8 @@ import top.yukonga.miuix.kmp.basic.SnackbarDuration
 import top.yukonga.miuix.kmp.basic.SnackbarHost
 import top.yukonga.miuix.kmp.basic.SnackbarHostState
 import top.yukonga.miuix.kmp.basic.Surface
+import com.desarrollodroide.adventurelog.feature.login.UNENCRYPTED_CONNECTION
+import com.desarrollodroide.adventurelog.feature.login.shouldWarnPublicHttp
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -403,6 +405,13 @@ fun ContentViews(
                             onValueChange = onServerUrlChange,
                             onClick = { },
                         )
+                        if (shouldWarnPublicHttp(loginFormState.serverUrl)) {
+                            Text(
+                                text = UNENCRYPTED_CONNECTION,
+                                style = MiuixTheme.textStyles.footnote1,
+                                color = colors.onSurfaceVariantSummary,
+                            )
+                        }
                         UserTextField(
                             user = loginFormState.userName,
                             userError = loginFormState.userNameError,
