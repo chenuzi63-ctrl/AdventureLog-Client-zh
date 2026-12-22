@@ -38,8 +38,13 @@ interface AdventureApi {
     /** Server-side copy. Everything but collections and visits, named "Copy of ...". */
     suspend fun duplicateLocation(locationId: String): LocationDTO
 
-    /** A rendered PNG share card. [aspect] is one of square, story or landscape. */
-    suspend fun getShareImage(locationId: String, aspect: String): ByteArray
+    /**
+     * A rendered PNG share card. [aspect] is one of square, story or landscape.
+     *
+     * [qr] chooses whether the card carries a link QR code: true sends `qr=1`, false sends `qr=0`,
+     * null lets the server decide from whether the location is public.
+     */
+    suspend fun getShareImage(locationId: String, aspect: String, qr: Boolean? = null): ByteArray
     
     /**
      * Create a new location

@@ -272,9 +272,10 @@ class AdventuresRepositoryImpl(
 
     override suspend fun getShareImage(
         locationId: String,
-        aspect: String
+        aspect: String,
+        includeQr: Boolean?,
     ): Either<ApiResponse, ByteArray> = call {
-        networkDataSource.getShareImage(locationId, aspect)
+        networkDataSource.getShareImage(locationId, aspect, includeQr)
     }
 
     private inline fun <T> call(block: () -> T): Either<ApiResponse, T> = try {

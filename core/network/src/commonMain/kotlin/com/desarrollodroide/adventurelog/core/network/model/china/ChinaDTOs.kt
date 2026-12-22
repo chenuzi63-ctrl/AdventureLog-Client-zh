@@ -175,7 +175,7 @@ data class ChinaHomeDashboardDTO(
     @SerialName("next_trip") val nextTrip: ChinaNextTripSummaryDTO? = null,
     @SerialName("upcoming_schedule") val upcomingSchedule: List<ChinaUpcomingScheduleItemDTO> = emptyList(),
     @SerialName("budget_summary") val budgetSummary: ChinaBudgetSummaryDTO? = null,
-    @SerialName("footprint_summary") val footprintSummary: ChinaFootprintSummaryDTO? = null,
+    @SerialName("footprint_summary") val footprintSummary: FootprintSummaryDTO? = null,
     @SerialName("generated_at") val generatedAt: String? = null,
 )
 
@@ -264,6 +264,20 @@ fun ChinaFootprintSummaryDTO.toDomain(): ChinaFootprintSummary = ChinaFootprintS
     districtsCount = districtsCount,
 )
 
+fun FootprintSummaryDTO.toHomeFootprintSummary(): ChinaFootprintSummary = ChinaFootprintSummary(
+    visitedProvinces = provincesCount,
+    visitedCities = citiesCount,
+    visitedLocations = 0,
+    totalLocations = null,
+    districtsCount = districtsCount,
+    provincesTotal = provincesTotal,
+    scenic5aCount = scenic5aCount,
+    scenic4aCount = scenic4aCount,
+    railLinesCount = railLinesCount,
+    nationalRoadsCount = nationalRoadsCount,
+    provinceAdcodes = provinceAdcodes,
+)
+
 fun ChinaHomeDashboardDTO.toDomain(): ChinaHomeDashboard = ChinaHomeDashboard(
     nextTrip = nextTrip?.let {
         ChinaNextTripSummary(
@@ -300,7 +314,7 @@ fun ChinaHomeDashboardDTO.toDomain(): ChinaHomeDashboard = ChinaHomeDashboard(
             isOverBudget = it.isOverBudget,
         )
     },
-    footprintSummary = footprintSummary?.toDomain(),
+    footprintSummary = footprintSummary?.toHomeFootprintSummary(),
     generatedAt = generatedAt,
 )
 

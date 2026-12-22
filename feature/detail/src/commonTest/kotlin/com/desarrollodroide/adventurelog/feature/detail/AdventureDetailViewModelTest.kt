@@ -72,10 +72,18 @@ class AdventureDetailViewModelTest {
         val server: CompletableDeferred<Either<ApiResponse, Location>> = CompletableDeferred(),
     ) : LocationsRepositoryStub() {
         var serverReads = 0
+        var lastShareIncludeQr: Boolean? = null
 
         init { selectedLocation = listCopy }
 
-        override suspend fun getShareImage(locationId: String, aspect: String) = share
+        override suspend fun getShareImage(
+            locationId: String,
+            aspect: String,
+            includeQr: Boolean?,
+        ): Either<ApiResponse, ByteArray> {
+            lastShareIncludeQr = includeQr
+            return share
+        }
         override suspend fun fetchLocation(objectId: String): Either<ApiResponse, Location> {
             serverReads++
             return server.await()
@@ -214,5 +222,20 @@ class AdventureDetailViewModelTest {
         // "无法连接服务器，请检查网络连接。" here, "无法连接服务器，请检查网络连接。" in the note and region use
         // cases: the same condition, worded three ways across the app.
         assertEquals("无法连接服务器，请检查网络连接。", vm.attachmentMessage.value)
+    }
+
+    @Test
+    fun sharingWithQrChoiceForwardsIncludeQrToRepository() = runTest(dispatcher) {
+        val repo = Repo(share = Either.Right(byteArrayOf(1, 2, 3)))
+        val vm = viewModel(FakeHandoff(), repo)
+        val place: Location = PreviewData.locations.first()
+
+        vm.shareLocation(place, includeQr = false)
+        testScheduler.advanceUntilIdle()
+        assertEquals(false, repo.lastShareIncludeQr)
+
+        vm.shareLocation(place, includeQr = true)
+        testScheduler.advanceUntilIdle()
+        assertEquals(true, repo.lastShareIncludeQr)
     }
 }

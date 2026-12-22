@@ -113,8 +113,12 @@ class LocationsViewModelTest {
             return flowOf(PagingData.empty())
         }
 
-        override suspend fun getShareImage(locationId: String, aspect: String) =
-            onShare ?: super.getShareImage(locationId, aspect)
+        var lastShareIncludeQr: Boolean? = null
+
+        override suspend fun getShareImage(locationId: String, aspect: String, includeQr: Boolean?): Either<ApiResponse, ByteArray> {
+            lastShareIncludeQr = includeQr
+            return onShare ?: super.getShareImage(locationId, aspect, includeQr)
+        }
 
         override suspend fun duplicateLocation(locationId: String) =
             onDuplicate ?: super.duplicateLocation(locationId)
@@ -373,6 +377,21 @@ class LocationsViewModelTest {
     }
 
     @Test
+    fun sharingWithQrChoiceForwardsIncludeQrToRepository() = runTest(dispatcher) {
+        val locations = RecordingLocations(onShare = Either.Right(byteArrayOf(1, 2, 3)))
+        val vm = viewModel(locations = locations, files = AcceptingFiles())
+        testScheduler.advanceUntilIdle()
+
+        vm.shareLocation(place, includeQr = false)
+        testScheduler.advanceUntilIdle()
+        assertEquals(false, locations.lastShareIncludeQr)
+
+        vm.shareLocation(place, includeQr = true)
+        testScheduler.advanceUntilIdle()
+        assertEquals(true, locations.lastShareIncludeQr)
+    }
+
+    @Test
     fun aDeviceThatCannotShareSaysSoRatherThanFailingSilently() = runTest(dispatcher) {
         val vm = viewModel(
             locations = RecordingLocations(onShare = Either.Right(byteArrayOf(1))),
@@ -405,7 +424,8 @@ class LocationsViewModelTest {
         val locations = object : LocationsRepositoryStub() {
             override suspend fun getShareImage(
                 locationId: String,
-                aspect: String
+                aspect: String,
+                includeQr: Boolean?,
             ): Either<ApiResponse, ByteArray> = gate.await()
         }
         val vm = viewModel(locations = locations)

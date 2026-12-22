@@ -305,9 +305,10 @@ internal class KtorAdventureApi(
         return response.decodeJsonOrThrow(json, "duplicate location", logger)
     }
 
-    override suspend fun getShareImage(locationId: String, aspect: String): ByteArray {
+    override suspend fun getShareImage(locationId: String, aspect: String, qr: Boolean?): ByteArray {
         val session = sessionProvider()
-        val url = "${session.baseUrl}/api/locations/$locationId/share-image/$aspect/"
+        val query = qr?.let { "?qr=${if (it) 1 else 0}" }.orEmpty()
+        val url = "${session.baseUrl}/api/locations/$locationId/share-image/$aspect/$query"
 
         logger.d { "🌐 API Request - GET $url" }
 

@@ -160,10 +160,10 @@ class CollectionDetailViewModel(
     }
 
     /** The card the server renders, as Places shares it: the server is private, a link would not open. */
-    fun shareLocation(location: Location) {
+    fun shareLocation(location: Location, includeQr: Boolean? = null) {
         if (notifyOfflineWriteBlocked()) return
         viewModelScope.launch {
-            _actionMessage.value = when (val result = getShareImageUseCase(location.id)) {
+            _actionMessage.value = when (val result = getShareImageUseCase(location.id, includeQr = includeQr)) {
                 is Either.Left -> mapWriteFailureMessage(result.value)
                 is Either.Right ->
                     if (platformFiles.share(result.value, location.name.toSafeFileName(extension = "png"))) null

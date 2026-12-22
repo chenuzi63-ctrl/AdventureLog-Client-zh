@@ -30,6 +30,7 @@ import io.ktor.client.request.header
 import io.ktor.client.request.url
 import io.ktor.http.ContentType
 import io.ktor.http.contentType
+import kotlin.concurrent.Volatile
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.CancellationException
@@ -108,13 +109,17 @@ class KtorAdventureLogNetwork(
 
     private val json = defaultJson
 
+    @Volatile
     private var sessionToken: String? = null
 
     /**
      * The half-done session of a sign-in waiting for its second factor. Not [sessionToken]: it
      * signs nobody in, and no other request may carry it.
      */
+    @Volatile
     private var pendingLoginToken: String? = null
+
+    @Volatile
     private var baseUrl: String? = null
 
     private val rejections = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
@@ -123,6 +128,7 @@ class KtorAdventureLogNetwork(
     private val csrfToken = newCsrfToken()
 
     /** Null until the first request to a server finds out; reset whenever the server changes. */
+    @Volatile
     private var serverProfile: ServerProfile? = null
     private val probeLock = Mutex()
 
@@ -754,9 +760,9 @@ class KtorAdventureLogNetwork(
         return adventureDataSource.duplicateLocation(locationId)
     }
 
-    override suspend fun getShareImage(locationId: String, aspect: String): ByteArray {
+    override suspend fun getShareImage(locationId: String, aspect: String, qr: Boolean?): ByteArray {
         ensureInitialized()
-        return adventureDataSource.getShareImage(locationId, aspect)
+        return adventureDataSource.getShareImage(locationId, aspect, qr)
     }
 
     override suspend fun duplicateCollection(collectionId: String): CollectionDTO {

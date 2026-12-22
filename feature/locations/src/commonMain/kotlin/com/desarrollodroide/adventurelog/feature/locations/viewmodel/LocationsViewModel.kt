@@ -441,12 +441,12 @@ class LocationsViewModel(
      * Shares the card the server renders for a location, rather than a link: the server is on a
      * private network, so a URL would be useless to whoever receives it.
      */
-    fun shareLocation(location: Location) {
+    fun shareLocation(location: Location, includeQr: Boolean? = null) {
         if (_busyLocationId.value != null) return
 
         viewModelScope.launch {
             _busyLocationId.value = location.id
-            _actionMessage.value = when (val result = getShareImageUseCase(location.id)) {
+            _actionMessage.value = when (val result = getShareImageUseCase(location.id, includeQr = includeQr)) {
                 is Either.Left -> result.value
                 is Either.Right -> {
                     val fileName = location.name.toSafeFileName(extension = "png")
