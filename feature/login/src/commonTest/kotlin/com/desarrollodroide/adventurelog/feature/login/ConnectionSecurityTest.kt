@@ -28,7 +28,21 @@ class ConnectionSecurityTest {
 
     @Test
     fun unencryptedWarningIsInSimplifiedChinese() {
-        assertTrue(UNENCRYPTED_CONNECTION.contains("未加密"))
-        assertTrue(UNENCRYPTED_CONNECTION.contains("https"))
+        assertTrue(UNENCRYPTED_CONNECTION.contains("明文"))
+        assertTrue(UNENCRYPTED_CONNECTION.contains("HTTPS"))
+    }
+
+    @Test
+    fun onlyWarnForPublicHttpHosts() {
+        listOf("localhost", "127.1.2.3", "10.0.0.1", "172.16.0.1", "172.31.255.255",
+            "192.168.1.1", "nas.LOCAL", "[::1]").forEach {
+            assertFalse(shouldWarnPublicHttp(" HTTP://$it:8080/path "))
+        }
+        listOf("172.15.0.1", "172.32.0.1", "10.example.com", "localhost.example",
+            "nas.local@example.com", "example.com/path.local").forEach {
+            assertTrue(shouldWarnPublicHttp("http://$it"))
+        }
+        assertFalse(shouldWarnPublicHttp("https://example.com"))
+        assertFalse(shouldWarnPublicHttp("http://"))
     }
 }

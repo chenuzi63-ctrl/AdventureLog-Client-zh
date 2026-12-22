@@ -31,6 +31,8 @@ import com.desarrollodroide.adventurelog.core.network.model.response.SearchResul
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 
+const val SEARCH_LOCATION_PAGE_LIMIT = 15
+
 interface AdventureLogNetwork {
 
     /**
@@ -632,6 +634,8 @@ interface AdventureLogNetwork {
         imageBytes: ByteArray,
         fileName: String
     ): ContentImageDTO?
+
+    suspend fun uploadAttachment(contentType: String, objectId: String, bytes: ByteArray, fileName: String)
 
     suspend fun deleteImage(imageId: String)
 

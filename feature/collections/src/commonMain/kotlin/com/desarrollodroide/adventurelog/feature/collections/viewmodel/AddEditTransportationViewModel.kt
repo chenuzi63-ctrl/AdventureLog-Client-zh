@@ -2,6 +2,7 @@ package com.desarrollodroide.adventurelog.feature.collections.viewmodel
 
 import com.desarrollodroide.adventurelog.feature.collections.ui.screens.addEditTransportation.data.TransportDates
 import com.desarrollodroide.adventurelog.core.domain.usecase.GetCollectionDetailUseCase
+import com.desarrollodroide.adventurelog.core.network.datasource.AdventureLogNetwork
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.desarrollodroide.adventurelog.core.common.Either
@@ -28,7 +29,14 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.koin.mp.KoinPlatformTools
 
+data class PendingTransportationFile(
+    val uri: String,
+    val name: String,
+    val read: suspend () -> ByteArray,
+)
+
 data class AddEditTransportationUiState(
+    val files: List<PendingTransportationFile> = emptyList(),
     val isLoading: Boolean = false,
     val isSaved: Boolean = false,
     val errorMessage: String? = null,
@@ -61,6 +69,17 @@ class AddEditTransportationViewModel(
     val uiState: StateFlow<AddEditTransportationUiState> = _uiState.asStateFlow()
 
     private var isSavingTransportation = false
+    private var savedId = transportationId
+    private val network: AdventureLogNetwork by lazy {
+        KoinPlatformTools.defaultContext().get().get()
+    }
+
+    fun changeFiles(files: List<PendingTransportationFile>) {
+        if (!isSavingTransportation) {
+            _uiState.value = _uiState.value.copy(files = files.distinctBy { it.uri })
+        }
+    }
+
     private val uploadedImageUris = mutableSetOf<String>()
 
     // Kept lazy so existing Koin definitions and lightweight ViewModel tests stay source-compatible.
@@ -152,9 +171,10 @@ class AddEditTransportationViewModel(
                 .map { it.uri }
             
             val codeToSave = if (formData.chinaMode.showsCode) formData.flightNumber.trim() else ""
-            val result = if (transportationId != null) {
+            val currentId = savedId
+            val result = if (currentId != null) {
                 updateTransportationUseCase(
-                    transportationId = transportationId,
+                    transportationId = currentId,
                     name = formData.name,
                     type = formData.type,
                     description = formData.description,
@@ -211,6 +231,7 @@ class AddEditTransportationViewModel(
                 }
                 is Either.Right -> {
                     val savedTransportation = result.value
+                    savedId = savedTransportation.id
                     val repo = chinaRepository
                     if (repo != null) {
                         val extPayload = formData.toChinaTransportationExtData(_uiState.value.existingChinaExt)
@@ -233,7 +254,7 @@ class AddEditTransportationViewModel(
                             }
                         }
                     }
-                    uploadLocalImages(savedTransportation.id, formData.images)
+                    uploadMedia(savedTransportation.id, formData.images)
                 }
             }
             } finally {
@@ -245,8 +266,8 @@ class AddEditTransportationViewModel(
         }
     }
 
-    /** Upload only newly added local photos; a retry never duplicates the ones already accepted. */
-    private suspend fun uploadLocalImages(transportationId: String, images: List<ImageFormData>) {
+    /** Retry only pending files and photos without recreating the transportation. */
+    private suspend fun uploadMedia(transportationId: String, images: List<ImageFormData>) {
         val pendingImages = images.filter {
             it.type == ImageType.LOCAL_FILE && it.serverId == null && it.uri !in uploadedImageUris
         }
@@ -276,13 +297,28 @@ class AddEditTransportationViewModel(
             }
         }
 
-        _uiState.value = if (failedUploads == 0) {
+        for (file in _uiState.value.files) {
+            try {
+                network.uploadAttachment("transportation", transportationId, file.read(), file.name)
+                _uiState.value = _uiState.value.copy(files = _uiState.value.files - file)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // Leave failed files selected for retry.
+            }
+        }
+        val failedFiles = _uiState.value.files.size
+        val failed = listOfNotNull(
+            "$failedUploads 张图片".takeIf { failedUploads > 0 },
+            "$failedFiles 个附件".takeIf { failedFiles > 0 },
+        ).joinToString("、")
+        _uiState.value = if (failed.isEmpty()) {
             _uiState.value.copy(isLoading = false, isSaved = true, errorMessage = null)
         } else {
             _uiState.value.copy(
                 isLoading = false,
                 isSaved = false,
-                errorMessage = "交通已保存，但有 $failedUploads 张图片上传失败；已成功的图片不会重复上传，请重试。",
+                errorMessage = "交通已保存，但有 $failed 上传失败。请检查文件和网络后重试。",
             )
         }
     }

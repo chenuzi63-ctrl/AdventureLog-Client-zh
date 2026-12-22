@@ -80,6 +80,27 @@ class KtorContentApi(
         }
     }
 
+    override suspend fun uploadAttachment(contentType: String, objectId: String, bytes: ByteArray, fileName: String) {
+        val session = sessionProvider()
+        val safeName = fileName.map { if (it < ' ' || it in "\"/\\") '_' else it }.joinToString("")
+        val response = httpClient.post("${session.baseUrl}/api/attachments/") {
+            headers {
+                session.sessionToken?.let { append("X-Session-Token", it) }
+            }
+            setBody(MultiPartFormDataContent(formData {
+                append("content_type", contentType)
+                append("object_id", objectId)
+                append("file", bytes, Headers.build {
+                    append(HttpHeaders.ContentDisposition, "filename=\"$safeName\"")
+                    append(HttpHeaders.ContentType, "application/octet-stream")
+                })
+            }))
+        }
+        if (!response.status.isSuccess()) {
+            throw HttpException(response.status.value, "Attachment upload failed")
+        }
+    }
+
     override suspend fun deleteImage(imageId: String) {
         val sessionInfo = sessionProvider()
         val response = httpClient.delete("${sessionInfo.baseUrl}/api/images/$imageId/") {

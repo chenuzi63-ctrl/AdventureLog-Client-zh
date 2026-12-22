@@ -1,5 +1,17 @@
 package com.desarrollodroide.adventurelog.feature.collections.ui.screens.addEditTransportation
 
+import android.content.ContentResolver
+import android.net.Uri
+import android.provider.OpenableColumns
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.platform.LocalContext
+import com.desarrollodroide.adventurelog.feature.collections.viewmodel.PendingTransportationFile
+import java.io.ByteArrayOutputStream
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextButton
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -15,6 +27,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -84,6 +99,8 @@ fun AddEditTransportationScreen(
             contentWindowInsets = WindowInsets(0),
         ) {
             AddEditTransportationContent(
+                files = uiState.files,
+                onFilesChange = viewModel::changeFiles,
                 isEditMode = transportationId != null,
                 existingTransportation = uiState.existingTransportation,
                 existingChinaExt = uiState.existingChinaExt,
@@ -105,6 +122,8 @@ fun AddEditTransportationScreen(
 
 @Composable
 fun AddEditTransportationContent(
+    files: List<PendingTransportationFile> = emptyList(),
+    onFilesChange: (List<PendingTransportationFile>) -> Unit = {},
     isEditMode: Boolean = false,
     existingTransportation: Transportation? = null,
     existingChinaExt: ChinaTripExtData.Transportation? = null,
@@ -121,19 +140,36 @@ fun AddEditTransportationContent(
     collectionEnd: String? = null,
     modifier: Modifier = Modifier,
 ) {
-    val initialFormData = remember(existingTransportation, existingChinaExt) {
+    val initialFormData = remember(existingTransportation, chinaExtLoaded) {
         if (existingTransportation != null) {
             TransportationFormData.fromTransportation(existingTransportation, existingChinaExt)
         } else {
             TransportationFormData().withChinaMode(ChinaTransportModeOption.HIGH_SPEED_RAIL)
         }
     }
-    var formData by remember(existingTransportation, existingChinaExt) { mutableStateOf(initialFormData) }
+    var formData by remember(initialFormData) { mutableStateOf(initialFormData) }
+    val resolver = LocalContext.current.applicationContext.contentResolver
+    val scope = rememberCoroutineScope()
+    val currentFiles by rememberUpdatedState(files)
+    var readingNames by remember { mutableStateOf(false) }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        scope.launch {
+            readingNames = true
+            try {
+                val selected = withContext(Dispatchers.IO) {
+                    uris.filter { it.scheme == "content" }.map { resolver.pendingFile(it) }
+                }
+                onFilesChange(currentFiles + selected)
+            } finally {
+                readingNames = false
+            }
+        }
+    }
     HideShellChrome()
 
     CollectionsThemeHost {
         val leave = rememberCollectionsDiscardGuard(
-            hasChanges = formData != initialFormData,
+            hasChanges = formData != initialFormData || files.isNotEmpty(),
             thing = "交通",
             isEditing = isEditMode,
             onLeave = onNavigateBack,
@@ -192,6 +228,21 @@ fun AddEditTransportationContent(
                         },
                     )
 
+                    Column(Modifier.padding(horizontal = 16.dp)) {
+                        TextButton(
+                            text = "添加交通附件（每个最多 10 MiB）",
+                            enabled = !isLoading && !readingNames,
+                            onClick = { picker.launch(arrayOf("*/*")) },
+                        )
+                        files.forEach { file ->
+                            Text(text = file.name, style = MiuixTheme.textStyles.body2)
+                            TextButton(
+                                text = "移除待上传附件",
+                                enabled = !isLoading && !readingNames,
+                                onClick = { onFilesChange(files - file) },
+                            )
+                        }
+                    }
                     Spacer(modifier = Modifier.height(24.dp))
                 }
 
@@ -202,9 +253,34 @@ fun AddEditTransportationContent(
                         isEditMode -> "更新交通"
                         else -> "创建交通"
                     },
-                    enabled = !isLoading,
+                    enabled = !isLoading && !readingNames,
                     onCancel = leave,
                 )
+            }
+        }
+    }
+}
+
+private const val MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024
+
+private fun ContentResolver.pendingFile(uri: Uri): PendingTransportationFile {
+    val name = runCatching {
+        query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
+            if (it.moveToFirst()) it.getString(0) else null
+        }
+    }.getOrNull()?.takeIf { it.isNotBlank() } ?: "attachment"
+    return PendingTransportationFile(uri.toString(), name) {
+        withContext(Dispatchers.IO) {
+            checkNotNull(openInputStream(uri)).use { input ->
+                val output = ByteArrayOutputStream()
+                val buffer = ByteArray(8192)
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    require(output.size() + count <= MAX_ATTACHMENT_BYTES)
+                    output.write(buffer, 0, count)
+                }
+                output.toByteArray()
             }
         }
     }
