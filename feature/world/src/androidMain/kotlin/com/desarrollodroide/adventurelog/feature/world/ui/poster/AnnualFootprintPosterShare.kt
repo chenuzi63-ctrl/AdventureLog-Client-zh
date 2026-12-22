@@ -221,14 +221,18 @@ internal suspend fun shareAnnualFootprintPoster(
     var exportedUri: Uri? = null
     val resolution = resolvePosterSharePlan(report = report) {
         val bitmap = captureBitmap()
-        val uri = exportPosterToFileProviderUri(
-            context = context,
-            bitmap = bitmap,
-            year = report.year,
-            ioDispatcher = ioDispatcher,
-        )
-        exportedUri = uri
-        uri.toString()
+        try {
+            val uri = exportPosterToFileProviderUri(
+                context = context,
+                bitmap = bitmap,
+                year = report.year,
+                ioDispatcher = ioDispatcher,
+            )
+            exportedUri = uri
+            uri.toString()
+        } finally {
+            if (!bitmap.isRecycled) bitmap.recycle()
+        }
     }
 
     resolution.fallbackMessage?.let { showShortToast(context, it) }
@@ -311,12 +315,16 @@ internal suspend fun saveAnnualFootprintPosterToGallery(
 ) {
     val result = try {
         val bitmap = captureBitmap()
-        savePosterToGallery(
-            context = context,
-            bitmap = bitmap,
-            year = year,
-            ioDispatcher = ioDispatcher,
-        )
+        try {
+            savePosterToGallery(
+                context = context,
+                bitmap = bitmap,
+                year = year,
+                ioDispatcher = ioDispatcher,
+            )
+        } finally {
+            if (!bitmap.isRecycled) bitmap.recycle()
+        }
     } catch (ce: CancellationException) {
         throw ce
     } catch (t: Throwable) {

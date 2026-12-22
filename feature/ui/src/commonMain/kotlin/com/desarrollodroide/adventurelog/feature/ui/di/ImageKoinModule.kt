@@ -3,6 +3,7 @@ package com.desarrollodroide.adventurelog.feature.ui.di
 import com.desarrollodroide.adventurelog.feature.ui.util.PlatformFiles
 import com.desarrollodroide.adventurelog.core.domain.repository.LocalAccountCopies
 import io.ktor.client.HttpClient
+import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.request.HttpRequestPipeline
 import io.ktor.client.request.header
 import io.ktor.http.HttpHeaders
@@ -39,6 +40,10 @@ val imageLoaderModule = module {
         val sessionTokenManager = get<SessionTokenManager>()
 
         HttpClient {
+            install(HttpTimeout) {
+                connectTimeoutMillis = 15_000
+                socketTimeoutMillis = 30_000
+            }
             install("AttachSessionTokenToOwnServer") {
                 requestPipeline.intercept(HttpRequestPipeline.State) {
                     // Media is served behind an auth check: anything belonging to a non-public
