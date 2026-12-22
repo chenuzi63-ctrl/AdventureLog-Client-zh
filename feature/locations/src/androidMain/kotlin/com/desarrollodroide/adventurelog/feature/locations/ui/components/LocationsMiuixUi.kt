@@ -51,6 +51,14 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.adventurelog.china.ui.components.ChinaDatePickerSheet
+import com.adventurelog.china.ui.components.ChinaDateTimePickerField
+import com.adventurelog.china.ui.components.ChinaErrorCard
+import com.adventurelog.china.ui.components.ChinaFilterPill
+import com.adventurelog.china.ui.components.ChinaIconBadge
+import com.adventurelog.china.ui.components.ChinaLoadingBox
+import com.adventurelog.china.ui.components.ChinaSectionCard
+import com.adventurelog.china.ui.components.ChinaTimePickerSheet
 import com.desarrollodroide.adventurelog.core.common.utils.formatDateForDisplay
 import com.desarrollodroide.adventurelog.core.constants.ThemeMode
 import com.desarrollodroide.adventurelog.core.domain.repository.SettingsRepository
@@ -245,21 +253,15 @@ internal fun LocationsIconBadge(
     cornerRadius: Dp = 10.dp,
     tint: Color = MiuixTheme.colorScheme.primary,
     containerColor: Color = tint.copy(alpha = 0.14f),
-) {
-    Box(
-        modifier = modifier
-            .size(size)
-            .squircleBackground(color = containerColor, cornerRadius = cornerRadius),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = tint,
-            modifier = Modifier.size(iconSize),
-        )
-    }
-}
+) = ChinaIconBadge(
+    icon = icon,
+    modifier = modifier,
+    size = size,
+    iconSize = iconSize,
+    cornerRadius = cornerRadius,
+    tint = tint,
+    containerColor = containerColor,
+)
 
 /**
  * HyperOS 风格超椭圆 Emoji 徽标（替代旧 MaterialShapes.Cookie）。
@@ -298,59 +300,15 @@ internal fun LocationsSectionCard(
     modifier: Modifier = Modifier,
     leadingContent: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
-) {
-    Card(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 6.dp),
-        cornerRadius = 18.dp,
-        insideMargin = PaddingValues(0.dp),
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable { onExpandedChange(!expanded) }
-                .padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            leadingContent?.invoke()
-            LocationsIconBadge(icon = icon)
-            Text(
-                text = title,
-                style = MiuixTheme.textStyles.title4,
-                fontWeight = FontWeight.SemiBold,
-                color = MiuixTheme.colorScheme.onSurfaceContainer,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
-            Icon(
-                imageVector = if (expanded) ChinaIcons.ExpandLess else ChinaIcons.ExpandMore,
-                contentDescription = if (expanded) "收起$title" else "展开$title",
-                tint = MiuixTheme.colorScheme.onSurfaceVariantActions,
-                modifier = Modifier.size(20.dp),
-            )
-        }
-        AnimatedVisibility(
-            visible = expanded,
-            enter = expandVertically() + fadeIn(),
-            exit = shrinkVertically() + fadeOut(),
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
-            ) {
-                HorizontalDivider(
-                    color = MiuixTheme.colorScheme.dividerLine.copy(alpha = 0.45f),
-                    modifier = Modifier.padding(bottom = 14.dp),
-                )
-                content()
-            }
-        }
-    }
-}
+) = ChinaSectionCard(
+    title = title,
+    icon = icon,
+    expanded = expanded,
+    onExpandedChange = onExpandedChange,
+    modifier = modifier,
+    leadingContent = leadingContent,
+    content = content,
+)
 
 /**
  * HyperOS 风格胶囊筛选/分类芯片。
@@ -364,60 +322,15 @@ internal fun LocationsFilterPill(
     leadingIcon: ImageVector? = null,
     trailingIcon: ImageVector? = null,
     role: Role = Role.Button,
-) {
-    val colors = MiuixTheme.colorScheme
-    val containerColor by animateColorAsState(
-        targetValue = if (selected) colors.primaryContainer else colors.surfaceContainer,
-        label = "pillContainer",
-    )
-    val contentColor by animateColorAsState(
-        targetValue = if (selected) colors.onPrimaryContainer else colors.onSurfaceContainer,
-        label = "pillContent",
-    )
-    val border = if (selected) null else BorderStroke(1.dp, colors.dividerLine.copy(alpha = 0.6f))
-
-    Surface(
-        onClick = onClick,
-        shape = CircleShape,
-        color = containerColor,
-        contentColor = contentColor,
-        border = border,
-        modifier = modifier
-            .heightIn(min = 36.dp)
-            .semantics { this.role = role },
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(5.dp),
-        ) {
-            if (leadingIcon != null) {
-                Icon(
-                    imageVector = leadingIcon,
-                    contentDescription = null,
-                    tint = contentColor,
-                    modifier = Modifier.size(16.dp),
-                )
-            }
-            Text(
-                text = label,
-                style = MiuixTheme.textStyles.body2,
-                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                color = contentColor,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            if (trailingIcon != null) {
-                Icon(
-                    imageVector = trailingIcon,
-                    contentDescription = null,
-                    tint = contentColor,
-                    modifier = Modifier.size(15.dp),
-                )
-            }
-        }
-    }
-}
+) = ChinaFilterPill(
+    label = label,
+    selected = selected,
+    onClick = onClick,
+    modifier = modifier,
+    leadingIcon = leadingIcon,
+    trailingIcon = trailingIcon,
+    role = role,
+)
 
 /**
  * HyperOS 风格分段单选条（用于排序方向、图片上传方式等）。
@@ -489,29 +402,7 @@ internal fun <T> LocationsSegmentedChoice(
 internal fun LocationsLoadingBox(
     message: String = "正在加载…",
     modifier: Modifier = Modifier,
-) {
-    Box(
-        modifier = modifier.fillMaxWidth(),
-        contentAlignment = Alignment.Center,
-    ) {
-        Card(
-            cornerRadius = 18.dp,
-            insideMargin = PaddingValues(horizontal = 24.dp, vertical = 20.dp),
-        ) {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                CircularProgressIndicator(size = 28.dp)
-                Text(
-                    text = message,
-                    style = MiuixTheme.textStyles.body2,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                )
-            }
-        }
-    }
-}
+) = ChinaLoadingBox(message = message, modifier = modifier)
 
 /**
  * 地点模块错误重试状态视图。
@@ -521,58 +412,12 @@ internal fun LocationsErrorCard(
     message: String,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
-) {
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(24.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            cornerRadius = 20.dp,
-            insideMargin = PaddingValues(20.dp),
-        ) {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(14.dp),
-            ) {
-                LocationsIconBadge(
-                    icon = ChinaIcons.Info,
-                    size = 48.dp,
-                    iconSize = 24.dp,
-                    cornerRadius = 14.dp,
-                    tint = MiuixTheme.colorScheme.error,
-                    containerColor = MiuixTheme.colorScheme.errorContainer.copy(alpha = 0.55f),
-                )
-                Text(
-                    text = localizeLocationMessage(message),
-                    style = MiuixTheme.textStyles.body1,
-                    color = MiuixTheme.colorScheme.onSurfaceContainer,
-                    textAlign = TextAlign.Center,
-                )
-                Button(
-                    onClick = onRetry,
-                    colors = ButtonDefaults.buttonColorsPrimary(),
-                ) {
-                    Icon(
-                        imageVector = ChinaIcons.Refresh,
-                        contentDescription = null,
-                        tint = MiuixTheme.colorScheme.onPrimary,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        text = "重试",
-                        style = MiuixTheme.textStyles.button,
-                        color = MiuixTheme.colorScheme.onPrimary,
-                    )
-                }
-            }
-        }
-    }
-}
+) = ChinaErrorCard(
+    message = localizeLocationMessage(message),
+    onRetry = onRetry,
+    modifier = modifier,
+    fillMaxWidthAction = false,
+)
 
 /**
  * 未保存修改返回拦截弹窗（顶层 Miuix `TopLevelDialog`）。
@@ -616,7 +461,6 @@ internal fun LocationsDiscardDialog(
  * 纯 Miuix 滚轮日期选择弹窗（基于 `TopLevelBottomSheet` + `NumberPicker`）。
  * 返回 `yyyy-MM-dd` 格式字符串。
  */
-@OptIn(ExperimentalTime::class)
 @Composable
 internal fun LocationsDatePickerSheet(
     show: Boolean,
@@ -626,127 +470,15 @@ internal fun LocationsDatePickerSheet(
     onConfirm: (String) -> Unit,
     earliestDate: String? = null,
     latestDate: String? = null,
-) {
-    val today = remember {
-        Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date
-    }
-    val parsedInitial = remember(initialDate, show) {
-        initialDate?.take(10)?.let { runCatching { LocalDate.parse(it) }.getOrNull() } ?: today
-    }
-    val minDate = remember(earliestDate) {
-        earliestDate?.take(10)?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
-    }
-    val maxDate = remember(latestDate) {
-        latestDate?.take(10)?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
-    }
-
-    var year by remember { mutableIntStateOf(parsedInitial.year) }
-    var month by remember { mutableIntStateOf(parsedInitial.monthNumber) }
-    var day by remember { mutableIntStateOf(parsedInitial.dayOfMonth) }
-
-    LaunchedEffect(show, parsedInitial) {
-        if (show) {
-            year = parsedInitial.year.coerceIn(1970, 2099)
-            month = parsedInitial.monthNumber.coerceIn(1, 12)
-            day = parsedInitial.dayOfMonth.coerceIn(1, daysInMonth(year, month))
-        }
-    }
-
-    val maxDay = daysInMonth(year, month)
-    if (day > maxDay) {
-        day = maxDay
-    }
-
-    val candidateDate = remember(year, month, day) {
-        LocalDate(year, month, day.coerceIn(1, daysInMonth(year, month)))
-    }
-    val outOfRangeMessage = when {
-        minDate != null && candidateDate < minDate -> "日期不能早于 ${formatDateForDisplay(minDate.toString())}"
-        maxDate != null && candidateDate > maxDate -> "日期不能晚于 ${formatDateForDisplay(maxDate.toString())}"
-        else -> null
-    }
-
-    TopLevelBottomSheet(
-        show = show,
-        title = title,
-        onDismissRequest = onDismiss,
-        insideMargin = DpSize(16.dp, 0.dp),
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(bottom = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                cornerRadius = 16.dp,
-                insideMargin = PaddingValues(horizontal = 8.dp, vertical = 10.dp),
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceEvenly,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    NumberPicker(
-                        value = year,
-                        onValueChange = { year = it },
-                        range = 1970..2099,
-                        label = { "${it}年" },
-                        visibleItemCount = 5,
-                        modifier = Modifier.weight(1.25f),
-                    )
-                    NumberPicker(
-                        value = month,
-                        onValueChange = { month = it },
-                        range = 1..12,
-                        label = { "${it.toString().padStart(2, '0')}月" },
-                        visibleItemCount = 5,
-                        wrapAround = true,
-                        modifier = Modifier.weight(1f),
-                    )
-                    NumberPicker(
-                        value = day.coerceIn(1, maxDay),
-                        onValueChange = { day = it },
-                        range = 1..maxDay,
-                        label = { "${it.toString().padStart(2, '0')}日" },
-                        visibleItemCount = 5,
-                        wrapAround = true,
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-            }
-
-            if (outOfRangeMessage != null) {
-                Text(
-                    text = outOfRangeMessage,
-                    style = MiuixTheme.textStyles.footnote1,
-                    color = MiuixTheme.colorScheme.error,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                TextButton(
-                    text = "取消",
-                    onClick = onDismiss,
-                    modifier = Modifier.weight(1f),
-                )
-                TextButton(
-                    text = "确定",
-                    onClick = { onConfirm(candidateDate.toString()) },
-                    enabled = outOfRangeMessage == null,
-                    modifier = Modifier.weight(1f),
-                    colors = ButtonDefaults.textButtonColorsPrimary(),
-                )
-            }
-        }
-    }
-}
+) = ChinaDatePickerSheet(
+    show = show,
+    title = title,
+    initialDate = initialDate,
+    onDismiss = onDismiss,
+    onConfirm = onConfirm,
+    earliestDate = earliestDate,
+    latestDate = latestDate,
+)
 
 /**
  * 纯 Miuix 24 小时制滚轮时间选择弹窗（基于 `TopLevelBottomSheet` + `NumberPicker`）。
@@ -759,85 +491,14 @@ internal fun LocationsTimePickerSheet(
     initialMinute: Int,
     onDismiss: () -> Unit,
     onConfirm: (hour: Int, minute: Int) -> Unit,
-) {
-    var hour by remember { mutableIntStateOf(initialHour.coerceIn(0, 23)) }
-    var minute by remember { mutableIntStateOf(initialMinute.coerceIn(0, 59)) }
-
-    LaunchedEffect(show, initialHour, initialMinute) {
-        if (show) {
-            hour = initialHour.coerceIn(0, 23)
-            minute = initialMinute.coerceIn(0, 59)
-        }
-    }
-
-    TopLevelBottomSheet(
-        show = show,
-        title = title,
-        onDismissRequest = onDismiss,
-        insideMargin = DpSize(16.dp, 0.dp),
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(bottom = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                cornerRadius = 16.dp,
-                insideMargin = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceEvenly,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    NumberPicker(
-                        value = hour,
-                        onValueChange = { hour = it },
-                        range = 0..23,
-                        label = { "${it.toString().padStart(2, '0')} 时" },
-                        visibleItemCount = 5,
-                        wrapAround = true,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Text(
-                        text = ":",
-                        style = MiuixTheme.textStyles.title2,
-                        fontWeight = FontWeight.Bold,
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    )
-                    NumberPicker(
-                        value = minute,
-                        onValueChange = { minute = it },
-                        range = 0..59,
-                        label = { "${it.toString().padStart(2, '0')} 分" },
-                        visibleItemCount = 5,
-                        wrapAround = true,
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                TextButton(
-                    text = "取消",
-                    onClick = onDismiss,
-                    modifier = Modifier.weight(1f),
-                )
-                TextButton(
-                    text = "确定",
-                    onClick = { onConfirm(hour, minute) },
-                    modifier = Modifier.weight(1f),
-                    colors = ButtonDefaults.textButtonColorsPrimary(),
-                )
-            }
-        }
-    }
-}
+) = ChinaTimePickerSheet(
+    show = show,
+    title = title,
+    initialHour = initialHour,
+    initialMinute = initialMinute,
+    onDismiss = onDismiss,
+    onConfirm = onConfirm,
+)
 
 /**
  * 纯 Miuix 风格的日期/时间选择字段，兼容 `yyyy-MM-dd` 及 `yyyy-MM-ddTHH:mm` 格式。
@@ -850,113 +511,12 @@ internal fun LocationsDateTimePickerField(
     modifier: Modifier = Modifier,
     earliest: String? = null,
     withTime: Boolean = false,
-) {
-    var pickingDate by remember { mutableStateOf(false) }
-    var pickingTime by remember { mutableStateOf(false) }
-    val day = value.take(10)
-    val time = value.substringAfter('T', "").take(5)
-    val colors = MiuixTheme.colorScheme
-
-    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(
-            text = label,
-            style = MiuixTheme.textStyles.footnote1,
-            fontWeight = FontWeight.Medium,
-            color = colors.onSurfaceVariantSummary,
-            modifier = Modifier.padding(start = 4.dp),
-        )
-        Card(
-            modifier = Modifier
-                .fillMaxWidth()
-                .squircleBorder(
-                    width = 1.dp,
-                    color = colors.dividerLine.copy(alpha = 0.7f),
-                    cornerRadius = 14.dp,
-                ),
-            cornerRadius = 14.dp,
-            colors = CardDefaults.defaultColors(
-                color = colors.surfaceContainerHigh,
-                contentColor = colors.onSurfaceContainer,
-            ),
-            insideMargin = PaddingValues(0.dp),
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 52.dp)
-                    .clickable(role = Role.Button, onClickLabel = "选择$label") { pickingDate = true }
-                    .padding(start = 14.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(
-                    imageVector = ChinaIcons.Calendar,
-                    contentDescription = null,
-                    tint = colors.onSurfaceVariantActions,
-                    modifier = Modifier.size(20.dp),
-                )
-                Spacer(Modifier.width(10.dp))
-                Text(
-                    text = if (day.isBlank()) "点击选择日期" else formatDateForDisplay(day),
-                    style = MiuixTheme.textStyles.body1,
-                    color = if (day.isBlank()) colors.onSurfaceVariantSummary else colors.onSurfaceContainer,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
-                if (withTime && day.isNotBlank()) {
-                    TextButton(
-                        text = time.ifBlank { "添加时间" },
-                        onClick = { pickingTime = true },
-                        minHeight = 34.dp,
-                        insideMargin = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                        colors = ButtonDefaults.textButtonColors(
-                            color = colors.primaryContainer,
-                            textColor = colors.onPrimaryContainer,
-                        ),
-                    )
-                }
-                if (day.isNotBlank()) {
-                    IconButton(onClick = { onValueChange("") }) {
-                        Icon(
-                            imageVector = ChinaIcons.Close,
-                            contentDescription = "清除$label",
-                            tint = colors.onSurfaceVariantActions,
-                            modifier = Modifier.size(18.dp),
-                        )
-                    }
-                }
-            }
-        }
-    }
-
-    LocationsDatePickerSheet(
-        show = pickingDate,
-        title = label,
-        initialDate = day.ifBlank { null },
-        earliestDate = earliest,
-        onDismiss = { pickingDate = false },
-        onConfirm = { picked ->
-            pickingDate = false
-            onValueChange(if (withTime && time.isNotBlank()) "${picked}T$time" else picked)
-        },
-    )
-
-    LocationsTimePickerSheet(
-        show = pickingTime,
-        title = "选择预约时间（24 小时制）",
-        initialHour = time.take(2).toIntOrNull() ?: 12,
-        initialMinute = time.drop(3).take(2).toIntOrNull() ?: 0,
-        onDismiss = { pickingTime = false },
-        onConfirm = { h, m ->
-            pickingTime = false
-            onValueChange("${day}T${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}")
-        },
-    )
-}
-
-internal fun daysInMonth(year: Int, month: Int): Int = when (month) {
-    1, 3, 5, 7, 8, 10, 12 -> 31
-    4, 6, 9, 11 -> 30
-    2 -> if ((year % 4 == 0 && year % 100 != 0) || year % 400 == 0) 29 else 28
-    else -> 30
-}
+) = ChinaDateTimePickerField(
+    label = label,
+    value = value,
+    onValueChange = onValueChange,
+    modifier = modifier,
+    earliest = earliest,
+    withTime = withTime,
+    timePickerTitle = "选择预约时间（24 小时制）",
+)

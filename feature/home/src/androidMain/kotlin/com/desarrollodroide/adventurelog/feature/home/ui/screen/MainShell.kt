@@ -88,7 +88,7 @@ import com.desarrollodroide.adventurelog.feature.collections.ui.navigation.Trans
 import com.desarrollodroide.adventurelog.feature.map.navigation.mapScreen
 import com.desarrollodroide.adventurelog.feature.settings.navigation.settingsScreen
 import com.desarrollodroide.adventurelog.feature.world.navigation.worldGraph
-import kotlinx.serialization.json.Json
+import com.desarrollodroide.adventurelog.feature.ui.navigation.NavigationJson
 import org.koin.compose.viewmodel.koinViewModel
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TopAppBarScrollBehavior
@@ -265,13 +265,6 @@ fun HomeScreenContent(
     val navController = rememberNavController()
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
-    val json = remember {
-        Json {
-            ignoreUnknownKeys = true
-            encodeDefaults = true
-            isLenient = true
-        }
-    }
 
     // User name to display
     val userName = userDetails?.fullName ?: "用户"
@@ -778,7 +771,7 @@ fun HomeScreenContent(
                                     navController.navigate(
                                         NavigationRoutes.Locations.createEditRoute(
                                             location.id,
-                                            json.encodeToString(location)
+                                            NavigationJson.encodeToString(location)
                                         )
                                     )
                                 },
@@ -786,7 +779,7 @@ fun HomeScreenContent(
                                     navController.navigate(
                                         NavigationRoutes.Locations.createEditRoute(
                                             location.id,
-                                            json.encodeToString(location),
+                                            NavigationJson.encodeToString(location),
                                             openImages = true
                                         )
                                     )
@@ -795,7 +788,7 @@ fun HomeScreenContent(
                                     navController.navigate(
                                         NavigationRoutes.Locations.createEditRoute(
                                             location.id,
-                                            json.encodeToString(location),
+                                            NavigationJson.encodeToString(location),
                                             openVisits = true
                                         )
                                     )
@@ -863,7 +856,7 @@ fun HomeScreenContent(
                                     navController.navigate(
                                         NavigationRoutes.Locations.createEditRoute(
                                             adventureId = adventure.id,
-                                            adventureJson = json.encodeToString(
+                                            adventureJson = NavigationJson.encodeToString(
                                                 serializer = Location.serializer(),
                                                 value = adventure
                                             )
@@ -874,7 +867,7 @@ fun HomeScreenContent(
                                     navController.navigate(
                                         NavigationRoutes.Locations.createEditRoute(
                                             adventureId = adventure.id,
-                                            adventureJson = json.encodeToString(
+                                            adventureJson = NavigationJson.encodeToString(
                                                 serializer = Location.serializer(),
                                                 value = adventure
                                             ),
@@ -896,7 +889,7 @@ fun HomeScreenContent(
                                     navController.navigate(
                                         NavigationRoutes.Collections.Transportations.createEditRoute(
                                             transportationId = transportation.id,
-                                            transportationJson = json.encodeToString(
+                                            transportationJson = NavigationJson.encodeToString(
                                                 serializer = Transportation.serializer(),
                                                 value = transportation
                                             )
@@ -918,7 +911,7 @@ fun HomeScreenContent(
                                         NavigationRoutes.Collections.Lodgings.createEditRoute(
                                             collectionId = id,
                                             lodgingId = stay.id,
-                                            lodgingJson = json.encodeToString(
+                                            lodgingJson = NavigationJson.encodeToString(
                                                 serializer = Lodging.serializer(),
                                                 value = stay
                                             )
@@ -935,7 +928,7 @@ fun HomeScreenContent(
                                         NavigationRoutes.Collections.Checklists.createEditRoute(
                                             collectionId = id,
                                             checklistId = list.id,
-                                            checklistJson = json.encodeToString(
+                                            checklistJson = NavigationJson.encodeToString(
                                                 serializer = Checklist.serializer(),
                                                 value = list
                                             )
@@ -947,7 +940,7 @@ fun HomeScreenContent(
                                         NavigationRoutes.Collections.Notes.createEditRoute(
                                             collectionId = id,
                                             noteId = note.id,
-                                            noteJson = json.encodeToString(
+                                            noteJson = NavigationJson.encodeToString(
                                                 serializer = Note.serializer(),
                                                 value = note
                                             )
@@ -1041,7 +1034,7 @@ fun HomeScreenContent(
                                 }
 
                                 override fun navigateToEditAdventure(adventure: Location, openImages: Boolean) {
-                                    val adventureJson = json.encodeToString(
+                                    val adventureJson = NavigationJson.encodeToString(
                                         serializer = Location.serializer(),
                                         value = adventure
                                     )
