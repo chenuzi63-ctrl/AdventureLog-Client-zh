@@ -22,6 +22,12 @@ import com.desarrollodroide.adventurelog.core.model.TripExpense
 import com.desarrollodroide.adventurelog.core.model.TripExpenseCreateRequest
 import com.desarrollodroide.adventurelog.core.model.TripExpenseUpdateRequest
 
+data class CollectionTripExtensions(
+    val transportation: Map<String, ChinaTripExtData.Transportation> = emptyMap(),
+    val lodging: Map<String, ChinaTripExtData.Lodging> = emptyMap(),
+    val location: Map<String, ChinaTripExtData.Location> = emptyMap(),
+)
+
 interface ChinaRepository {
     suspend fun searchPoi(
         query: String,
@@ -43,6 +49,10 @@ interface ChinaRepository {
     suspend fun getPackingTemplates(): Either<ApiResponse, List<ChinaPackingTemplate>>
 
     suspend fun getHomeDashboard(): Either<ApiResponse, ChinaHomeDashboard>
+
+    suspend fun getCollectionTripExtensions(
+        collectionId: String,
+    ): Either<ApiResponse, CollectionTripExtensions>
 
     suspend fun getTripExt(
         kind: ChinaTripExtKind,

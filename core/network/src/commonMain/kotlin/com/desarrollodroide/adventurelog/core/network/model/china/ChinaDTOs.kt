@@ -180,6 +180,13 @@ data class ChinaHomeDashboardDTO(
 )
 
 @Serializable
+data class CollectionTripExtensionsDTO(
+    val transportation: Map<String, ChinaTripExtResponseDTO> = emptyMap(),
+    val lodging: Map<String, ChinaTripExtResponseDTO> = emptyMap(),
+    val location: Map<String, ChinaTripExtResponseDTO> = emptyMap(),
+)
+
+@Serializable
 data class ChinaTripExtResponseDTO(
     val id: String,
     @SerialName("china_ext") val chinaExt: JsonObject = JsonObject(emptyMap()),

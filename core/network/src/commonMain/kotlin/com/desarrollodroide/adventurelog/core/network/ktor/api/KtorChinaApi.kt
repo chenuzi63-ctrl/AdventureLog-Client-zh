@@ -14,6 +14,7 @@ import com.desarrollodroide.adventurelog.core.network.model.china.ChinaHomeDashb
 import com.desarrollodroide.adventurelog.core.network.model.china.ChinaPackingTemplatesResponseDTO
 import com.desarrollodroide.adventurelog.core.network.model.china.ChinaPoiSearchResponseDTO
 import com.desarrollodroide.adventurelog.core.network.model.china.ChinaReverseGeocodeResponseDTO
+import com.desarrollodroide.adventurelog.core.network.model.china.CollectionTripExtensionsDTO
 import com.desarrollodroide.adventurelog.core.network.model.china.ChinaTripExtResponseDTO
 import com.desarrollodroide.adventurelog.core.network.model.china.ChinaWeatherResponseDTO
 import com.desarrollodroide.adventurelog.core.network.model.china.FootprintCheckInDTO
@@ -117,6 +118,15 @@ class KtorChinaApi(
             headers { commonHeaders(session.sessionToken) }
         }
         return decodeOrThrow(response, "getHomeDashboard")
+    }
+
+    override suspend fun getCollectionTripExtensions(collectionId: String): CollectionTripExtensionsDTO {
+        val session = requireSession()
+        val url = "${session.baseUrl}/api/china/collections/${collectionId.trim()}/trip-ext/"
+        val response = httpClient.get(url) {
+            headers { commonHeaders(session.sessionToken) }
+        }
+        return decodeOrThrow(response, "getCollectionTripExtensions")
     }
 
     override suspend fun getTripExt(

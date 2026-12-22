@@ -5,6 +5,7 @@ import com.desarrollodroide.adventurelog.core.network.model.china.ChinaHomeDashb
 import com.desarrollodroide.adventurelog.core.network.model.china.ChinaPackingTemplatesResponseDTO
 import com.desarrollodroide.adventurelog.core.network.model.china.ChinaPoiSearchResponseDTO
 import com.desarrollodroide.adventurelog.core.network.model.china.ChinaReverseGeocodeResponseDTO
+import com.desarrollodroide.adventurelog.core.network.model.china.CollectionTripExtensionsDTO
 import com.desarrollodroide.adventurelog.core.network.model.china.ChinaTripExtResponseDTO
 import com.desarrollodroide.adventurelog.core.network.model.china.ChinaWeatherResponseDTO
 import com.desarrollodroide.adventurelog.core.network.model.china.FootprintCheckInDTO
@@ -44,6 +45,8 @@ interface ChinaApi {
     suspend fun getPackingTemplates(): ChinaPackingTemplatesResponseDTO
 
     suspend fun getHomeDashboard(): ChinaHomeDashboardDTO
+
+    suspend fun getCollectionTripExtensions(collectionId: String): CollectionTripExtensionsDTO
 
     suspend fun getTripExt(
         kind: String,

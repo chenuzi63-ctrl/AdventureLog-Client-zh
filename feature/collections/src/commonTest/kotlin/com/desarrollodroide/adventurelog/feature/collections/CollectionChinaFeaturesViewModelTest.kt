@@ -29,6 +29,7 @@ import com.desarrollodroide.adventurelog.core.model.ChinaBudgetMoney
 import com.desarrollodroide.adventurelog.core.model.ChinaExpenseCategory
 import com.desarrollodroide.adventurelog.core.model.ChinaPackingTemplate
 import com.desarrollodroide.adventurelog.core.model.ChinaReverseGeocodeResult
+import com.desarrollodroide.adventurelog.core.domain.repository.CollectionTripExtensions
 import com.desarrollodroide.adventurelog.core.model.ChinaTripExt
 import com.desarrollodroide.adventurelog.core.model.ChinaTripExtData
 import com.desarrollodroide.adventurelog.core.model.ChinaTripExtKind
@@ -251,8 +252,27 @@ class CollectionChinaFeaturesViewModelTest {
             )
         )
 
-        override suspend fun getTripExt(kind: ChinaTripExtKind, id: String): Either<ApiResponse, ChinaTripExt> =
-            Either.Right(
+        val batchCalls = mutableListOf<String>()
+        val individualCalls = mutableListOf<Pair<ChinaTripExtKind, String>>()
+        var batchError: ApiResponse? = null
+
+        override suspend fun getCollectionTripExtensions(
+            collectionId: String,
+        ): Either<ApiResponse, CollectionTripExtensions> {
+            batchCalls += collectionId
+            batchError?.let { return Either.Left(it) }
+            return Either.Right(
+                CollectionTripExtensions(
+                    transportation = mapOf("t" to ChinaTripExtData.Transportation(gate = "A1")),
+                    lodging = mapOf("h" to ChinaTripExtData.Lodging(roomType = "double")),
+                    location = mapOf("loc-1" to ChinaTripExtData.Location(openingHours = "9-5")),
+                )
+            )
+        }
+
+        override suspend fun getTripExt(kind: ChinaTripExtKind, id: String): Either<ApiResponse, ChinaTripExt> {
+            individualCalls += kind to id
+            return Either.Right(
                 ChinaTripExt(
                     id = id,
                     kind = kind,
@@ -267,6 +287,7 @@ class CollectionChinaFeaturesViewModelTest {
                     },
                 )
             )
+        }
 
         override suspend fun getWeather(adcode: String?, city: String?): Either<ApiResponse, ChinaWeather> {
             lastWeatherAdcode = adcode
@@ -430,6 +451,53 @@ class CollectionChinaFeaturesViewModelTest {
             link = "",
             lodging = emptyList(),
         )
+    }
+
+    @Test
+    fun `one batch populates all groups and fresh extensions survive forced detail refresh`() = runTest(dispatcher) {
+        val repo = FakeChinaCollectionRepo()
+        var now = 0L
+        val vm = buildDetailViewModel(FakeCollectionsRepo(sampleCollection()), repo) { now }
+        vm.loadCollection("trip-1")
+        advanceUntilIdle()
+        vm.loadCollection("trip-1", force = true)
+        advanceUntilIdle()
+        assertEquals(listOf("trip-1"), repo.batchCalls.toList())
+        assertTrue(repo.individualCalls.isEmpty())
+        val extensions = vm.chinaExts.value
+        assertEquals("A1", extensions.transportations["t"]?.gate)
+        assertEquals("double", extensions.lodging["h"]?.roomType)
+        assertEquals("9-5", extensions.locations["loc-1"]?.openingHours)
+
+        now += 60_001L
+        vm.loadCollection("trip-1", force = true)
+        advanceUntilIdle()
+        assertEquals(2, repo.batchCalls.size)
+    }
+
+    @Test
+    fun `batch 404 falls back to individual trip extensions`() = runTest(dispatcher) {
+        val repo = FakeChinaCollectionRepo().apply { batchError = ApiResponse.HttpError.WithDetails(404) }
+        val vm = buildDetailViewModel(FakeCollectionsRepo(sampleCollection()), repo)
+        vm.loadCollection("trip-1")
+        advanceUntilIdle()
+        assertEquals(1, repo.batchCalls.size)
+        assertEquals(listOf(ChinaTripExtKind.LOCATION to "loc-1"), repo.individualCalls.toList())
+        assertEquals("08:30-17:30", vm.chinaExts.value.locations["loc-1"]?.openingHours)
+    }
+
+    @Test
+    fun `batch server error avoids individual requests and permits retry`() = runTest(dispatcher) {
+        val repo = FakeChinaCollectionRepo().apply { batchError = ApiResponse.HttpError.WithDetails(500) }
+        val vm = buildDetailViewModel(FakeCollectionsRepo(sampleCollection()), repo)
+        vm.loadCollection("trip-1")
+        advanceUntilIdle()
+        assertTrue(repo.individualCalls.isEmpty())
+        repo.batchError = null
+        vm.loadCollection("trip-1", force = true)
+        advanceUntilIdle()
+        assertEquals(2, repo.batchCalls.size)
+        assertEquals("9-5", vm.chinaExts.value.locations["loc-1"]?.openingHours)
     }
 
     @Test

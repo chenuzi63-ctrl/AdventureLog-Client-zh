@@ -5,6 +5,7 @@ import com.desarrollodroide.adventurelog.core.common.ApiResponse
 import com.desarrollodroide.adventurelog.core.common.Either
 import com.desarrollodroide.adventurelog.core.data.cache.OfflineSnapshotCache
 import com.desarrollodroide.adventurelog.core.domain.repository.AccountDataCache
+import com.desarrollodroide.adventurelog.core.domain.repository.CollectionTripExtensions
 import com.desarrollodroide.adventurelog.core.domain.repository.ChinaRepository
 import com.desarrollodroide.adventurelog.core.model.AnnualFootprintReport
 import com.desarrollodroide.adventurelog.core.model.ChinaHomeDashboard
@@ -158,6 +159,25 @@ class ChinaRepositoryImpl(
             }
             result
         }
+
+    override suspend fun getCollectionTripExtensions(
+        collectionId: String,
+    ): Either<ApiResponse, CollectionTripExtensions> = withContext(ioDispatcher) {
+        safeCall("getCollectionTripExtensions") {
+            val batch = chinaApi.getCollectionTripExtensions(collectionId)
+            CollectionTripExtensions(
+                transportation = batch.transportation.mapValues { (_, item) ->
+                    item.toDomain(ChinaTripExtKind.TRANSPORTATION).data as ChinaTripExtData.Transportation
+                },
+                lodging = batch.lodging.mapValues { (_, item) ->
+                    item.toDomain(ChinaTripExtKind.LODGING).data as ChinaTripExtData.Lodging
+                },
+                location = batch.location.mapValues { (_, item) ->
+                    item.toDomain(ChinaTripExtKind.LOCATION).data as ChinaTripExtData.Location
+                },
+            )
+        }
+    }
 
     override suspend fun getTripExt(
         kind: ChinaTripExtKind,
