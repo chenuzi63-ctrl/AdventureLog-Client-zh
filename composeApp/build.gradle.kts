@@ -24,6 +24,7 @@ kotlin {
     sourceSets {
 
         androidMain.dependencies {
+            implementation(projects.core.database)
             // The Compose UI is Android only; iOS draws SwiftUI over the same ViewModels.
             implementation(compose.runtime)
             implementation(compose.foundation)
@@ -44,7 +45,6 @@ kotlin {
         }
 
         commonMain.dependencies {
-            api(projects.feature.login)
             api(projects.feature.home)
             api(projects.feature.locations)
             api(projects.feature.settings)
