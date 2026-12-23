@@ -72,7 +72,7 @@ android {
     compileSdk = libs.versions.android.compileSdk.get().toInt()
 
     defaultConfig {
-        applicationId = "com.desarrollodroide.adventurelog"
+        applicationId = "com.desarrollodroide.adventurelog.local"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
         versionCode = (findProperty("versionCode") as String).toInt()
@@ -115,9 +115,8 @@ android {
         getByName("debug") {
             applicationIdSuffix = ".debug"
             versionNameSuffix = "-DEBUG"
-            resValue("string", "app_name", "旅迹 (Dev)")
             ndk {
-                abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64")
+                abiFilters += listOf("arm64-v8a")
             }
         }
         getByName("release") {
@@ -143,8 +142,6 @@ android {
     buildFeatures {
         compose = true
         buildConfig = true
-        // AGP 9 turns this off by default; the debug build type sets app_name through it.
-        resValues = true
     }
     // AGP signs an encrypted list of the app's dependencies into every APK. F-Droid rejects
     // that opaque block, and the fdroid APK on the GitHub release is the binary it checks.
