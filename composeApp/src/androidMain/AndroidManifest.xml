@@ -2,11 +2,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <uses-permission android:name="android.permission.INTERNET"/>
-    <!-- Android 17 keeps an app that targets it off the local network - a server at 192.168.x.x,
-         where a self-hosted one usually is - until the user allows this. Asked for when the server
-         address leads there (LocalNetworkAccess.kt); a server on the internet never needs it. -->
-    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK"/>
+    <uses-permission android:name="android.permission.INTERNET" tools:node="remove"/>
     <uses-permission android:name="android.permission.CAMERA"/>
 
     <!-- Never asked for by this app. A library that declares no targetSdkVersion makes the merger
@@ -52,26 +48,6 @@
             </intent-filter>
         </activity>
         
-        <!-- Where a provider sign-in (OIDC, GitHub…) comes back from the browser. The address is the
-             server's default MOBILE_AUTH_REDIRECT_URIS entry; the server only redirects to one it
-             has registered. -->
-        <activity
-            android:name=".ProviderSignInRedirectActivity"
-            android:exported="true"
-            android:excludeFromRecents="true"
-            android:noHistory="true"
-            android:theme="@android:style/Theme.Translucent.NoTitleBar">
-            <intent-filter>
-                <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-                <data
-                    android:scheme="adventurelog"
-                    android:host="auth"
-                    android:path="/callback" />
-            </intent-filter>
-        </activity>
-
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.provider"
