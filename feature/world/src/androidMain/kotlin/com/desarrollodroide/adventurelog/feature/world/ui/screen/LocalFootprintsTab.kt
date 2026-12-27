@@ -33,6 +33,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -106,6 +107,7 @@ private fun rememberLocalFootprintsViewModel(): LocalFootprintsViewModel {
 fun LocalFootprintsTab(
     modifier: Modifier = Modifier,
     viewModel: LocalFootprintsViewModel = rememberLocalFootprintsViewModel(),
+    bottomContentPadding: Dp = 104.dp,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     LocalFootprintsContent(
@@ -120,6 +122,7 @@ fun LocalFootprintsTab(
         onClearNotice = viewModel::clearNotice,
         onClearFormError = viewModel::clearFormError,
         modifier = modifier,
+        bottomContentPadding = bottomContentPadding,
     )
 }
 
@@ -136,6 +139,7 @@ fun LocalFootprintsContent(
     onClearNotice: () -> Unit,
     onClearFormError: () -> Unit,
     modifier: Modifier = Modifier,
+    bottomContentPadding: Dp = 104.dp,
 ) {
     val scrollBehavior = MiuixScrollBehavior()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -155,7 +159,7 @@ fun LocalFootprintsContent(
         snackbarHost = {
             FloatingBottomBarSnackbarHost(
                 state = snackbarHostState,
-                bottomBarClearance = 0.dp,
+                bottomBarClearance = bottomContentPadding,
             )
         },
         topBar = {
@@ -178,7 +182,7 @@ fun LocalFootprintsContent(
                     start = 16.dp,
                     end = 16.dp,
                     top = innerPadding.calculateTopPadding() + 8.dp,
-                    bottom = innerPadding.calculateBottomPadding() + 36.dp,
+                    bottom = innerPadding.calculateBottomPadding() + bottomContentPadding,
                 ),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
@@ -233,12 +237,7 @@ fun LocalFootprintsContent(
                     }
                 } else if (state.filteredCheckins.isEmpty()) {
                     item(key = "empty") {
-                        EmptyFootprintsCard(
-                            onAddClick = {
-                                onClearFormError()
-                                addSheetOpen = true
-                            },
-                        )
+                        EmptyFootprintsCard()
                     }
                 } else {
                     items(
@@ -515,7 +514,7 @@ private fun CategoryPill(
 }
 
 @Composable
-private fun EmptyFootprintsCard(onAddClick: () -> Unit) {
+private fun EmptyFootprintsCard() {
     val colors = MiuixTheme.colorScheme
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -525,7 +524,7 @@ private fun EmptyFootprintsCard(onAddClick: () -> Unit) {
         Column(
             modifier = Modifier.fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Icon(
                 imageVector = ChinaIcons.Location,
@@ -540,14 +539,9 @@ private fun EmptyFootprintsCard(onAddClick: () -> Unit) {
                 color = colors.onSurfaceContainer,
             )
             Text(
-                text = "支持输入省/市/区县、6 位 adcode 或 WGS-84 经纬度离线点亮中国版图。",
+                text = "点击上方「新增离线打卡」，支持输入省/市/区县、6 位 adcode 或 WGS-84 经纬度离线点亮中国版图。",
                 style = MiuixTheme.textStyles.footnote1,
                 color = colors.onSurfaceVariantSummary,
-            )
-            TextButton(
-                text = "立即打卡第一处足迹",
-                onClick = onAddClick,
-                colors = ButtonDefaults.textButtonColorsPrimary(),
             )
         }
     }

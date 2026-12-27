@@ -137,6 +137,9 @@ data class LocalPlacesUiState(
     val filteredPlaces: List<LocalPlaceRecord>
         get() = filterLocalPlaces(places, filter)
 
+    val sortedCategories: List<LocalCategoryRecord>
+        get() = sortLocalCategoriesForFilter(categories)
+
     val visitedCount: Int
         get() = places.count { it.isVisited }
 
@@ -145,6 +148,32 @@ data class LocalPlacesUiState(
 
     fun categoryById(id: String?): LocalCategoryRecord? =
         if (id == null) null else categories.firstOrNull { it.id == id }
+}
+
+
+fun sortLocalCategoriesForFilter(
+    categories: List<LocalCategoryRecord>,
+): List<LocalCategoryRecord> = categories.sortedWith(
+    compareBy<LocalCategoryRecord> { categoryFilterPriority(it) },
+)
+
+private fun categoryFilterPriority(category: LocalCategoryRecord): Int {
+    val display = category.displayName.trim()
+    val name = category.name.trim().lowercase()
+    val id = category.id.trim().lowercase()
+    if (display == "其他" || display == "其它" || name == "other" || id == "other" || id.endsWith("-other") || id.endsWith("_other")) {
+        return Int.MAX_VALUE
+    }
+    return when {
+        display == "景点" || name in setOf("sight", "scenic", "attraction", "landmark") -> 0
+        display == "美食" || name in setOf("food", "restaurant", "dining") -> 1
+        display == "住宿" || name in setOf("lodging", "hotel", "stay", "accommodation") -> 2
+        display == "自然" || name in setOf("nature", "park") -> 3
+        display == "文化" || name in setOf("culture", "museum") -> 4
+        display == "购物" || name in setOf("shopping", "shop") -> 5
+        display == "交通" || name in setOf("transport", "transportation") -> 6
+        else -> 50
+    }
 }
 
 fun filterLocalPlaces(

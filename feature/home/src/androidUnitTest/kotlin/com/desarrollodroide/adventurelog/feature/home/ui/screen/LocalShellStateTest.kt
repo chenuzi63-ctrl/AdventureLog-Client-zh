@@ -54,8 +54,22 @@ class LocalShellStateTest {
         )
         val states = flowOf(snapshot, snapshot.copy(totalCollections = 0, recentCollections = emptyList()))
             .dashboardStates().toList()
-        assertEquals(DashboardState.Content(12, 8, 5, 2, 3, listOf("杭州", "苏州")), states.first())
-        assertEquals(DashboardState.Content(12, 8, 0, 2, 3, emptyList()), states.last())
+        assertEquals(
+            DashboardState.Content(
+                locations = 12,
+                visited = 8,
+                trips = 5,
+                provinces = 2,
+                cities = 3,
+                recent = listOf("杭州", "苏州"),
+                recentTrips = listOf(
+                    LocalHomeTripSummary(id = "b", name = "杭州"),
+                    LocalHomeTripSummary(id = "a", name = "苏州"),
+                ),
+            ),
+            states.first(),
+        )
+        assertEquals(DashboardState.Content(12, 8, 0, 2, 3, emptyList(), emptyList()), states.last())
     }
 
     @Test
@@ -196,5 +210,25 @@ class LocalShellStateTest {
                 fetchForecast = { _, _ -> error("unreachable") },
             ).toList()
         }
+    }
+
+    @Test
+    fun featuredTripPrefersInProgressThenSoonestUpcomingAndFormatsDates() {
+        val day = 86_400_000L
+        val dec27Utc = 20_814L * day // 2026-12-27 UTC
+        val pastTrip = LocalHomeTripSummary("t-past", "秋天行", startDateMillis = dec27Utc - 10 * day, endDateMillis = dec27Utc - 8 * day)
+        val laterUpcoming = LocalHomeTripSummary("t-later", "春节海南", startDateMillis = dec27Utc + 12 * day, endDateMillis = dec27Utc + 18 * day)
+        val soonUpcoming = LocalHomeTripSummary("t-soon", "元旦川西", startDateMillis = dec27Utc + 3 * day, endDateMillis = dec27Utc + 5 * day)
+        val ongoingTrip = LocalHomeTripSummary("t-now", "云南慢行", startDateMillis = dec27Utc - 1 * day, endDateMillis = dec27Utc + 2 * day)
+
+        val pickedUpcoming = selectFeaturedHomeTrip(listOf(pastTrip, laterUpcoming, soonUpcoming), dec27Utc, zoneOffsetMillis = 0L)
+        assertEquals("t-soon", pickedUpcoming?.id)
+        assertEquals("下一趟行程 · 3天后出发", formatLocalTripCountdownPill(soonUpcoming, dec27Utc, zoneOffsetMillis = 0L))
+        assertEquals("还有 3 天", formatLocalTripStatusBadge(soonUpcoming, dec27Utc, zoneOffsetMillis = 0L))
+
+        val pickedOngoing = selectFeaturedHomeTrip(listOf(laterUpcoming, ongoingTrip, soonUpcoming), dec27Utc, zoneOffsetMillis = 0L)
+        assertEquals("t-now", pickedOngoing?.id)
+        assertEquals("旅程进行中 · 第 2 天", formatLocalTripCountdownPill(ongoingTrip, dec27Utc, zoneOffsetMillis = 0L))
+        assertEquals("2026年12月26日 至 2026年12月29日", formatLocalTripDateRange(ongoingTrip.startDateMillis, ongoingTrip.endDateMillis, zoneOffsetMillis = 0L))
     }
 }

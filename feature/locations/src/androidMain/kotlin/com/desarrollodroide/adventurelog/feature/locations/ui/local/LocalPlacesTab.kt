@@ -40,6 +40,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -93,6 +94,7 @@ fun LocalPlacesTab(
     modifier: Modifier = Modifier,
     onNavigateBack: (() -> Unit)? = null,
     viewModel: LocalPlacesViewModel? = null,
+    bottomContentPadding: Dp = 104.dp,
 ) {
     val resolvedViewModel = viewModel ?: rememberLocalPlacesViewModel()
     val uiState by resolvedViewModel.uiState.collectAsStateWithLifecycle()
@@ -157,7 +159,7 @@ fun LocalPlacesTab(
             editorDraft != null -> {
                 LocalPlaceEditorScreen(
                     initialDraft = editorDraft!!,
-                    categories = uiState.categories,
+                    categories = uiState.sortedCategories,
                     onBack = { editorDraft = null },
                     onSave = { updatedDraft ->
                         resolvedViewModel.savePlace(updatedDraft) {
@@ -172,6 +174,7 @@ fun LocalPlacesTab(
                 LocalPlaceDetailView(
                     detail = detail,
                     isSharing = shareCardLauncher.isExporting,
+                    bottomContentPadding = bottomContentPadding,
                     onBack = { resolvedViewModel.closeDetail() },
                     onEdit = { editorDraft = detail.place.toEditorDraft() },
                     onDelete = { deleteCandidate = detail.place },
@@ -203,10 +206,11 @@ fun LocalPlacesTab(
                 LocalPlacesListView(
                     uiState = uiState,
                     isSharing = shareCardLauncher.isExporting,
+                    bottomContentPadding = bottomContentPadding,
                     onNavigateBack = onNavigateBack,
                     onAddClick = {
                         editorDraft = LocalPlaceEditorDraft(
-                            categoryId = uiState.categories.firstOrNull()?.id,
+                            categoryId = uiState.sortedCategories.firstOrNull()?.id,
                         )
                     },
                     onKeywordChange = resolvedViewModel::updateKeyword,
@@ -232,7 +236,7 @@ fun LocalPlacesTab(
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
-                    .padding(horizontal = 16.dp, vertical = 14.dp)
+                    .padding(start = 16.dp, end = 16.dp, bottom = bottomContentPadding)
                     .squircleBackground(
                         color = MiuixTheme.colorScheme.onSurface,
                         cornerRadius = 14.dp,
@@ -316,6 +320,7 @@ private fun rememberLocalPlacesViewModel(): LocalPlacesViewModel {
 private fun LocalPlacesListView(
     uiState: LocalPlacesUiState,
     isSharing: Boolean,
+    bottomContentPadding: Dp,
     onNavigateBack: (() -> Unit)?,
     onAddClick: () -> Unit,
     onKeywordChange: (String) -> Unit,
@@ -335,7 +340,12 @@ private fun LocalPlacesListView(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+        contentPadding = PaddingValues(
+            start = 16.dp,
+            end = 16.dp,
+            top = 14.dp,
+            bottom = bottomContentPadding,
+        ),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item(key = "header") {
@@ -416,7 +426,7 @@ private fun LocalPlacesListView(
             }
         }
 
-        if (uiState.categories.isNotEmpty()) {
+        if (uiState.sortedCategories.isNotEmpty()) {
             item(key = "category_filters") {
                 LazyRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -428,7 +438,7 @@ private fun LocalPlacesListView(
                             onClick = { onSelectCategory(null) },
                         )
                     }
-                    items(uiState.categories, key = { it.id }) { category ->
+                    items(uiState.sortedCategories, key = { it.id }) { category ->
                         LocationsFilterPill(
                             label = category.displayName,
                             selected = uiState.filter.categoryId == category.id,
@@ -682,6 +692,7 @@ private fun LocalPlaceCard(
 private fun LocalPlaceDetailView(
     detail: LocalPlaceDetail,
     isSharing: Boolean,
+    bottomContentPadding: Dp,
     onBack: () -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
@@ -701,7 +712,7 @@ private fun LocalPlaceDetailView(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = bottomContentPadding),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Row(
