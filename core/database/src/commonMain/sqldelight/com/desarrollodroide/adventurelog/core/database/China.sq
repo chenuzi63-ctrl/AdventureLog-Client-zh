@@ -65,3 +65,6 @@ DELETE FROM footprint_checkins WHERE id = ?;
 
 listFootprintCheckins:
 SELECT * FROM footprint_checkins WHERE location_id = ? ORDER BY checked_at DESC;
+
+listAllFootprintCheckins:
+SELECT * FROM footprint_checkins ORDER BY checked_at DESC, id ASC;
