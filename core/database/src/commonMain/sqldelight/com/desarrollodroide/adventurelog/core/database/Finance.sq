@@ -1,0 +1,71 @@
+-- Monetary values are integer minor units of the associated currency.
+CREATE TABLE budgets (
+    id TEXT NOT NULL PRIMARY KEY,
+    collection_id TEXT NOT NULL REFERENCES collections(id) ON DELETE CASCADE,
+    total_amount INTEGER NOT NULL,
+    currency TEXT NOT NULL,
+    notes TEXT,
+    updated_at INTEGER NOT NULL
+);
+CREATE INDEX budgets_by_collection_id ON budgets (collection_id, updated_at DESC);
+CREATE UNIQUE INDEX budgets_by_id_collection ON budgets (id, collection_id);
+
+insertBudget:
+INSERT INTO budgets VALUES ?;
+
+selectBudget:
+SELECT * FROM budgets WHERE id = ?;
+
+updateBudget:
+UPDATE budgets SET
+    collection_id = ?,
+    total_amount = ?,
+    currency = ?,
+    notes = ?,
+    updated_at = ?
+WHERE id = ?;
+
+deleteBudget:
+DELETE FROM budgets WHERE id = ?;
+
+listBudgets:
+SELECT * FROM budgets WHERE collection_id = ? ORDER BY updated_at DESC;
+
+CREATE TABLE expenses (
+    id TEXT NOT NULL PRIMARY KEY,
+    budget_id TEXT NOT NULL,
+    collection_id TEXT NOT NULL REFERENCES collections(id) ON DELETE CASCADE,
+    category TEXT NOT NULL,
+    title TEXT NOT NULL,
+    amount INTEGER NOT NULL,
+    currency TEXT NOT NULL,
+    spent_at INTEGER NOT NULL,
+    notes TEXT,
+    FOREIGN KEY (budget_id, collection_id) REFERENCES budgets(id, collection_id) ON DELETE CASCADE
+);
+CREATE INDEX expenses_by_collection_id ON expenses (collection_id, spent_at DESC);
+CREATE INDEX expenses_by_budget ON expenses (budget_id, collection_id);
+
+insertExpense:
+INSERT INTO expenses VALUES ?;
+
+selectExpense:
+SELECT * FROM expenses WHERE id = ?;
+
+updateExpense:
+UPDATE expenses SET
+    budget_id = ?,
+    collection_id = ?,
+    category = ?,
+    title = ?,
+    amount = ?,
+    currency = ?,
+    spent_at = ?,
+    notes = ?
+WHERE id = ?;
+
+deleteExpense:
+DELETE FROM expenses WHERE id = ?;
+
+listExpenses:
+SELECT * FROM expenses WHERE collection_id = ? ORDER BY spent_at DESC;

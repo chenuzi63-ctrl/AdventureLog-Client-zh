@@ -1,0 +1,108 @@
+CREATE TABLE collections (
+    id TEXT NOT NULL PRIMARY KEY,
+    name TEXT NOT NULL,
+    description TEXT,
+    start_date INTEGER,
+    end_date INTEGER,
+    cover_rel_path TEXT CHECK (
+        length(cover_rel_path) > 0 AND cover_rel_path NOT LIKE '/%' AND instr(cover_rel_path, ':') = 0
+        AND instr(cover_rel_path, '\') = 0 AND ('/' || cover_rel_path || '/') NOT LIKE '%/../%'
+    ),
+    is_archived INTEGER NOT NULL DEFAULT 0 CHECK (is_archived IN (0, 1)),
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+);
+
+insertCollection:
+INSERT INTO collections VALUES ?;
+
+selectCollection:
+SELECT * FROM collections WHERE id = ?;
+
+updateCollection:
+UPDATE collections SET
+    name = ?,
+    description = ?,
+    start_date = ?,
+    end_date = ?,
+    cover_rel_path = ?,
+    is_archived = ?,
+    updated_at = ?
+WHERE id = ?;
+
+deleteCollection:
+DELETE FROM collections WHERE id = ?;
+
+listCollections:
+SELECT * FROM collections ORDER BY updated_at DESC;
+
+CREATE TABLE collection_locations (
+    collection_id TEXT NOT NULL REFERENCES collections(id) ON DELETE CASCADE,
+    location_id TEXT NOT NULL REFERENCES locations(id) ON DELETE CASCADE,
+    sort_order INTEGER NOT NULL DEFAULT 0,
+    added_at INTEGER NOT NULL,
+    PRIMARY KEY (collection_id, location_id)
+);
+CREATE INDEX collection_locations_by_collection_id ON collection_locations (collection_id, sort_order);
+CREATE INDEX collection_locations_by_location ON collection_locations (location_id);
+
+insertCollectionLocation:
+INSERT INTO collection_locations VALUES ?;
+
+selectCollectionLocation:
+SELECT * FROM collection_locations WHERE collection_id = ? AND location_id = ?;
+
+updateCollectionLocation:
+UPDATE collection_locations SET
+    sort_order = ?
+WHERE collection_id = ? AND location_id = ?;
+
+deleteCollectionLocation:
+DELETE FROM collection_locations WHERE collection_id = ? AND location_id = ?;
+
+listCollectionLocations:
+SELECT * FROM collection_locations WHERE collection_id = ? ORDER BY sort_order;
+
+locationsForCollection:
+SELECT locations.* FROM locations
+JOIN collection_locations ON locations.id = collection_locations.location_id
+WHERE collection_locations.collection_id = ? ORDER BY collection_locations.sort_order;
+
+CREATE TABLE itinerary_items (
+    id TEXT NOT NULL PRIMARY KEY,
+    collection_id TEXT NOT NULL REFERENCES collections(id) ON DELETE CASCADE,
+    day_date INTEGER,
+    sort_order INTEGER NOT NULL DEFAULT 0,
+    item_type TEXT NOT NULL,
+    object_id TEXT,
+    title TEXT,
+    notes TEXT,
+    start_time INTEGER,
+    end_time INTEGER
+);
+CREATE INDEX itinerary_items_by_collection_id ON itinerary_items (collection_id, day_date, sort_order);
+
+insertItineraryItem:
+INSERT INTO itinerary_items VALUES ?;
+
+selectItineraryItem:
+SELECT * FROM itinerary_items WHERE id = ?;
+
+updateItineraryItem:
+UPDATE itinerary_items SET
+    collection_id = ?,
+    day_date = ?,
+    sort_order = ?,
+    item_type = ?,
+    object_id = ?,
+    title = ?,
+    notes = ?,
+    start_time = ?,
+    end_time = ?
+WHERE id = ?;
+
+deleteItineraryItem:
+DELETE FROM itinerary_items WHERE id = ?;
+
+listItineraryItems:
+SELECT * FROM itinerary_items WHERE collection_id = ? ORDER BY day_date, sort_order;

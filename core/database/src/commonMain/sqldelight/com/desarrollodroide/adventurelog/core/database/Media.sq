@@ -1,0 +1,75 @@
+CREATE TABLE media_attachments (
+    id TEXT NOT NULL PRIMARY KEY,
+    owner_type TEXT NOT NULL,
+    owner_id TEXT NOT NULL,
+    media_type TEXT NOT NULL,
+    rel_path TEXT NOT NULL CHECK (
+        length(rel_path) > 0 AND rel_path NOT LIKE '/%' AND instr(rel_path, ':') = 0
+        AND instr(rel_path, '\') = 0 AND ('/' || rel_path || '/') NOT LIKE '%/../%'
+    ),
+    mime_type TEXT,
+    size_bytes INTEGER NOT NULL,
+    is_primary INTEGER NOT NULL DEFAULT 0 CHECK (is_primary IN (0, 1)),
+    sort_order INTEGER NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL
+);
+CREATE INDEX media_attachments_by_owner_type ON media_attachments (owner_type, owner_id, sort_order);
+
+insertMedia:
+INSERT INTO media_attachments VALUES ?;
+
+selectMedia:
+SELECT * FROM media_attachments WHERE id = ?;
+
+updateMedia:
+UPDATE media_attachments SET
+    owner_type = ?,
+    owner_id = ?,
+    media_type = ?,
+    rel_path = ?,
+    mime_type = ?,
+    size_bytes = ?,
+    is_primary = ?,
+    sort_order = ?
+WHERE id = ?;
+
+deleteMedia:
+DELETE FROM media_attachments WHERE id = ?;
+
+listMedia:
+SELECT * FROM media_attachments WHERE owner_type = ? AND owner_id = ? ORDER BY sort_order;
+
+CREATE TRIGGER cleanup_locations_media AFTER DELETE ON locations
+BEGIN
+    DELETE FROM media_attachments WHERE owner_type = 'location' AND owner_id = old.id;
+END;
+
+CREATE TRIGGER cleanup_visits_media AFTER DELETE ON visits
+BEGIN
+    DELETE FROM media_attachments WHERE owner_type = 'visit' AND owner_id = old.id;
+END;
+
+CREATE TRIGGER cleanup_trails_media AFTER DELETE ON trails
+BEGIN
+    DELETE FROM media_attachments WHERE owner_type = 'trail' AND owner_id = old.id;
+END;
+
+CREATE TRIGGER cleanup_collections_media AFTER DELETE ON collections
+BEGIN
+    DELETE FROM media_attachments WHERE owner_type = 'collection' AND owner_id = old.id;
+END;
+
+CREATE TRIGGER cleanup_lodging_media AFTER DELETE ON lodging
+BEGIN
+    DELETE FROM media_attachments WHERE owner_type = 'lodging' AND owner_id = old.id;
+END;
+
+CREATE TRIGGER cleanup_transportation_media AFTER DELETE ON transportation
+BEGIN
+    DELETE FROM media_attachments WHERE owner_type = 'transportation' AND owner_id = old.id;
+END;
+
+CREATE TRIGGER cleanup_notes_media AFTER DELETE ON notes
+BEGIN
+    DELETE FROM media_attachments WHERE owner_type = 'note' AND owner_id = old.id;
+END;

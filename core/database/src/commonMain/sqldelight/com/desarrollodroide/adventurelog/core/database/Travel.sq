@@ -1,0 +1,98 @@
+-- Monetary values are integer minor units of the associated currency.
+CREATE TABLE lodging (
+    id TEXT NOT NULL PRIMARY KEY,
+    collection_id TEXT REFERENCES collections(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    type TEXT NOT NULL,
+    check_in INTEGER,
+    check_out INTEGER,
+    address TEXT,
+    latitude REAL,
+    longitude REAL,
+    reservation_number TEXT,
+    price INTEGER,
+    currency TEXT,
+    notes TEXT,
+    created_at INTEGER NOT NULL
+);
+CREATE INDEX lodging_by_collection_id ON lodging (collection_id, check_in);
+
+insertLodging:
+INSERT INTO lodging VALUES ?;
+
+selectLodging:
+SELECT * FROM lodging WHERE id = ?;
+
+updateLodging:
+UPDATE lodging SET
+    collection_id = ?,
+    name = ?,
+    type = ?,
+    check_in = ?,
+    check_out = ?,
+    address = ?,
+    latitude = ?,
+    longitude = ?,
+    reservation_number = ?,
+    price = ?,
+    currency = ?,
+    notes = ?
+WHERE id = ?;
+
+deleteLodging:
+DELETE FROM lodging WHERE id = ?;
+
+listLodging:
+SELECT * FROM lodging WHERE collection_id = ? ORDER BY check_in;
+
+CREATE TABLE transportation (
+    id TEXT NOT NULL PRIMARY KEY,
+    collection_id TEXT REFERENCES collections(id) ON DELETE CASCADE,
+    type TEXT NOT NULL,
+    name TEXT NOT NULL,
+    from_location TEXT,
+    to_location TEXT,
+    departure_time INTEGER,
+    arrival_time INTEGER,
+    origin_lat REAL,
+    origin_lng REAL,
+    dest_lat REAL,
+    dest_lng REAL,
+    flight_or_train_no TEXT,
+    price INTEGER,
+    currency TEXT,
+    notes TEXT,
+    created_at INTEGER NOT NULL
+);
+CREATE INDEX transportation_by_collection_id ON transportation (collection_id, departure_time);
+
+insertTransport:
+INSERT INTO transportation VALUES ?;
+
+selectTransport:
+SELECT * FROM transportation WHERE id = ?;
+
+updateTransport:
+UPDATE transportation SET
+    collection_id = ?,
+    type = ?,
+    name = ?,
+    from_location = ?,
+    to_location = ?,
+    departure_time = ?,
+    arrival_time = ?,
+    origin_lat = ?,
+    origin_lng = ?,
+    dest_lat = ?,
+    dest_lng = ?,
+    flight_or_train_no = ?,
+    price = ?,
+    currency = ?,
+    notes = ?
+WHERE id = ?;
+
+deleteTransport:
+DELETE FROM transportation WHERE id = ?;
+
+listTransports:
+SELECT * FROM transportation WHERE collection_id = ? ORDER BY departure_time;
