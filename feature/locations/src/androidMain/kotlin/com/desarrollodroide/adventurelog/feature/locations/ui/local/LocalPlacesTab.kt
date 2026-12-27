@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -41,16 +42,23 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
+import com.adventurelog.china.ui.components.ChinaDatePickerSheet
 import com.adventurelog.china.ui.share.rememberLocalShareCardLauncher
 import com.desarrollodroide.adventurelog.core.data.LocalCategoryRepository
 import com.desarrollodroide.adventurelog.core.data.LocalLocationRepository
 import com.desarrollodroide.adventurelog.core.data.LocalMediaAttachmentRepository
 import com.desarrollodroide.adventurelog.core.data.LocalMediaStorage
 import com.desarrollodroide.adventurelog.core.data.LocalVisitRepository
+import com.desarrollodroide.adventurelog.core.data.local.GeocodingSource
+import com.desarrollodroide.adventurelog.core.data.local.LocalFootprintService
+import com.desarrollodroide.adventurelog.core.data.local.LocalGeocodingRepository
+import com.desarrollodroide.adventurelog.core.data.local.LocalPoiResult
+import com.desarrollodroide.adventurelog.core.data.local.LocalReverseGeocodeResult
 import com.desarrollodroide.adventurelog.feature.locations.local.LocalCategoryRecord
 import com.desarrollodroide.adventurelog.feature.locations.local.LocalMediaRecord
 import com.desarrollodroide.adventurelog.feature.locations.local.LocalPlaceDetail
@@ -58,13 +66,17 @@ import com.desarrollodroide.adventurelog.feature.locations.local.LocalPlaceEdito
 import com.desarrollodroide.adventurelog.feature.locations.local.LocalPlaceRecord
 import com.desarrollodroide.adventurelog.feature.locations.local.LocalPlacesUiState
 import com.desarrollodroide.adventurelog.feature.locations.local.LocalPlacesViewModel
+import com.desarrollodroide.adventurelog.feature.locations.local.LocalPoiSearchState
 import com.desarrollodroide.adventurelog.feature.locations.local.LocalVisitRecord
 import com.desarrollodroide.adventurelog.feature.locations.local.LocalVisitedFilter
+import com.desarrollodroide.adventurelog.feature.locations.local.applyPoiSelection
+import com.desarrollodroide.adventurelog.feature.locations.local.applyReverseGeocode
 import com.desarrollodroide.adventurelog.feature.locations.local.formatEpochMillisAsIsoDate
 import com.desarrollodroide.adventurelog.feature.locations.local.toEditorDraft
 import com.desarrollodroide.adventurelog.feature.locations.local.validate
 import com.desarrollodroide.adventurelog.feature.locations.ui.components.LocationsFilterPill
 import com.desarrollodroide.adventurelog.feature.locations.ui.components.LocationsTextField
+import com.desarrollodroide.adventurelog.feature.ui.components.TopLevelBottomSheet
 import com.desarrollodroide.adventurelog.feature.ui.components.TopLevelDialog
 import com.desarrollodroide.adventurelog.feature.ui.icons.ChinaIcons
 import kotlinx.coroutines.delay
@@ -98,6 +110,7 @@ fun LocalPlacesTab(
 ) {
     val resolvedViewModel = viewModel ?: rememberLocalPlacesViewModel()
     val uiState by resolvedViewModel.uiState.collectAsStateWithLifecycle()
+    val poiSearchState by resolvedViewModel.poiSearchState.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
     var editorDraft by remember { mutableStateOf<LocalPlaceEditorDraft?>(null) }
@@ -160,9 +173,17 @@ fun LocalPlacesTab(
                 LocalPlaceEditorScreen(
                     initialDraft = editorDraft!!,
                     categories = uiState.sortedCategories,
-                    onBack = { editorDraft = null },
+                    poiSearchState = poiSearchState,
+                    onSearchPoi = resolvedViewModel::searchPoi,
+                    onClearPoiSearch = resolvedViewModel::clearPoiSearch,
+                    onReverseGeocode = resolvedViewModel::reverseGeocode,
+                    onBack = {
+                        resolvedViewModel.clearPoiSearch()
+                        editorDraft = null
+                    },
                     onSave = { updatedDraft ->
                         resolvedViewModel.savePlace(updatedDraft) {
+                            resolvedViewModel.clearPoiSearch()
                             editorDraft = null
                         }
                     },
@@ -299,12 +320,16 @@ private fun rememberLocalPlacesViewModel(): LocalPlacesViewModel {
     val visitRepository: LocalVisitRepository = koinInject()
     val mediaAttachmentRepository: LocalMediaAttachmentRepository = koinInject()
     val mediaStorage: LocalMediaStorage = koinInject()
+    val geocodingRepository: LocalGeocodingRepository = koinInject()
+    val footprintService: LocalFootprintService = koinInject()
     return remember(
         locationRepository,
         categoryRepository,
         visitRepository,
         mediaAttachmentRepository,
         mediaStorage,
+        geocodingRepository,
+        footprintService,
     ) {
         LocalPlacesViewModel(
             locationRepository = locationRepository,
@@ -312,6 +337,8 @@ private fun rememberLocalPlacesViewModel(): LocalPlacesViewModel {
             visitRepository = visitRepository,
             mediaAttachmentRepository = mediaAttachmentRepository,
             mediaStorage = mediaStorage,
+            geocodingRepository = geocodingRepository,
+            footprintService = footprintService,
         )
     }
 }
@@ -970,13 +997,22 @@ private fun LocalVisitRow(
 private fun LocalPlaceEditorScreen(
     initialDraft: LocalPlaceEditorDraft,
     categories: List<LocalCategoryRecord>,
+    poiSearchState: LocalPoiSearchState,
+    onSearchPoi: (String) -> Unit,
+    onClearPoiSearch: () -> Unit,
+    onReverseGeocode: (Double, Double, (LocalReverseGeocodeResult) -> Unit) -> Unit,
     onBack: () -> Unit,
     onSave: (LocalPlaceEditorDraft) -> Unit,
 ) {
     var draft by remember(initialDraft) { mutableStateOf(initialDraft) }
     var attemptedSubmit by remember(initialDraft) { mutableStateOf(false) }
+    var showPoiSheet by remember(initialDraft) { mutableStateOf(false) }
+    var poiQuery by remember(initialDraft) { mutableStateOf(initialDraft.name) }
     val validation = remember(draft) { draft.validate() }
     val colors = MiuixTheme.colorScheme
+    val parsedLat = draft.latitudeText.trim().toDoubleOrNull()?.takeIf { it in -90.0..90.0 }
+    val parsedLng = draft.longitudeText.trim().toDoubleOrNull()?.takeIf { it in -180.0..180.0 }
+    val canReverseGeocode = parsedLat != null && parsedLng != null && !poiSearchState.isReverseGeocoding
 
     Column(
         modifier = Modifier
@@ -1018,6 +1054,36 @@ private fun LocalPlaceEditorScreen(
                 modifier = Modifier.padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "快速搜点（POI）",
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = colors.onSurface,
+                        )
+                        Text(
+                            text = "自动回填名称、地址、经纬度与行政区划",
+                            fontSize = 12.sp,
+                            color = colors.onSurfaceVariantSummary,
+                        )
+                    }
+                    ActionPillButton(
+                        label = "搜索地点",
+                        highlighted = true,
+                        onClick = {
+                            poiQuery = draft.name.ifBlank { poiQuery }
+                            showPoiSheet = true
+                        },
+                    )
+                }
+
+                HorizontalDivider()
+
                 LocationsTextField(
                     value = draft.name,
                     onValueChange = { draft = draft.copy(name = it) },
@@ -1066,6 +1132,39 @@ private fun LocalPlaceEditorScreen(
                     )
                 }
 
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    draft.adcode?.takeIf { it.isNotBlank() }?.let { code ->
+                        StatusTag(
+                            text = "行政区划 $code",
+                            container = colors.surfaceContainerHigh,
+                            tint = colors.onSurfaceVariantSummary,
+                        )
+                    } ?: Text(
+                        text = "填写经纬度后可逆地理解析地址",
+                        fontSize = 12.sp,
+                        color = colors.onSurfaceVariantSummary,
+                    )
+                    ActionPillButton(
+                        label = if (poiSearchState.isReverseGeocoding) "解析中…" else "解析地址",
+                        highlighted = canReverseGeocode,
+                        onClick = {
+                            if (canReverseGeocode && parsedLat != null && parsedLng != null) {
+                                onReverseGeocode(parsedLat, parsedLng) { resolved ->
+                                    draft = applyReverseGeocode(
+                                        draft = draft,
+                                        displayName = resolved.displayName,
+                                        adcode = resolved.adcode,
+                                    )
+                                }
+                            }
+                        },
+                    )
+                }
+
                 LocationsTextField(
                     value = draft.ratingText,
                     onValueChange = { draft = draft.copy(ratingText = it) },
@@ -1100,6 +1199,165 @@ private fun LocalPlaceEditorScreen(
             }
         }
     }
+
+    PoiSearchBottomSheet(
+        show = showPoiSheet,
+        query = poiQuery,
+        searchState = poiSearchState,
+        onQueryChange = { poiQuery = it },
+        onSearch = { onSearchPoi(poiQuery) },
+        onDismiss = {
+            showPoiSheet = false
+            onClearPoiSearch()
+        },
+        onSelectPoi = { poi ->
+            draft = applyPoiSelection(
+                draft = draft,
+                name = poi.name,
+                address = poi.address ?: poi.displayName,
+                latitude = poi.latitude,
+                longitude = poi.longitude,
+                adcode = poi.adcode,
+            )
+            showPoiSheet = false
+            onClearPoiSearch()
+        },
+    )
+}
+
+@Composable
+private fun PoiSearchBottomSheet(
+    show: Boolean,
+    query: String,
+    searchState: LocalPoiSearchState,
+    onQueryChange: (String) -> Unit,
+    onSearch: () -> Unit,
+    onDismiss: () -> Unit,
+    onSelectPoi: (LocalPoiResult) -> Unit,
+) {
+    val colors = MiuixTheme.colorScheme
+    TopLevelBottomSheet(
+        show = show,
+        title = "搜索地点（POI）",
+        onDismissRequest = onDismiss,
+        startAction = {
+            IconButton(onClick = onDismiss) {
+                Icon(
+                    imageVector = ChinaIcons.Close,
+                    contentDescription = "关闭",
+                    tint = colors.onSurface,
+                    modifier = Modifier.size(22.dp),
+                )
+            }
+        },
+        insideMargin = DpSize(16.dp, 0.dp),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(max = 520.dp)
+                .padding(top = 4.dp, bottom = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                LocationsTextField(
+                    value = query,
+                    onValueChange = onQueryChange,
+                    label = "输入景点、地标或地址关键词",
+                    leadingIcon = ChinaIcons.Search,
+                    useLabelAsPlaceholder = true,
+                    modifier = Modifier.weight(1f),
+                )
+                ActionPillButton(
+                    label = if (searchState.isSearching) "搜索中" else "搜索",
+                    highlighted = !searchState.isSearching,
+                    onClick = {
+                        if (!searchState.isSearching) onSearch()
+                    },
+                )
+            }
+
+            if (searchState.isSearching) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 24.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    CircularProgressIndicator()
+                }
+            } else if (searchState.errorMessage != null) {
+                Text(
+                    text = searchState.errorMessage,
+                    fontSize = 13.sp,
+                    color = colors.onSurfaceVariantSummary,
+                    modifier = Modifier.padding(vertical = 8.dp),
+                )
+            } else if (searchState.results.isNotEmpty()) {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 360.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    items(
+                        items = searchState.results,
+                        key = { "${it.source.name}_${it.id ?: it.name}_${it.latitude}_${it.longitude}" },
+                    ) { poi ->
+                        Card(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { onSelectPoi(poi) },
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        text = poi.name,
+                                        fontSize = 15.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = colors.onSurface,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    StatusTag(
+                                        text = if (poi.source == GeocodingSource.AMAP) "高德" else "OSM",
+                                        container = colors.surfaceContainerHigh,
+                                        tint = colors.onSurfaceVariantSummary,
+                                    )
+                                }
+                                Text(
+                                    text = poi.address?.takeIf { it.isNotBlank() } ?: poi.displayName,
+                                    fontSize = 12.sp,
+                                    color = colors.onSurfaceVariantSummary,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                    }
+                }
+            } else {
+                Text(
+                    text = "默认使用 OSM 搜点，配置高德 Key 后自动启用国内增强并回填行政区划。",
+                    fontSize = 12.sp,
+                    color = colors.onSurfaceVariantSummary,
+                    modifier = Modifier.padding(vertical = 6.dp),
+                )
+            }
+        }
+    }
 }
 
 @Composable
@@ -1109,6 +1367,8 @@ private fun AddLocalVisitDialog(
 ) {
     var dateText by remember { mutableStateOf(formatEpochMillisAsIsoDate(System.currentTimeMillis())) }
     var notesText by remember { mutableStateOf("") }
+    var showDatePicker by remember { mutableStateOf(false) }
+    val colors = MiuixTheme.colorScheme
 
     TopLevelDialog(
         show = true,
@@ -1116,11 +1376,46 @@ private fun AddLocalVisitDialog(
         onDismissRequest = onDismiss,
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            LocationsTextField(
-                value = dateText,
-                onValueChange = { dateText = it },
-                label = "到访日期 (YYYY-MM-DD)",
-            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .squircleBackground(colors.surfaceContainerHigh, 14.dp)
+                    .clickable { showDatePicker = true }
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Icon(
+                        imageVector = ChinaIcons.Calendar,
+                        contentDescription = null,
+                        tint = colors.primary,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Column {
+                        Text(
+                            text = "到访日期",
+                            fontSize = 12.sp,
+                            color = colors.onSurfaceVariantSummary,
+                        )
+                        Text(
+                            text = dateText,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = colors.onSurface,
+                        )
+                    }
+                }
+                Text(
+                    text = "选择",
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = colors.primary,
+                )
+            }
             LocationsTextField(
                 value = notesText,
                 onValueChange = { notesText = it },
@@ -1142,6 +1437,17 @@ private fun AddLocalVisitDialog(
             }
         }
     }
+
+    ChinaDatePickerSheet(
+        show = showDatePicker,
+        title = "选择到访日期",
+        initialDate = dateText,
+        onDismiss = { showDatePicker = false },
+        onConfirm = { picked ->
+            dateText = picked
+            showDatePicker = false
+        },
+    )
 }
 
 @Composable

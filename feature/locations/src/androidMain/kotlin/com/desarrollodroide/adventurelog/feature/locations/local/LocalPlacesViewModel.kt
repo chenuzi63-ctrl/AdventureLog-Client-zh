@@ -8,6 +8,11 @@ import com.desarrollodroide.adventurelog.core.data.LocalLocationRepository
 import com.desarrollodroide.adventurelog.core.data.LocalMediaAttachmentRepository
 import com.desarrollodroide.adventurelog.core.data.LocalMediaStorage
 import com.desarrollodroide.adventurelog.core.data.LocalVisitRepository
+import com.desarrollodroide.adventurelog.core.data.local.LocalFootprintCheckinRecord
+import com.desarrollodroide.adventurelog.core.data.local.LocalFootprintService
+import com.desarrollodroide.adventurelog.core.data.local.LocalGeocodingRepository
+import com.desarrollodroide.adventurelog.core.data.local.LocalPoiResult
+import com.desarrollodroide.adventurelog.core.data.local.LocalReverseGeocodeResult
 import com.desarrollodroide.adventurelog.core.database.Categories
 import com.desarrollodroide.adventurelog.core.database.Locations
 import com.desarrollodroide.adventurelog.core.database.Media_attachments
@@ -29,6 +34,16 @@ import java.util.UUID
 private const val MAX_LOCAL_QUERY_LIMIT = 5_000L
 private const val MEDIA_OWNER_LOCATION = "location"
 private const val MEDIA_TYPE_IMAGE = "image"
+private const val FOOTPRINT_SOURCE_PLACE_VISITED = "place_visited"
+
+data class LocalPoiSearchState(
+    val query: String = "",
+    val isSearching: Boolean = false,
+    val results: List<LocalPoiResult> = emptyList(),
+    val errorMessage: String? = null,
+    val hasSearched: Boolean = false,
+    val isReverseGeocoding: Boolean = false,
+)
 
 class LocalPlacesViewModel(
     private val locationRepository: LocalLocationRepository,
@@ -36,11 +51,16 @@ class LocalPlacesViewModel(
     private val visitRepository: LocalVisitRepository,
     private val mediaAttachmentRepository: LocalMediaAttachmentRepository,
     private val mediaStorage: LocalMediaStorage,
+    private val geocodingRepository: LocalGeocodingRepository? = null,
+    private val footprintService: LocalFootprintService? = null,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(LocalPlacesUiState(isLoading = true))
     val uiState: StateFlow<LocalPlacesUiState> = _uiState.asStateFlow()
+
+    private val _poiSearchState = MutableStateFlow(LocalPoiSearchState())
+    val poiSearchState: StateFlow<LocalPoiSearchState> = _poiSearchState.asStateFlow()
 
     init {
         refresh()
@@ -98,9 +118,107 @@ class LocalPlacesViewModel(
     fun toggleVisited(locationId: String) {
         viewModelScope.launch {
             runLocalIo("更新到访状态失败") {
-                locationRepository.toggleVisited(locationId)
+                val now = System.currentTimeMillis()
+                locationRepository.toggleVisited(locationId, now)
+                val updated = locationRepository.get(locationId)
+                if (updated != null && updated.is_visited == 1L) {
+                    launchFootprintSync(updated, now)
+                }
                 reloadState(selectedId = _uiState.value.selectedDetail?.place?.id)
             }
+        }
+    }
+
+    fun searchPoi(query: String) {
+        val trimmed = query.trim()
+        if (trimmed.isEmpty()) {
+            _poiSearchState.update {
+                it.copy(
+                    query = query,
+                    isSearching = false,
+                    results = emptyList(),
+                    errorMessage = "请输入地点关键词",
+                    hasSearched = false,
+                )
+            }
+            return
+        }
+        val repo = geocodingRepository
+        if (repo == null) {
+            _poiSearchState.update {
+                it.copy(
+                    query = query,
+                    isSearching = false,
+                    results = emptyList(),
+                    errorMessage = "搜点服务暂不可用，可继续手动填写保存",
+                    hasSearched = true,
+                )
+            }
+            return
+        }
+        viewModelScope.launch {
+            _poiSearchState.update {
+                it.copy(
+                    query = query,
+                    isSearching = true,
+                    errorMessage = null,
+                    hasSearched = true,
+                )
+            }
+            val result = repo.searchPoi(trimmed, limit = 10)
+            result.fold(
+                onSuccess = { pois ->
+                    _poiSearchState.update {
+                        it.copy(
+                            isSearching = false,
+                            results = pois,
+                            errorMessage = if (pois.isEmpty()) "未找到相关地点，可尝试更具体的关键词或手动填写" else null,
+                        )
+                    }
+                },
+                onFailure = {
+                    _poiSearchState.update {
+                        it.copy(
+                            isSearching = false,
+                            results = emptyList(),
+                            errorMessage = "搜点失败（可能处于离线状态），仍可手动填写保存",
+                        )
+                    }
+                },
+            )
+        }
+    }
+
+    fun clearPoiSearch() {
+        _poiSearchState.value = LocalPoiSearchState()
+    }
+
+    fun reverseGeocode(
+        latitude: Double,
+        longitude: Double,
+        onResult: (LocalReverseGeocodeResult) -> Unit,
+    ) {
+        val repo = geocodingRepository
+        if (repo == null) {
+            _uiState.update { it.copy(statusMessage = "逆地理服务暂不可用，仍可手动填写保存") }
+            return
+        }
+        viewModelScope.launch {
+            _poiSearchState.update { it.copy(isReverseGeocoding = true) }
+            val result = repo.reverseGeocode(latitude, longitude)
+            _poiSearchState.update { it.copy(isReverseGeocoding = false) }
+            result.fold(
+                onSuccess = { resolved ->
+                    withContext(Dispatchers.Main.immediate) {
+                        onResult(resolved)
+                    }
+                    val suffix = if (isValidSixDigitAdcode(resolved.adcode)) "并获取行政区划" else ""
+                    _uiState.update { it.copy(statusMessage = "已解析地址$suffix") }
+                },
+                onFailure = {
+                    _uiState.update { it.copy(statusMessage = "解析地址失败（可能离线），仍可手动保存") }
+                },
+            )
         }
     }
 
@@ -139,7 +257,7 @@ class LocalPlacesViewModel(
                         address = input.address,
                         country_code = null,
                         region_code = null,
-                        adcode = null,
+                        adcode = input.adcode,
                         rating = input.rating,
                         is_visited = if (input.isVisited) 1L else 0L,
                         is_favorite = if (input.isFavorite) 1L else 0L,
@@ -154,11 +272,15 @@ class LocalPlacesViewModel(
                         latitude = input.latitude,
                         longitude = input.longitude,
                         address = input.address,
+                        adcode = input.adcode,
                         rating = input.rating,
                         is_visited = if (input.isVisited) 1L else 0L,
                         is_favorite = if (input.isFavorite) 1L else 0L,
                         updated_at = now,
                     ).also(locationRepository::update)
+                }
+                if (row.is_visited == 1L) {
+                    launchFootprintSync(row, now)
                 }
                 val selectedId = if (_uiState.value.selectedDetail?.place?.id == row.id) row.id else null
                 reloadState(
@@ -218,8 +340,11 @@ class LocalPlacesViewModel(
                     ),
                 )
                 val place = locationRepository.get(locationId)
-                if (place != null && place.is_visited == 0L) {
-                    locationRepository.toggleVisited(locationId, now)
+                if (place != null) {
+                    if (place.is_visited == 0L) {
+                        locationRepository.toggleVisited(locationId, now)
+                    }
+                    launchFootprintSync(place.copy(is_visited = 1L), dateMillis)
                 }
                 reloadState(selectedId = locationId, statusMessage = "已添加到访记录")
             }
@@ -319,6 +444,29 @@ class LocalPlacesViewModel(
 
     fun clearError() {
         _uiState.update { it.copy(errorMessage = null) }
+    }
+
+    private fun launchFootprintSync(row: Locations, checkedAt: Long) {
+        val service = footprintService ?: return
+        val validAdcode = row.adcode?.takeIf(::isValidSixDigitAdcode)
+        val lat = row.latitude
+        val lng = row.longitude
+        if (validAdcode == null && (lat == null || lng == null)) return
+        viewModelScope.launch(ioDispatcher) {
+            runCatching {
+                service.upsertCheckin(
+                    record = LocalFootprintCheckinRecord(
+                        id = "place-${row.id}",
+                        locationId = row.id,
+                        adcode = validAdcode,
+                        checkedAt = checkedAt,
+                        source = FOOTPRINT_SOURCE_PLACE_VISITED,
+                    ),
+                    lat = lat,
+                    lng = lng,
+                )
+            }
+        }
     }
 
     private suspend fun runLocalIo(

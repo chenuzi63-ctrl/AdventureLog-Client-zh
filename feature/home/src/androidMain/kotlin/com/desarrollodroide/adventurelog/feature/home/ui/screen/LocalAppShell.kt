@@ -67,6 +67,7 @@ import com.desarrollodroide.adventurelog.feature.home.ui.components.MainToolbarD
 import com.desarrollodroide.adventurelog.feature.home.ui.components.WithShellMiuixTheme
 import com.desarrollodroide.adventurelog.feature.locations.local.LocalPlacesViewModel
 import com.desarrollodroide.adventurelog.feature.locations.ui.local.LocalPlacesTab
+import com.desarrollodroide.adventurelog.feature.map.ui.screen.LocalMapScreen
 import com.desarrollodroide.adventurelog.feature.settings.ui.screen.LocalSettingsTab
 import com.desarrollodroide.adventurelog.feature.ui.components.LvjiBrandIcon
 import com.desarrollodroide.adventurelog.feature.ui.icons.ChinaIcons
@@ -161,6 +162,7 @@ fun LocalAppShell(
 ) {
     WithShellMiuixTheme {
         var tab by rememberSaveable { mutableStateOf(LocalTab.Home) }
+        var showMap by rememberSaveable { mutableStateOf(false) }
         val navigate: (LocalTab) -> Unit = { tab = it }
         BackHandler(enabled = tab != LocalTab.Home) { navigate(LocalTab.Home) }
         val colors = MiuixTheme.colorScheme
@@ -171,8 +173,15 @@ fun LocalAppShell(
                 .background(colors.surface)
                 .safeDrawingPadding(),
         ) {
+            if (showMap) {
+                val closeMap = { showMap = false }
+                BackHandler(onBack = closeMap)
+                LocalMapScreen(onBack = closeMap)
+                return@Box
+            }
             when (tab) {
                 LocalTab.Home -> HomeOverview(
+                    onMapClick = { showMap = true },
                     navigate = navigate,
                     bottomContentPadding = LocalFloatingBarContentClearance,
                 )
@@ -327,6 +336,7 @@ private fun LocalSelectedCapsuleItem(
 
 @Composable
 private fun HomeOverview(
+    onMapClick: () -> Unit,
     navigate: (LocalTab) -> Unit,
     bottomContentPadding: Dp,
 ) {
@@ -344,7 +354,6 @@ private fun HomeOverview(
     }
     val hasAmapKey by hasAmapKeyFlow.collectAsStateWithLifecycle(initialValue = false)
 
-    var showMapHint by rememberSaveable { mutableStateOf(false) }
     var weatherRequest by remember { mutableStateOf(HomeWeatherRequest(triggerId = 0, forceRefresh = false)) }
     val weatherFlow = remember(weatherRepository, locationRepository, weatherRequest) {
         flowOf(weatherRequest).homeWeatherStates(
@@ -423,22 +432,7 @@ private fun HomeOverview(
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             item(key = "brand_bar") {
-                LocalHomeBrandBar(
-                    mapHintExpanded = showMapHint,
-                    onMapClick = { showMapHint = !showMapHint },
-                )
-            }
-
-            if (showMapHint) {
-                item(key = "map_hint") {
-                    LocalMapHintBanner(
-                        onOpenFootprints = {
-                            showMapHint = false
-                            navigate(LocalTab.Footprints)
-                        },
-                        onDismiss = { showMapHint = false },
-                    )
-                }
+                LocalHomeBrandBar(onMapClick = onMapClick)
             }
 
             item(key = "greeting_header") {
@@ -540,7 +534,6 @@ private fun HomeOverview(
 
 @Composable
 private fun LocalHomeBrandBar(
-    mapHintExpanded: Boolean,
     onMapClick: () -> Unit,
 ) {
     val colors = MiuixTheme.colorScheme
@@ -572,11 +565,11 @@ private fun LocalHomeBrandBar(
         Surface(
             onClick = onMapClick,
             shape = CircleShape,
-            color = if (mapHintExpanded) colors.primary.copy(alpha = 0.14f) else colors.surfaceContainer,
-            contentColor = if (mapHintExpanded) colors.primary else colors.onSurface,
+            color = colors.surfaceContainer,
+            contentColor = colors.onSurface,
             border = BorderStroke(
                 width = 0.6.dp,
-                color = if (mapHintExpanded) colors.primary.copy(alpha = 0.32f) else colors.dividerLine.copy(alpha = 0.6f),
+                color = colors.dividerLine.copy(alpha = 0.6f),
             ),
             modifier = Modifier.size(40.dp),
         ) {
@@ -584,52 +577,8 @@ private fun LocalHomeBrandBar(
                 Icon(
                     imageVector = ChinaIcons.Map,
                     contentDescription = "地图",
-                    tint = if (mapHintExpanded) colors.primary else colors.onSurface,
+                    tint = colors.onSurface,
                     modifier = Modifier.size(20.dp),
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun LocalMapHintBanner(
-    onOpenFootprints: () -> Unit,
-    onDismiss: () -> Unit,
-) {
-    val colors = MiuixTheme.colorScheme
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        cornerRadius = 16.dp,
-        insideMargin = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Icon(
-                imageVector = ChinaIcons.Map,
-                contentDescription = null,
-                tint = colors.primary,
-                modifier = Modifier.size(18.dp),
-            )
-            Text(
-                text = "离线地图视图即将开放，目前可在足迹中查看省市统计。",
-                style = MiuixTheme.textStyles.footnote1,
-                color = colors.onSurfaceVariantSummary,
-                modifier = Modifier.weight(1f),
-            )
-            TextButton(text = "看足迹", onClick = onOpenFootprints)
-            IconButton(
-                onClick = onDismiss,
-                modifier = Modifier.size(30.dp),
-            ) {
-                Icon(
-                    imageVector = ChinaIcons.Close,
-                    contentDescription = "关闭提示",
-                    tint = colors.onSurfaceVariantSummary,
-                    modifier = Modifier.size(16.dp),
                 )
             }
         }

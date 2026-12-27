@@ -55,6 +55,7 @@ internal fun validateTripDateRange(startIso: String, endIso: String): String? {
 
 internal fun formatDateRangeLabel(startMillis: Long?, endMillis: Long?): String? =
     listOfNotNull(startMillis?.dateLabel(), endMillis?.dateLabel())
+        .distinct()
         .takeIf { it.isNotEmpty() }
         ?.joinToString(" 至 ")
 
