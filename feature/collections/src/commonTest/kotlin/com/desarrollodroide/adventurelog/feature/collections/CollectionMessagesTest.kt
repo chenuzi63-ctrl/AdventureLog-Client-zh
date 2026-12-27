@@ -37,7 +37,6 @@ class CollectionMessagesTest {
     fun localizesShareArchiveExportAndInviteMessages() {
         assertEquals("已复制为“川西环线”", localizeCollectionMessage("Duplicated as \"川西环线\""))
         assertEquals("正在生成分享卡片…", localizeCollectionMessage("Building the share image…"))
-        assertEquals("正在导出 PDF…", localizeCollectionMessage("Building the PDF…"))
         assertEquals("正在导出 ZIP…", localizeCollectionMessage("Building the export…"))
         assertEquals("已移至归档", localizeCollectionMessage("Moved to the archive"))
         assertEquals("已取消归档", localizeCollectionMessage("Restored from archive"))

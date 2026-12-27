@@ -334,8 +334,6 @@ interface AdventureLogNetwork {
 
     suspend fun getCollectionShareImage(collectionId: String, aspect: String, qr: Boolean? = null): ByteArray
 
-    suspend fun exportCollectionPdf(collectionId: String): ByteArray
-
     suspend fun exportCollectionZip(collectionId: String): ByteArray
 
     suspend fun getArchivedCollections(): List<UltraSlimCollectionDTO>

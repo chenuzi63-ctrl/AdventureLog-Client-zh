@@ -787,11 +787,6 @@ class KtorAdventureLogNetwork(
         return collectionDataSource.getShareImage(collectionId, aspect, qr)
     }
 
-    override suspend fun exportCollectionPdf(collectionId: String): ByteArray {
-        ensureInitialized()
-        return collectionDataSource.exportPdf(collectionId)
-    }
-
     override suspend fun exportCollectionZip(collectionId: String): ByteArray {
         ensureInitialized()
         return collectionDataSource.exportZip(collectionId)

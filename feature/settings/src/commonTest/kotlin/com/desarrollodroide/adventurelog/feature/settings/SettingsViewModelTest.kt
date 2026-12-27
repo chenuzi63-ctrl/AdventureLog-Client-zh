@@ -17,8 +17,6 @@ import com.desarrollodroide.adventurelog.core.testing.CountriesRepositoryStub
 import com.desarrollodroide.adventurelog.core.testing.FakeUserRepository
 import com.desarrollodroide.adventurelog.core.testing.SettingsRepositoryStub
 import com.desarrollodroide.adventurelog.core.testing.testUser
-import com.desarrollodroide.adventurelog.feature.settings.domain.BackupExporter
-import com.desarrollodroide.adventurelog.feature.settings.domain.BackupResult
 import com.desarrollodroide.adventurelog.feature.settings.viewmodel.SettingsViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -57,15 +55,6 @@ class SettingsActionsTest {
         override suspend fun refreshCountries(): Either<ApiResponse, List<Country>> = Either.Right(emptyList())
     }
 
-    private class FakeExporter(private val result: BackupResult) : BackupExporter {
-        var url: String? = null
-        var name: String? = null
-        override suspend fun export(serverUrl: String, fileName: String): BackupResult {
-            url = serverUrl
-            name = fileName
-            return result
-        }
-    }
 
     @Test
     fun aSweepThatFoundNothingStillSucceeds() = runTest {
@@ -89,15 +78,6 @@ class SettingsActionsTest {
         assertEquals("无法连接服务器，请检查网络连接。", result.value)
     }
 
-    @Test
-    fun theBackupAsksTheServerForTheExportAndNamesTheFile() = runTest {
-        val exporter = FakeExporter(BackupResult.Handed)
-        val result = exporter.export("https://example.test:3447/", "adventurelog-backup-2026-09-10.zip")
-
-        assertEquals(BackupResult.Handed, result)
-        assertEquals("https://example.test:3447/", exporter.url)
-        assertTrue(exporter.name!!.endsWith(".zip"))
-    }
 }
 
 class SettingsViewModelBehaviorTest {
@@ -163,7 +143,6 @@ class SettingsViewModelBehaviorTest {
         settings: FakeSettingsRepo = FakeSettingsRepo(),
         account: FakeAccountRepo = FakeAccountRepo(),
         sweepResult: Either<ApiResponse, Pair<Int, Int>> = Either.Right(0 to 0),
-        backupResult: BackupResult = BackupResult.Handed,
     ): SettingsViewModel {
         val countries = object : CountriesRepositoryStub() {
             override suspend fun refreshVisitedRegions(): Either<ApiResponse, Pair<Int, Int>> = sweepResult
@@ -173,9 +152,6 @@ class SettingsViewModelBehaviorTest {
             userRepository = FakeUserRepository(session = testUser.copy(serverUrl = "https://example.test")),
             accountRepository = account,
             refreshVisitedRegionsUseCase = RefreshVisitedRegionsUseCase(countries),
-            backupExporter = object : BackupExporter {
-                override suspend fun export(serverUrl: String, fileName: String): BackupResult = backupResult
-            },
         )
     }
 
@@ -224,22 +200,7 @@ class SettingsViewModelBehaviorTest {
         assertEquals("新增 2 个地区，5 座城市", foundVm.regionsMessage.value)
     }
 
-    @Test
-    fun `downloadBackup emits Simplified Chinese failure messages`() = runTest(dispatcher) {
-        val failedVm = buildViewModel(backupResult = BackupResult.CouldNotDownload)
-        testScheduler.advanceUntilIdle()
-        failedVm.downloadBackup()
-        testScheduler.advanceUntilIdle()
-        assertEquals("无法下载备份文件", failedVm.regionsMessage.value)
-
-        val nowhereVm = buildViewModel(backupResult = BackupResult.NowhereToPutIt)
-        testScheduler.advanceUntilIdle()
-        nowhereVm.downloadBackup()
-        testScheduler.advanceUntilIdle()
-        assertEquals("当前设备没有可接收备份文件的应用", nowhereVm.regionsMessage.value)
-    }
-
-    @Test
+@Test
     fun `blank username and account actions emit Simplified Chinese feedback`() = runTest(dispatcher) {
         val vm = buildViewModel()
         testScheduler.advanceUntilIdle()

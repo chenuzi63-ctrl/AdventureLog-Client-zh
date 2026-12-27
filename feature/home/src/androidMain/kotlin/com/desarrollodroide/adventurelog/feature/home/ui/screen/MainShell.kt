@@ -80,7 +80,6 @@ import com.desarrollodroide.adventurelog.core.model.ChinaNextTripSummary
 import com.desarrollodroide.adventurelog.feature.home.model.HomeUiState
 import com.desarrollodroide.adventurelog.feature.home.model.fullName
 import com.desarrollodroide.adventurelog.feature.home.ui.components.HomeRailItems
-import com.desarrollodroide.adventurelog.feature.home.ui.components.ProfileMenu
 import com.desarrollodroide.adventurelog.feature.home.ui.navigation.CurrentScreen
 import com.desarrollodroide.adventurelog.feature.home.viewmodel.HomeViewModel
 import com.desarrollodroide.adventurelog.feature.locations.ui.navigation.locationsScreen
@@ -717,19 +716,6 @@ fun HomeScreenContent(
                                 }
                             }
                             if (currentScreen !in ScreensWithOwnSearch) Spacer(Modifier.width(10.dp))
-                            ProfileMenu(
-                                user = userDetails,
-                                userName = userName,
-                                serverUrl = userDetails?.serverUrl.orEmpty(),
-                                onSettings = { navigateTo(CurrentScreen.SETTINGS) },
-                                onCalendar = { navigateTo(CurrentScreen.CALENDAR) },
-                                // A section of its own, like Calendar and Settings. Pushed with a plain
-                                // navigate it landed inside whichever section was open, and that
-                                // section's saved stack then reopened People: Calendar showed People
-                                // until the app restarted.
-                                onUsers = { navigateTo(CurrentScreen.USERS) },
-                                onLogout = onLogout
-                            )
                         },
                         scrollBehavior = scrollBehavior,
                         colors = TopAppBarDefaults.topAppBarColors(
@@ -1335,15 +1321,6 @@ fun HomeScreenContent(
                                 .statusBarsPadding()
                                 .padding(start = 16.dp, end = 16.dp, top = 8.dp)
                         ) {
-                            ProfileMenu(
-                                user = userDetails,
-                                userName = userName,
-                                serverUrl = userDetails?.serverUrl.orEmpty(),
-                                onSettings = { navigateTo(CurrentScreen.SETTINGS) },
-                                onCalendar = { navigateTo(CurrentScreen.CALENDAR) },
-                                onUsers = { navigateTo(CurrentScreen.USERS) },
-                                onLogout = onLogout
-                            )
                         }
                     }
                 }

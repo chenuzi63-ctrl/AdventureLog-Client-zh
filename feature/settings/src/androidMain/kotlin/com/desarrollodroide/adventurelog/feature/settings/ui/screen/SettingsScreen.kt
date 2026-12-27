@@ -46,7 +46,6 @@ import com.desarrollodroide.adventurelog.feature.settings.platform.FEEDBACK_ADDR
 import com.desarrollodroide.adventurelog.feature.settings.platform.PlatformActionsProvider
 import com.desarrollodroide.adventurelog.feature.settings.ui.components.AboutSection
 import com.desarrollodroide.adventurelog.feature.settings.ui.components.AppearanceGroup
-import com.desarrollodroide.adventurelog.feature.settings.ui.components.EditProfileDialog
 import com.desarrollodroide.adventurelog.feature.settings.ui.components.LocalBackupCard
 import com.desarrollodroide.adventurelog.feature.settings.ui.components.PreferencesGroup
 import com.desarrollodroide.adventurelog.feature.settings.ui.components.PrivacyPolicyScreen
@@ -54,7 +53,6 @@ import com.desarrollodroide.adventurelog.feature.settings.ui.components.RestoreC
 import com.desarrollodroide.adventurelog.feature.settings.ui.components.RestoreRestartDialog
 import com.desarrollodroide.adventurelog.feature.settings.ui.components.SettingsAccountCard
 import com.desarrollodroide.adventurelog.feature.settings.ui.components.SettingsIconBadge
-import com.desarrollodroide.adventurelog.feature.settings.ui.components.SignInGroup
 import com.desarrollodroide.adventurelog.feature.settings.ui.components.StorageSection
 import com.desarrollodroide.adventurelog.feature.settings.ui.components.TermsOfUseScreen
 import com.desarrollodroide.adventurelog.feature.settings.ui.components.VisitedRegionsCard
@@ -114,7 +112,6 @@ fun SettingsScreen(
     val dynamicColors by viewModel.useDynamicColors.collectAsStateWithLifecycle()
     val regionsRefreshing by viewModel.regionsRefreshing.collectAsStateWithLifecycle()
     val regionsMessage by viewModel.regionsMessage.collectAsStateWithLifecycle()
-    val backupInProgress by viewModel.backupInProgress.collectAsStateWithLifecycle()
     val localBackupState by viewModel.localBackupState.collectAsStateWithLifecycle()
     val isChangingPassword by viewModel.isChangingPassword.collectAsStateWithLifecycle()
     val hasAmapKey by viewModel.hasAmapKey.collectAsStateWithLifecycle()
@@ -142,8 +139,8 @@ fun SettingsScreen(
         onReloadStorage = viewModel::loadStorage,
         regionsRefreshing = regionsRefreshing,
         onRefreshRegions = viewModel::refreshVisitedRegions,
-        backupInProgress = backupInProgress,
-        onDownloadBackup = viewModel::downloadBackup,
+        backupInProgress = false,
+        onDownloadBackup = {},
         localBackupState = localBackupState,
         onExportLocalBackup = viewModel::exportBackup,
         onImportLocalBackup = viewModel::importBackup,
@@ -325,17 +322,6 @@ fun SettingsContent(
                 )
             }
             val signIn: @Composable () -> Unit = {
-                SignInGroup(
-                    hasPassword = user?.hasPassword ?: true,
-                    isChangingPassword = isChangingPassword,
-                    onChangePassword = onChangePassword,
-                    emails = emails,
-                    onAddEmail = onAddEmail,
-                    onVerifyEmail = onVerifyEmail,
-                    onSetPrimaryEmail = onSetPrimaryEmail,
-                    onRemoveEmail = onRemoveEmail,
-                    onRetryEmails = onReloadEmails,
-                )
             }
             val localBackup: @Composable () -> Unit = {
                 LocalBackupCard(
@@ -468,26 +454,6 @@ fun SettingsContent(
             }
         }
 
-        EditProfileDialog(
-            show = editProfileOpen,
-            initial = profile.form,
-            isSaving = profile.isSaving,
-            error = editProfileError,
-            onDismiss = {
-                editProfileOpen = false
-                editProfileError = null
-            },
-            onConfirm = { username, firstName, lastName ->
-                editProfileError = null
-                onSaveIdentity(username, firstName, lastName) { refusal ->
-                    if (refusal == null) {
-                        editProfileOpen = false
-                    } else {
-                        editProfileError = refusal
-                    }
-                }
-            },
-        )
 
         AmapKeyConfigSheet(
             show = amapSheetOpen,

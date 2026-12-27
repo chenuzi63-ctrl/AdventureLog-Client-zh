@@ -67,9 +67,6 @@ interface CollectionApi {
      */
     suspend fun getShareImage(collectionId: String, aspect: String, qr: Boolean? = null): ByteArray
 
-    /** The day-by-day itinerary as a printable PDF. */
-    suspend fun exportPdf(collectionId: String): ByteArray
-
     /** The collection and everything in it, as a ZIP. */
     suspend fun exportZip(collectionId: String): ByteArray
 

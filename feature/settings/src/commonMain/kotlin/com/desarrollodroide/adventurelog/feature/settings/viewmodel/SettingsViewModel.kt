@@ -22,8 +22,6 @@ import kotlinx.coroutines.launch
 import com.desarrollodroide.adventurelog.core.domain.usecase.RefreshVisitedRegionsUseCase
 import kotlinx.coroutines.flow.StateFlow
 import kotlin.time.Clock
-import com.desarrollodroide.adventurelog.feature.settings.domain.BackupExporter
-import com.desarrollodroide.adventurelog.feature.settings.domain.BackupResult
 import com.desarrollodroide.adventurelog.feature.settings.domain.LocalBackupGateway
 import com.desarrollodroide.adventurelog.feature.settings.domain.LocalBackupState
 
@@ -40,7 +38,6 @@ class SettingsViewModel(
     private val userRepository: UserRepository,
     private val accountRepository: AccountRepository,
     private val refreshVisitedRegionsUseCase: RefreshVisitedRegionsUseCase,
-    private val backupExporter: BackupExporter,
     private val amapConfigRepository: LocalAmapConfigRepository? = null,
     private val localBackupGateway: LocalBackupGateway? = null,
 ) : ViewModel() {
@@ -156,8 +153,6 @@ class SettingsViewModel(
         }
     }
 
-    private val _backupInProgress = MutableStateFlow(false)
-    val backupInProgress: StateFlow<Boolean> = _backupInProgress.asStateFlow()
 
     private val _localBackupState = MutableStateFlow<LocalBackupState>(LocalBackupState.Idle)
     val localBackupState: StateFlow<LocalBackupState> = _localBackupState.asStateFlow()
@@ -221,34 +216,8 @@ class SettingsViewModel(
         }
     }
 
-    /**
-     * Downloads the account's backup zip and hands it to the share sheet.
-     *
-     * The endpoint is behind the same auth check as everything else, so the bytes are fetched with
-     * the signed-in client and offered as a file - a plain URL would come back 403, and on a
-     * server reachable only over Tailscale a link is no use to anyone anyway.
-     */
-    fun downloadBackup() {
-        if (_backupInProgress.value) return
-        val server = getServerUrl().trimEnd('/')
-        if (server.isEmpty()) return
-
-        _backupInProgress.value = true
-        viewModelScope.launch {
-            _regionsMessage.value = when (backupExporter.export(server, backupFileName())) {
-                BackupResult.CouldNotDownload -> "无法下载备份文件"
-                BackupResult.NowhereToPutIt -> "当前设备没有可接收备份文件的应用"
-                BackupResult.Handed -> null
-            }
-            _backupInProgress.value = false
-        }
-    }
 
     // The date, without pulling kotlinx-datetime into this module for one filename.
-    private fun backupFileName(): String {
-        val stamp = Clock.System.now().toString().substringBefore('T')
-        return "adventurelog-backup-$stamp.zip"
-    }
 
     private val _regionsRefreshing = MutableStateFlow(false)
     val regionsRefreshing: StateFlow<Boolean> = _regionsRefreshing.asStateFlow()

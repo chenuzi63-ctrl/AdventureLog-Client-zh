@@ -8,9 +8,6 @@ enum class CollectionExport(val fileExtension: String) {
     /** A branded PNG card for sharing. */
     SHARE_CARD("png"),
 
-    /** The day-by-day itinerary, printable. */
-    PDF("pdf"),
-
     /** The collection and everything in it. */
     ZIP("zip")
 }

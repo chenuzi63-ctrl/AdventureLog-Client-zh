@@ -12,8 +12,6 @@ import com.desarrollodroide.adventurelog.core.testing.CountriesRepositoryStub
 import com.desarrollodroide.adventurelog.core.testing.FakeUserRepository
 import com.desarrollodroide.adventurelog.core.testing.SettingsRepositoryStub
 import com.desarrollodroide.adventurelog.core.testing.testUser
-import com.desarrollodroide.adventurelog.feature.settings.domain.BackupExporter
-import com.desarrollodroide.adventurelog.feature.settings.domain.BackupResult
 import com.desarrollodroide.adventurelog.feature.settings.viewmodel.SettingsViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -56,9 +54,6 @@ class EditIdentityTest {
         userRepository = FakeUserRepository(),
         accountRepository = account,
         refreshVisitedRegionsUseCase = RefreshVisitedRegionsUseCase(object : CountriesRepositoryStub() {}),
-        backupExporter = object : BackupExporter {
-            override suspend fun export(serverUrl: String, fileName: String) = BackupResult.Handed
-        }
     )
 
     @BeforeTest fun setUp() = Dispatchers.setMain(dispatcher)
