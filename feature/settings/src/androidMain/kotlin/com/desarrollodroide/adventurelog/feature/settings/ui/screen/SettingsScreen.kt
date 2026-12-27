@@ -1,6 +1,9 @@
 package com.desarrollodroide.adventurelog.feature.settings.ui.screen
 
+import android.net.Uri
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -26,6 +29,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -37,20 +41,28 @@ import com.desarrollodroide.adventurelog.core.constants.ADVENTURELOG_CLIENT_GITH
 import com.desarrollodroide.adventurelog.core.constants.ADVENTURELOG_GITHUB_URL
 import com.desarrollodroide.adventurelog.core.constants.ThemeMode
 import com.desarrollodroide.adventurelog.core.model.UserDetails
+import com.desarrollodroide.adventurelog.feature.settings.domain.LocalBackupState
 import com.desarrollodroide.adventurelog.feature.settings.platform.FEEDBACK_ADDRESS
 import com.desarrollodroide.adventurelog.feature.settings.platform.PlatformActionsProvider
 import com.desarrollodroide.adventurelog.feature.settings.ui.components.AboutSection
 import com.desarrollodroide.adventurelog.feature.settings.ui.components.AppearanceGroup
 import com.desarrollodroide.adventurelog.feature.settings.ui.components.EditProfileDialog
+import com.desarrollodroide.adventurelog.feature.settings.ui.components.LocalBackupCard
 import com.desarrollodroide.adventurelog.feature.settings.ui.components.PreferencesGroup
 import com.desarrollodroide.adventurelog.feature.settings.ui.components.PrivacyPolicyScreen
+import com.desarrollodroide.adventurelog.feature.settings.ui.components.RestoreConfirmDialog
+import com.desarrollodroide.adventurelog.feature.settings.ui.components.RestoreRestartDialog
 import com.desarrollodroide.adventurelog.feature.settings.ui.components.SettingsAccountCard
 import com.desarrollodroide.adventurelog.feature.settings.ui.components.SettingsIconBadge
 import com.desarrollodroide.adventurelog.feature.settings.ui.components.SignInGroup
 import com.desarrollodroide.adventurelog.feature.settings.ui.components.StorageSection
 import com.desarrollodroide.adventurelog.feature.settings.ui.components.TermsOfUseScreen
 import com.desarrollodroide.adventurelog.feature.settings.ui.components.VisitedRegionsCard
+import com.desarrollodroide.adventurelog.feature.settings.ui.components.defaultLocalBackupFileName
+import com.desarrollodroide.adventurelog.feature.settings.ui.components.exportBackup
+import com.desarrollodroide.adventurelog.feature.settings.ui.components.importBackup
 import com.desarrollodroide.adventurelog.feature.settings.ui.components.localizeSettingsMessage
+import com.desarrollodroide.adventurelog.feature.settings.ui.components.restartApplication
 import com.adventurelog.china.ui.components.AmapKeyConfigSheet
 import com.adventurelog.china.ui.components.AmapKeyGuideCard
 import com.adventurelog.china.ui.components.AmapKeyGuideDialog
@@ -103,6 +115,7 @@ fun SettingsScreen(
     val regionsRefreshing by viewModel.regionsRefreshing.collectAsStateWithLifecycle()
     val regionsMessage by viewModel.regionsMessage.collectAsStateWithLifecycle()
     val backupInProgress by viewModel.backupInProgress.collectAsStateWithLifecycle()
+    val localBackupState by viewModel.localBackupState.collectAsStateWithLifecycle()
     val isChangingPassword by viewModel.isChangingPassword.collectAsStateWithLifecycle()
     val hasAmapKey by viewModel.hasAmapKey.collectAsStateWithLifecycle()
     val amapKeyState by viewModel.amapKeyState.collectAsStateWithLifecycle()
@@ -131,6 +144,9 @@ fun SettingsScreen(
         onRefreshRegions = viewModel::refreshVisitedRegions,
         backupInProgress = backupInProgress,
         onDownloadBackup = viewModel::downloadBackup,
+        localBackupState = localBackupState,
+        onExportLocalBackup = viewModel::exportBackup,
+        onImportLocalBackup = viewModel::importBackup,
         regionsMessage = regionsMessage,
         onRegionsMessageShown = viewModel::clearRegionsMessage,
         onLogout = onLogout,
@@ -170,6 +186,9 @@ fun SettingsContent(
     onRefreshRegions: () -> Unit = {},
     backupInProgress: Boolean = false,
     onDownloadBackup: () -> Unit = {},
+    localBackupState: LocalBackupState = LocalBackupState.Idle,
+    onExportLocalBackup: (Uri) -> Unit = {},
+    onImportLocalBackup: (Uri) -> Unit = {},
     regionsMessage: String? = null,
     onRegionsMessageShown: () -> Unit = {},
     onLogout: () -> Unit,
@@ -189,6 +208,7 @@ fun SettingsContent(
     }
     val backDispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
 
+    val context = LocalContext.current
     val platformActions by PlatformActionsProvider.platformActions.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -197,8 +217,24 @@ fun SettingsContent(
     var editProfileError by remember { mutableStateOf<String?>(null) }
     var legalPage by remember { mutableStateOf<LegalPage?>(null) }
     var confirmLogout by remember { mutableStateOf(false) }
+    var confirmRestore by remember { mutableStateOf(false) }
     var amapSheetOpen by remember { mutableStateOf(false) }
     var amapGuideOpen by remember { mutableStateOf(false) }
+
+    val exportBackupLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/zip"),
+    ) { uri ->
+        if (uri != null) {
+            onExportLocalBackup(uri)
+        }
+    }
+    val importBackupLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri != null) {
+            onImportLocalBackup(uri)
+        }
+    }
 
     LaunchedEffect(messages) {
         messages.collect { raw ->
@@ -301,6 +337,17 @@ fun SettingsContent(
                     onRetryEmails = onReloadEmails,
                 )
             }
+            val localBackup: @Composable () -> Unit = {
+                LocalBackupCard(
+                    state = localBackupState,
+                    onExportClick = {
+                        exportBackupLauncher.launch(defaultLocalBackupFileName())
+                    },
+                    onRestoreClick = {
+                        confirmRestore = true
+                    },
+                )
+            }
             val yourData: @Composable () -> Unit = {
                 VisitedRegionsCard(
                     isRefreshing = regionsRefreshing,
@@ -377,6 +424,7 @@ fun SettingsContent(
                                     verticalArrangement = Arrangement.spacedBy(18.dp),
                                 ) {
                                     yourData()
+                                    localBackup()
                                     storageBlock()
                                     about()
                                     signOut()
@@ -409,6 +457,7 @@ fun SettingsContent(
                             item(key = "preferences") { preferences() }
                             item(key = "signIn") { signIn() }
                             item(key = "yourData") { yourData() }
+                            item(key = "localBackup") { localBackup() }
                             item(key = "storage") { storageBlock() }
                             item(key = "about") { about() }
                             item(key = "signOut") { signOut() }
@@ -467,6 +516,20 @@ fun SettingsContent(
                 onResetAmapValidation()
                 amapSheetOpen = true
             },
+        )
+
+        RestoreConfirmDialog(
+            show = confirmRestore,
+            onDismiss = { confirmRestore = false },
+            onConfirm = {
+                confirmRestore = false
+                importBackupLauncher.launch(arrayOf("application/zip", "application/octet-stream"))
+            },
+        )
+
+        RestoreRestartDialog(
+            show = localBackupState is LocalBackupState.RestoreSuccessPendingRestart,
+            onRestartClick = { restartApplication(context) },
         )
 
         TopLevelDialog(
