@@ -126,7 +126,7 @@ import com.desarrollodroide.adventurelog.feature.ui.components.FloatingBottomBar
 import com.desarrollodroide.adventurelog.feature.ui.components.HideShellChrome
 import com.desarrollodroide.adventurelog.feature.ui.components.LocalShellActionHost
 import com.desarrollodroide.adventurelog.feature.ui.components.TopLevelBottomSheet
-import com.desarrollodroide.adventurelog.feature.ui.components.PrivateLocationShareDialog
+import com.adventurelog.china.ui.share.rememberLocalShareCardLauncher
 import com.desarrollodroide.adventurelog.feature.ui.components.TopLevelDialog
 import com.desarrollodroide.adventurelog.feature.ui.icons.ChinaIcons
 import com.desarrollodroide.adventurelog.feature.ui.session.rememberCurrentUserId
@@ -231,7 +231,6 @@ fun CollectionDetailScreen(
     }
 
     var locationToManageCollections by remember { mutableStateOf<Location?>(null) }
-    var privateShareTarget by remember { mutableStateOf<Location?>(null) }
     var dayPick by rememberSaveable(collectionId) { mutableStateOf<Int?>(null) }
     val itinerary = remember(uiState.collection) { uiState.collection?.itinerary() }
     val itineraryDay = dayPick ?: itinerary?.firstDay(rememberToday()) ?: 0
@@ -240,6 +239,7 @@ fun CollectionDetailScreen(
         viewModel.openItineraryPicker(day?.date?.toString(), addLabel(day))
     }
     val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
     val currentUserId = rememberCurrentUserId()
 
     LaunchedEffect(collectionId) {
@@ -283,6 +283,9 @@ fun CollectionDetailScreen(
     }
 
     CollectionsThemeHost {
+        val shareCardLauncher = rememberLocalShareCardLauncher(
+            onMessage = { message -> scope.launch { snackbarHostState.showSnackbar(message) } },
+        )
         Scaffold(
             modifier = modifier.fillMaxSize(),
             snackbarHost = { FloatingBottomBarSnackbarHost(state = snackbarHostState) },
@@ -335,6 +338,8 @@ fun CollectionDetailScreen(
                                 showBack = showBack,
                                 onBackClick = onBackClick,
                                 onEditCollection = onEditCollection?.let(guardOfflineWrite),
+                                onShareCollection = { uiState.collection?.let(shareCardLauncher::shareTrip) },
+                                isSharingCard = shareCardLauncher.isExporting,
                                 selectedTab = selectedTab,
                                 onTabSelected = viewModel::onTabSelected,
                                 selectedView = selectedView,
@@ -382,13 +387,7 @@ fun CollectionDetailScreen(
                                 },
                                 onDuplicateAdventure = viewModel::duplicateLocation,
                                 onShareAdventure = { adventure ->
-                                    if (!viewModel.notifyOfflineWriteBlocked()) {
-                                        if (adventure.isPublic) {
-                                            viewModel.shareLocation(adventure)
-                                        } else {
-                                            privateShareTarget = adventure
-                                        }
-                                    }
+                                    shareCardLauncher.shareLocation(adventure)
                                 },
                                 onRemoveFromCollection = { adventure ->
                                     viewModel.removeFromCollection(adventure, collectionId)
@@ -503,21 +502,6 @@ fun CollectionDetailScreen(
                     onRefreshCollections = { viewModel.refreshCollections() },
                     onDismiss = { locationToManageCollections = null },
                 )
-
-                PrivateLocationShareDialog(
-                    show = privateShareTarget != null,
-                    onShareWithoutQr = {
-                        val target = privateShareTarget
-                        privateShareTarget = null
-                        target?.let { viewModel.shareLocation(it, includeQr = false) }
-                    },
-                    onShareWithQr = {
-                        val target = privateShareTarget
-                        privateShareTarget = null
-                        target?.let { viewModel.shareLocation(it, includeQr = true) }
-                    },
-                    onDismiss = { privateShareTarget = null },
-                )
             }
         }
     }
@@ -538,6 +522,8 @@ fun CollectionDetailContent(
     showBack: Boolean = true,
     onBackClick: () -> Unit = {},
     onEditCollection: (() -> Unit)? = null,
+    onShareCollection: (() -> Unit)? = null,
+    isSharingCard: Boolean = false,
     selectedTab: CollectionTab,
     onTabSelected: (CollectionTab) -> Unit,
     selectedView: CollectionView = CollectionView.ITEMS,
@@ -607,6 +593,8 @@ fun CollectionDetailContent(
                     showBack = showBack,
                     onBackClick = onBackClick,
                     onEditCollection = onEditCollection,
+                    onShareCollection = onShareCollection,
+                    isSharing = isSharingCard,
                     isOfflineFallback = isOfflineFallback,
                     onRetryOffline = onRetryOffline,
                 )
@@ -1034,6 +1022,8 @@ fun CollectionHeader(
     showBack: Boolean = true,
     onBackClick: () -> Unit = {},
     onEditCollection: (() -> Unit)? = null,
+    onShareCollection: (() -> Unit)? = null,
+    isSharing: Boolean = false,
     isOfflineFallback: Boolean = false,
     onRetryOffline: (() -> Unit)? = null,
     today: LocalDate = remember {
@@ -1049,8 +1039,11 @@ fun CollectionHeader(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        if ((showTitle && showBack) || onEditCollection != null) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+        if ((showTitle && showBack) || onEditCollection != null || onShareCollection != null) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 if (showTitle && showBack) {
                     IconButton(
                         onClick = onBackClick,
@@ -1066,6 +1059,25 @@ fun CollectionHeader(
                     }
                 }
                 Spacer(Modifier.weight(1f))
+                if (onShareCollection != null) {
+                    IconButton(
+                        onClick = onShareCollection,
+                        enabled = !isSharing,
+                        backgroundColor = colors.surfaceContainer,
+                        cornerRadius = 14.dp,
+                    ) {
+                        if (isSharing) {
+                            CircularProgressIndicator(size = 18.dp)
+                        } else {
+                            Icon(
+                                imageVector = ChinaIcons.Share,
+                                contentDescription = "分享行程卡片",
+                                tint = colors.onSurface,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
+                    }
+                }
                 if (onEditCollection != null) {
                     IconButton(
                         onClick = onEditCollection,
@@ -1227,16 +1239,12 @@ fun CollectionHeader(
             }
         }
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            CollectionsMetaChip(
-                text = if (collection.isPublic) "🌍 公开" else "🔒 私密",
-                tone = CollectionsChipTone.NEUTRAL,
-            )
-            if (collection.isArchived) {
+        if (collection.isArchived) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 CollectionsMetaChip(text = "📦 已归档", tone = CollectionsChipTone.NEUTRAL)
             }
         }

@@ -32,6 +32,7 @@ import coil3.compose.rememberAsyncImagePainter
 import com.desarrollodroide.adventurelog.feature.ui.di.LocalImageLoader
 import com.desarrollodroide.adventurelog.feature.ui.icons.ChinaIcons
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
 import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
@@ -48,6 +49,7 @@ fun CoverImageWithButtons(
     onShareClick: () -> Unit,
     onEditClick: (() -> Unit)? = null,
     showBack: Boolean = true,
+    isSharing: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val imageLoader = LocalImageLoader.current
@@ -128,6 +130,7 @@ fun CompactPlaceBar(
     onShareClick: () -> Unit,
     onEditClick: (() -> Unit)? = null,
     showBack: Boolean = true,
+    isSharing: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val colors = MiuixTheme.colorScheme
@@ -150,27 +153,37 @@ fun CompactPlaceBar(
             if (onEditClick != null) {
                 BarButton(icon = ChinaIcons.Edit, description = "编辑地点", onClick = onEditClick)
             }
-            BarButton(icon = ChinaIcons.Share, description = "分享", onClick = onShareClick)
+            BarButton(icon = ChinaIcons.Share, description = "分享", onClick = onShareClick, loading = isSharing)
         }
         HorizontalDivider(color = colors.dividerLine.copy(alpha = 0.45f))
     }
 }
 
 @Composable
-private fun BarButton(icon: ImageVector, description: String, onClick: () -> Unit) {
+private fun BarButton(
+    icon: ImageVector,
+    description: String,
+    onClick: () -> Unit,
+    loading: Boolean = false,
+) {
     val colors = MiuixTheme.colorScheme
     IconButton(
         onClick = onClick,
+        enabled = !loading,
         minWidth = 44.dp,
         minHeight = 44.dp,
         cornerRadius = 22.dp,
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = description,
-            tint = colors.onSurface,
-            modifier = Modifier.size(22.dp),
-        )
+        if (loading) {
+            CircularProgressIndicator(size = 20.dp)
+        } else {
+            Icon(
+                imageVector = icon,
+                contentDescription = description,
+                tint = colors.onSurface,
+                modifier = Modifier.size(22.dp),
+            )
+        }
     }
 }
 

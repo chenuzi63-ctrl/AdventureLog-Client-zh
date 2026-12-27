@@ -20,6 +20,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -33,8 +34,8 @@ import app.cash.paging.LoadStateLoading
 import app.cash.paging.LoadStateNotLoading
 import app.cash.paging.compose.LazyPagingItems
 import app.cash.paging.compose.collectAsLazyPagingItems
+import com.adventurelog.china.ui.share.rememberLocalShareCardLauncher
 import com.desarrollodroide.adventurelog.feature.collections.model.sortedWith
-import com.desarrollodroide.adventurelog.core.model.CollectionExport
 import com.desarrollodroide.adventurelog.core.model.CollectionInvite
 import com.desarrollodroide.adventurelog.core.model.TripStatus
 import com.desarrollodroide.adventurelog.core.model.UltraSlimCollection
@@ -56,7 +57,6 @@ import com.desarrollodroide.adventurelog.feature.collections.ui.components.Colle
 import com.desarrollodroide.adventurelog.feature.collections.ui.components.CollectionsSearchBar
 import com.desarrollodroide.adventurelog.feature.collections.ui.components.CollectionsSearchBarAction
 import com.desarrollodroide.adventurelog.feature.collections.ui.components.CollectionsThemeHost
-import com.desarrollodroide.adventurelog.feature.collections.ui.components.ShareCollectionSheet
 import com.desarrollodroide.adventurelog.feature.collections.ui.components.SlimCollectionItem
 import com.desarrollodroide.adventurelog.feature.collections.ui.components.StatusOptions
 import com.desarrollodroide.adventurelog.feature.collections.ui.state.collectionsLoadErrorMessage
@@ -67,6 +67,7 @@ import com.desarrollodroide.adventurelog.feature.ui.components.TopLevelDialog
 import com.desarrollodroide.adventurelog.feature.ui.components.rememberShellAction
 import com.desarrollodroide.adventurelog.feature.ui.icons.ChinaIcons
 import com.desarrollodroide.adventurelog.feature.ui.session.rememberCurrentUserId
+import kotlinx.coroutines.launch
 import org.koin.compose.viewmodel.koinViewModel
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
@@ -103,7 +104,6 @@ fun CollectionsScreen(
     val collectionCount by viewModel.collectionCount.collectAsStateWithLifecycle()
     val statusFilter by viewModel.statusFilter.collectAsStateWithLifecycle()
     val pendingInvites by viewModel.pendingInvites.collectAsStateWithLifecycle()
-    val sharing by viewModel.sharing.collectAsStateWithLifecycle()
     val busyLabel by viewModel.busyLabel.collectAsStateWithLifecycle()
     val tab by viewModel.tab.collectAsStateWithLifecycle()
     val tabContent by viewModel.tabContent.collectAsStateWithLifecycle()
@@ -120,15 +120,12 @@ fun CollectionsScreen(
     }
 
     var collectionToDelete by remember { mutableStateOf<UltraSlimCollection?>(null) }
-    // A private trip's share link answers 404 for whoever scans it, so the card is asked for
-    // before it is made rather than after somebody has tried the code.
-    var privateShareTarget by remember { mutableStateOf<UltraSlimCollection?>(null) }
     val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
     val currentUserId = rememberCurrentUserId()
 
     LaunchedEffect(openInvites) {
         if (openInvites) {
-            viewModel.showInvites()
             onInvitesOpened()
         }
     }
@@ -163,6 +160,9 @@ fun CollectionsScreen(
     }
 
     CollectionsThemeHost {
+        val shareCardLauncher = rememberLocalShareCardLauncher(
+            onMessage = { message -> scope.launch { snackbarHostState.showSnackbar(message) } },
+        )
         CollectionsContent(
             pagingItems = pagingItems,
             searchQuery = searchQuery,
@@ -184,18 +184,10 @@ fun CollectionsScreen(
             onTabSelected = viewModel::onTabSelected,
             tabContent = tabContent,
             onRespondToInvite = viewModel::respondToInvite,
-            onShareCollection = { collection ->
-                if (collection.isPublic) {
-                    viewModel.exportCollection(collection, CollectionExport.SHARE_CARD)
-                } else {
-                    privateShareTarget = collection
-                }
-            },
-            onShareWithPeople = viewModel::openSharing,
+            onShareCollection = shareCardLauncher::shareTrip,
             onDuplicateCollection = viewModel::duplicateCollection,
             onArchiveCollection = { viewModel.setArchived(it, !it.isArchived) },
-            onDownloadPdf = { viewModel.exportCollection(it, CollectionExport.PDF) },
-            onExportZip = { viewModel.exportCollection(it, CollectionExport.ZIP) },
+            onExportZip = { viewModel.exportCollection(it, com.desarrollodroide.adventurelog.core.model.CollectionExport.ZIP) },
             busyLabel = busyLabel,
             currentUserId = currentUserId,
             collectionCount = collectionCount,
@@ -203,17 +195,6 @@ fun CollectionsScreen(
             statusFilter = statusFilter,
             onStatusFilterChanged = viewModel::onStatusFilterChanged,
             overlays = {
-                ShareCollectionSheet(
-                    show = sharing != null,
-                    collectionName = sharing?.collectionName.orEmpty(),
-                    state = sharing?.state ?: com.desarrollodroide.adventurelog.feature.collections.ui.components.ShareSheetState(),
-                    onInvite = viewModel::invite,
-                    onRevoke = viewModel::revoke,
-                    onUnshare = viewModel::unshare,
-                    onRetry = { viewModel.retrySharing() },
-                    onDismiss = viewModel::closeSharing,
-                )
-
                 CollectionsFilterSheet(
                     show = showSortSheet,
                     tab = tab,
@@ -228,47 +209,6 @@ fun CollectionsScreen(
                     },
                     onDismiss = viewModel::hideSortSheet,
                 )
-
-                TopLevelDialog(
-                    show = privateShareTarget != null,
-                    title = "当前行程为私密",
-                    summary = "当前行程为私密，他人扫码将无法打开网页。",
-                    onDismissRequest = { privateShareTarget = null },
-                ) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        TextButton(
-                            text = "生成纯图文卡片（不含二维码，推荐）",
-                            onClick = {
-                                val target = privateShareTarget
-                                privateShareTarget = null
-                                target?.let {
-                                    viewModel.exportCollection(it, CollectionExport.SHARE_CARD, includeQr = false)
-                                }
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                            colors = ButtonDefaults.textButtonColorsPrimary(),
-                        )
-                        TextButton(
-                            text = "仍附带链接二维码",
-                            onClick = {
-                                val target = privateShareTarget
-                                privateShareTarget = null
-                                target?.let {
-                                    viewModel.exportCollection(it, CollectionExport.SHARE_CARD, includeQr = true)
-                                }
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        TextButton(
-                            text = "取消",
-                            onClick = { privateShareTarget = null },
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
-                }
 
                 TopLevelDialog(
                     show = collectionToDelete != null,
@@ -326,10 +266,8 @@ private fun CollectionsContent(
     tabContent: CollectionsTabContent = CollectionsTabContent(),
     onRespondToInvite: (CollectionInvite, Boolean) -> Unit = { _, _ -> },
     onShareCollection: (UltraSlimCollection) -> Unit = {},
-    onShareWithPeople: (UltraSlimCollection) -> Unit = {},
     onDuplicateCollection: (UltraSlimCollection) -> Unit = {},
     onArchiveCollection: (UltraSlimCollection) -> Unit = {},
-    onDownloadPdf: (UltraSlimCollection) -> Unit = {},
     onExportZip: (UltraSlimCollection) -> Unit = {},
     busyLabel: String? = null,
     currentUserId: String? = null,
@@ -432,10 +370,8 @@ private fun CollectionsContent(
                             onEditCollection = onEditCollection,
                             onDeleteCollection = onDeleteCollection,
                             onShareCollection = onShareCollection,
-                            onShareWithPeople = onShareWithPeople,
                             onDuplicateCollection = onDuplicateCollection,
                             onArchiveCollection = onArchiveCollection,
-                            onDownloadPdf = onDownloadPdf,
                             onExportZip = onExportZip,
                             busyLabel = busyLabel,
                             currentUserId = currentUserId,
@@ -450,10 +386,8 @@ private fun CollectionsContent(
                             onEditCollection = onEditCollection,
                             onDeleteCollection = onDeleteCollection,
                             onShareCollection = onShareCollection,
-                            onShareWithPeople = onShareWithPeople,
                             onDuplicateCollection = onDuplicateCollection,
                             onArchiveCollection = onArchiveCollection,
-                            onDownloadPdf = onDownloadPdf,
                             onExportZip = onExportZip,
                             busyLabel = busyLabel,
                             currentUserId = currentUserId,
@@ -499,10 +433,8 @@ private fun CollectionsContent(
                                     onEditCollection = onEditCollection,
                                     onDeleteCollection = onDeleteCollection,
                                     onShareCollection = onShareCollection,
-                                    onShareWithPeople = onShareWithPeople,
                                     onDuplicateCollection = onDuplicateCollection,
                                     onArchiveCollection = onArchiveCollection,
-                                    onDownloadPdf = onDownloadPdf,
                                     onExportZip = onExportZip,
                                     busyLabel = busyLabel,
                                     currentUserId = currentUserId,
@@ -525,10 +457,8 @@ private fun CollectionsPagingList(
     onEditCollection: (UltraSlimCollection) -> Unit,
     onDeleteCollection: (UltraSlimCollection) -> Unit,
     onShareCollection: (UltraSlimCollection) -> Unit = {},
-    onShareWithPeople: (UltraSlimCollection) -> Unit = {},
     onDuplicateCollection: (UltraSlimCollection) -> Unit = {},
     onArchiveCollection: (UltraSlimCollection) -> Unit = {},
-    onDownloadPdf: (UltraSlimCollection) -> Unit = {},
     onExportZip: (UltraSlimCollection) -> Unit = {},
     busyLabel: String? = null,
     currentUserId: String? = null,
@@ -548,10 +478,8 @@ private fun CollectionsPagingList(
                     onEditCollection = { onEditCollection(collection) },
                     onDeleteCollection = { onDeleteCollection(collection) },
                     onShareCollection = { onShareCollection(collection) },
-                    onShareWithPeople = { onShareWithPeople(collection) },
                     onDuplicateCollection = { onDuplicateCollection(collection) },
                     onArchiveCollection = { onArchiveCollection(collection) },
-                    onDownloadPdf = { onDownloadPdf(collection) },
                     onExportZip = { onExportZip(collection) },
                     busyLabel = busyLabel,
                     isOwner = ownedBy(collection.ownerId, currentUserId),
@@ -701,10 +629,8 @@ private fun TabContentList(
     onEditCollection: (UltraSlimCollection) -> Unit,
     onDeleteCollection: (UltraSlimCollection) -> Unit,
     onShareCollection: (UltraSlimCollection) -> Unit,
-    onShareWithPeople: (UltraSlimCollection) -> Unit,
     onDuplicateCollection: (UltraSlimCollection) -> Unit,
     onArchiveCollection: (UltraSlimCollection) -> Unit,
-    onDownloadPdf: (UltraSlimCollection) -> Unit,
     onExportZip: (UltraSlimCollection) -> Unit,
     busyLabel: String?,
     currentUserId: String?,
@@ -758,10 +684,8 @@ private fun TabContentList(
                         onEditCollection = { onEditCollection(collection) },
                         onDeleteCollection = { onDeleteCollection(collection) },
                         onShareCollection = { onShareCollection(collection) },
-                        onShareWithPeople = { onShareWithPeople(collection) },
                         onDuplicateCollection = { onDuplicateCollection(collection) },
                         onArchiveCollection = { onArchiveCollection(collection) },
-                        onDownloadPdf = { onDownloadPdf(collection) },
                         onExportZip = { onExportZip(collection) },
                         busyLabel = busyLabel,
                         isOwner = ownedBy(collection.ownerId, currentUserId),

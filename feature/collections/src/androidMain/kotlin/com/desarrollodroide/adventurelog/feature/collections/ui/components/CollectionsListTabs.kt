@@ -35,7 +35,7 @@ import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
- * 我的 / 共享 / 已归档 / 邀请 四分组 HyperOS 分段切换条（纯 Miuix 0.9.4）。
+ * 我的 / 已归档 分段切换条（纯 Miuix 0.9.4，首版隐藏云端共享与邀请分组）。
  */
 @Composable
 fun CollectionsListTabs(
@@ -44,7 +44,7 @@ fun CollectionsListTabs(
     onSelect: (CollectionsTab) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val tabs = CollectionsTab.entries
+    val tabs = listOf(CollectionsTab.MINE, CollectionsTab.ARCHIVED)
     val colors = MiuixTheme.colorScheme
     Row(
         modifier = modifier
