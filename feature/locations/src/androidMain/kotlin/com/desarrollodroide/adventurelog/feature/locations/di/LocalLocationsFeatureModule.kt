@@ -12,6 +12,8 @@ val localLocationsFeatureModule = module {
             visitRepository = get(),
             mediaAttachmentRepository = get(),
             mediaStorage = get(),
+            geocodingRepository = getOrNull(),
+            footprintService = getOrNull(),
         )
     }
 }

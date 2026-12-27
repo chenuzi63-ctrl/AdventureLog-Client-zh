@@ -90,6 +90,7 @@ data class LocalPlaceEditorDraft(
     val address: String = "",
     val latitudeText: String = "",
     val longitudeText: String = "",
+    val adcode: String? = null,
     val ratingText: String = "",
     val description: String = "",
     val isVisited: Boolean = false,
@@ -103,6 +104,7 @@ data class ValidatedPlaceInput(
     val address: String?,
     val latitude: Double?,
     val longitude: Double?,
+    val adcode: String? = null,
     val rating: Double?,
     val description: String?,
     val isVisited: Boolean,
@@ -211,10 +213,38 @@ fun LocalPlaceRecord.toEditorDraft(): LocalPlaceEditorDraft = LocalPlaceEditorDr
     address = address.orEmpty(),
     latitudeText = latitude?.toString().orEmpty(),
     longitudeText = longitude?.toString().orEmpty(),
+    adcode = adcode,
     ratingText = rating?.toString().orEmpty(),
     description = description.orEmpty(),
     isVisited = isVisited,
     isFavorite = isFavorite,
+)
+
+fun isValidSixDigitAdcode(value: String?): Boolean =
+    value != null && value.length == 6 && value.all { it in '0'..'9' }
+
+fun applyPoiSelection(
+    draft: LocalPlaceEditorDraft,
+    name: String,
+    address: String?,
+    latitude: Double,
+    longitude: Double,
+    adcode: String?,
+): LocalPlaceEditorDraft = draft.copy(
+    name = name.trim().ifEmpty { draft.name },
+    address = address?.trim()?.takeIf { it.isNotEmpty() } ?: draft.address,
+    latitudeText = latitude.toString(),
+    longitudeText = longitude.toString(),
+    adcode = adcode?.trim()?.takeIf(::isValidSixDigitAdcode),
+)
+
+fun applyReverseGeocode(
+    draft: LocalPlaceEditorDraft,
+    displayName: String,
+    adcode: String?,
+): LocalPlaceEditorDraft = draft.copy(
+    address = displayName.trim().ifEmpty { draft.address },
+    adcode = adcode?.trim()?.takeIf(::isValidSixDigitAdcode) ?: draft.adcode,
 )
 
 fun LocalPlaceEditorDraft.validate(): LocalPlaceDraftValidation {
@@ -263,6 +293,7 @@ fun LocalPlaceEditorDraft.validate(): LocalPlaceDraftValidation {
             address = address.trim().takeIf { it.isNotEmpty() },
             latitude = parsedLat,
             longitude = parsedLon,
+            adcode = adcode?.trim()?.takeIf(::isValidSixDigitAdcode),
             rating = parsedRating,
             description = description.trim().takeIf { it.isNotEmpty() },
             isVisited = isVisited,

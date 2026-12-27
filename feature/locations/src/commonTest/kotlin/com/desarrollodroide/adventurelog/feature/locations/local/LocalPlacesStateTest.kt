@@ -207,4 +207,38 @@ class LocalPlacesStateTest {
             sorted.map { it.displayName },
         )
     }
+
+    @Test
+    fun poiSelectionAndReverseGeocodeUpdateDraftAndValidateAdcode() {
+        val base = LocalPlaceEditorDraft(name = "旧名称", address = "旧地址", adcode = "110101")
+        val afterPoi = applyPoiSelection(
+            draft = base,
+            name = "杭州西湖",
+            address = "浙江省杭州市西湖区龙井路1号",
+            latitude = 30.2429,
+            longitude = 120.1487,
+            adcode = "330106",
+        )
+        assertEquals("杭州西湖", afterPoi.name)
+        assertEquals("浙江省杭州市西湖区龙井路1号", afterPoi.address)
+        assertEquals("30.2429", afterPoi.latitudeText)
+        assertEquals("120.1487", afterPoi.longitudeText)
+        assertEquals("330106", afterPoi.adcode)
+
+        val validated = afterPoi.validate()
+        assertTrue(validated.isValid)
+        assertEquals("330106", validated.input?.adcode)
+
+        val afterRev = applyReverseGeocode(
+            draft = afterPoi.copy(adcode = null),
+            displayName = "浙江省杭州市西湖区断桥残雪",
+            adcode = "330106",
+        )
+        assertEquals("浙江省杭州市西湖区断桥残雪", afterRev.address)
+        assertEquals("330106", afterRev.adcode)
+
+        val invalidAdcode = afterRev.copy(adcode = "abc").validate()
+        assertTrue(invalidAdcode.isValid)
+        assertNull(invalidAdcode.input?.adcode)
+    }
 }

@@ -58,6 +58,7 @@ class LocalTripStateTest {
         val start = "2026-05-01".tripDate()
         val end = "2026-05-03".tripDate()
         assertEquals("2026-05-01 至 2026-05-03", formatDateRangeLabel(start, end))
+        assertEquals("2026-05-01", formatDateRangeLabel(start, start))
         assertEquals("2026-05-01", formatDateRangeLabel(start, null))
         assertNull(formatDateRangeLabel(null, null))
     }
