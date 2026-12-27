@@ -3,7 +3,7 @@
 // - PNG 写入应用私有缓存 cacheDir/share_cards/
 // - 严格 try/finally 回收 Bitmap 防止大图 OOM
 // - 通过 ${applicationId}.provider 生成 content:// Uri，设置 clipData + FLAG_GRANT_READ_URI_PERMISSION
-// - 纯图文分享，不包含二维码、不生成 PDF
+// - 仅导出图文分享卡图片
 
 package com.adventurelog.china.ui.share
 

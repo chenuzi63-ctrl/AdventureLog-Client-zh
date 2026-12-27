@@ -1,6 +1,6 @@
 // Phase 4-1B：纯 Miuix 0.9.4 地点与行程本地纯图文分享卡
 // 无状态纯展示组件 + 纯 JVM 可测数据格式化/截断模型。
-// 约束：零 material3 / 旧 Super* / miuix-icons-symbol；纯图文无二维码；不生成 PDF。
+// 使用 Miuix 组件展示纯图文分享卡。
 
 package com.adventurelog.china.ui.share
 
@@ -272,7 +272,7 @@ private fun formatTripDateRange(startDate: String?, endDate: String?): String? {
 }
 
 /**
- * 纯 Miuix 0.9.4 地点本地纯图文分享卡（无二维码、无 PDF）。
+ * 纯 Miuix 0.9.4 地点本地纯图文分享卡。
  *
  * 封面渲染优先级：[coverImageBitmap] > [coverContent] > 优雅渐变兜底。
  */
@@ -393,7 +393,7 @@ fun LocationShareCard(
 }
 
 /**
- * 纯 Miuix 0.9.4 行程本地纯图文分享卡（无二维码、无 PDF）。
+ * 纯 Miuix 0.9.4 行程本地纯图文分享卡。
  *
  * 展示行程标题、起止日期、包含地点数/天数摘要与精选站点时间线（最多 6 站 + 溢出计数）。
  */
