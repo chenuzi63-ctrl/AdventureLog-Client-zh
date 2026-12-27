@@ -24,6 +24,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlin.time.Clock
 import com.desarrollodroide.adventurelog.feature.settings.domain.BackupExporter
 import com.desarrollodroide.adventurelog.feature.settings.domain.BackupResult
+import com.desarrollodroide.adventurelog.feature.settings.domain.LocalBackupGateway
+import com.desarrollodroide.adventurelog.feature.settings.domain.LocalBackupState
 
 data class AmapKeyUiState(
     val savedKey: String = "",
@@ -40,6 +42,7 @@ class SettingsViewModel(
     private val refreshVisitedRegionsUseCase: RefreshVisitedRegionsUseCase,
     private val backupExporter: BackupExporter,
     private val amapConfigRepository: LocalAmapConfigRepository? = null,
+    private val localBackupGateway: LocalBackupGateway? = null,
 ) : ViewModel() {
 
     val hasAmapKey: StateFlow<Boolean> = (amapConfigRepository?.observeHasKey() ?: flowOf(false))
@@ -155,6 +158,68 @@ class SettingsViewModel(
 
     private val _backupInProgress = MutableStateFlow(false)
     val backupInProgress: StateFlow<Boolean> = _backupInProgress.asStateFlow()
+
+    private val _localBackupState = MutableStateFlow<LocalBackupState>(LocalBackupState.Idle)
+    val localBackupState: StateFlow<LocalBackupState> = _localBackupState.asStateFlow()
+
+    fun exportBackup(uri: String) {
+        val current = _localBackupState.value
+        if (current is LocalBackupState.Exporting || current is LocalBackupState.Restoring) return
+        val gateway = localBackupGateway
+        if (gateway == null) {
+            val message = "当前环境未初始化本地备份服务。"
+            _localBackupState.value = LocalBackupState.Error(message)
+            viewModelScope.launch { _messages.send(message) }
+            return
+        }
+        _localBackupState.value = LocalBackupState.Exporting
+        viewModelScope.launch {
+            gateway.exportToUri(uri).fold(
+                onSuccess = { summary ->
+                    _localBackupState.value = LocalBackupState.Idle
+                    _messages.send("已导出整库备份（含 ${summary.mediaFileCount} 个媒体文件）。")
+                },
+                onFailure = { error ->
+                    val reason = error.message?.takeIf { it.isNotBlank() } ?: "无法写入目标文件"
+                    _localBackupState.value = LocalBackupState.Error("备份导出失败：$reason")
+                    _messages.send("备份导出失败：$reason")
+                },
+            )
+        }
+    }
+
+    fun importBackup(uri: String) {
+        val current = _localBackupState.value
+        if (current is LocalBackupState.Exporting || current is LocalBackupState.Restoring) return
+        val gateway = localBackupGateway
+        if (gateway == null) {
+            val message = "当前环境未初始化本地备份服务。"
+            _localBackupState.value = LocalBackupState.Error(message)
+            viewModelScope.launch { _messages.send(message) }
+            return
+        }
+        _localBackupState.value = LocalBackupState.Restoring
+        viewModelScope.launch {
+            gateway.importFromUri(uri).fold(
+                onSuccess = { summary ->
+                    if (summary.requiresRestart) {
+                        _localBackupState.value = LocalBackupState.RestoreSuccessPendingRestart(
+                            mediaFileCount = summary.mediaFileCount,
+                            totalMediaBytes = summary.totalMediaBytes,
+                        )
+                    } else {
+                        _localBackupState.value = LocalBackupState.Idle
+                        _messages.send("已恢复备份（含 ${summary.mediaFileCount} 个媒体文件）。")
+                    }
+                },
+                onFailure = { error ->
+                    val reason = error.message?.takeIf { it.isNotBlank() } ?: "备份文件无效或已损坏"
+                    _localBackupState.value = LocalBackupState.Error("备份恢复失败：$reason")
+                    _messages.send("备份恢复失败：$reason")
+                },
+            )
+        }
+    }
 
     /**
      * Downloads the account's backup zip and hands it to the share sheet.
