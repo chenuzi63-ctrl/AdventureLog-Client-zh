@@ -62,7 +62,6 @@ private val rules014: List<Rule> = listOf(
     rule(HttpMethod.Post, "^/api/collections/([^/]+)/unshare/([^/]+)/$") { g ->
         copy(method = HttpMethod.Delete, path = "/api/collections/${g[0]}/members/${g[1]}/")
     },
-    rename("^/api/collections/([^/]+)/export-pdf/$", "/api/collections/$1/pdf/"),
     rename("^/api/collections/([^/]+)/export/$", "/api/collections/$1/archive/"),
     // Media, places and the rest
     rename("^/api/images/([^/]+)/toggle_primary/$", "/api/images/$1/toggle-primary/"),

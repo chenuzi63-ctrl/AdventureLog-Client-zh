@@ -45,8 +45,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import com.desarrollodroide.adventurelog.core.domain.repository.SharingRepository
 import com.desarrollodroide.adventurelog.core.model.PublicUser
-import com.desarrollodroide.adventurelog.feature.collections.ui.components.ShareSheetState
-import com.desarrollodroide.adventurelog.feature.collections.ui.components.SheetMessage
 
 @OptIn(FlowPreview::class)
 class CollectionsViewModel(
@@ -114,9 +112,6 @@ class CollectionsViewModel(
     private val _pendingInvites = MutableStateFlow<List<CollectionInvite>>(emptyList())
     val pendingInvites: StateFlow<List<CollectionInvite>> = _pendingInvites.asStateFlow()
 
-    /** The collection whose sharing is open, and what is known about who can see it. */
-    private val _sharing = MutableStateFlow<SharingTarget?>(null)
-    val sharing: StateFlow<SharingTarget?> = _sharing.asStateFlow()
 
     private val _showSortSheet = MutableStateFlow(false)
     val showSortSheet: StateFlow<Boolean> = _showSortSheet.asStateFlow()
@@ -209,7 +204,6 @@ class CollectionsViewModel(
     ) {
         val label = when (what) {
             CollectionExport.SHARE_CARD -> "Building the share image…"
-            CollectionExport.PDF -> "Building the PDF…"
             CollectionExport.ZIP -> "Building the export…"
         }
 
@@ -306,125 +300,6 @@ class CollectionsViewModel(
         }
     }
 
-    fun openSharing(collection: UltraSlimCollection) {
-        _sharing.value = SharingTarget(
-            collectionId = collection.id,
-            collectionName = collection.name,
-            state = ShareSheetState(sharedWith = collection.sharedWith.toSet())
-        )
-        viewModelScope.launch {
-            val result = sharingRepository.getPublicUsers()
-            _sharing.update { target ->
-                target?.copy(
-                    state = when (result) {
-                        is Either.Left -> target.state.copy(isLoading = false, error = result.value)
-                        is Either.Right -> target.state.copy(
-                            isLoading = false,
-                            people = result.value,
-                            error = null
-                        )
-                    }
-                )
-            }
-        }
-    }
-
-    /** Ask again for the list of people, keeping the collection the sheet is already open for. */
-    fun retrySharing() {
-        val target = _sharing.value ?: return
-        _sharing.update { it?.copy(state = it.state.copy(isLoading = true, error = null)) }
-        viewModelScope.launch {
-            val result = sharingRepository.getPublicUsers()
-            _sharing.update { current ->
-                current?.copy(
-                    state = when (result) {
-                        is Either.Left -> current.state.copy(isLoading = false, error = result.value)
-                        is Either.Right -> current.state.copy(
-                            isLoading = false,
-                            people = result.value,
-                            error = null
-                        )
-                    }
-                )
-            }
-        }
-    }
-
-    fun closeSharing() {
-        _sharing.value = null
-    }
-
-    fun invite(person: PublicUser) = sharingAction(person) { target ->
-        sharingRepository.share(target.collectionId, person.uuid).also { result ->
-            if (result is Either.Right) {
-                _sharing.update {
-                    it?.copy(
-                        state = it.state.copy(
-                            invitedThisVisit = it.state.invitedThisVisit + person.uuid
-                        )
-                    )
-                }
-                say("Invitation sent to @${person.username}")
-            }
-        }
-    }
-
-    fun revoke(person: PublicUser) = sharingAction(person) { target ->
-        sharingRepository.revokeInvite(target.collectionId, person.uuid).also { result ->
-            if (result is Either.Right) {
-                _sharing.update {
-                    it?.copy(
-                        state = it.state.copy(
-                            invitedThisVisit = it.state.invitedThisVisit - person.uuid
-                        )
-                    )
-                }
-                say("Invitation to @${person.username} withdrawn")
-            }
-        }
-    }
-
-    fun unshare(person: PublicUser) = sharingAction(person) { target ->
-        sharingRepository.unshare(target.collectionId, person.uuid).also { result ->
-            if (result is Either.Right) {
-                _sharing.update {
-                    it?.copy(state = it.state.copy(sharedWith = it.state.sharedWith - person.uuid))
-                }
-                say("@${person.username} no longer has access")
-                refresh()
-            }
-        }
-    }
-
-    private fun sharingAction(
-        person: PublicUser,
-        block: suspend (SharingTarget) -> Either<String, Unit>
-    ) {
-        val target = _sharing.value ?: return
-        if (target.state.busyUuid != null) return
-        _sharing.update { it?.copy(state = it.state.copy(busyUuid = person.uuid, message = null)) }
-        viewModelScope.launch {
-            val result = block(target)
-            _sharing.update { it?.copy(state = it.state.copy(busyUuid = null)) }
-            if (result is Either.Left) say(result.value, isError = true)
-        }
-    }
-
-    /**
-     * Where a sharing message goes. The sheet is a window of its own, so the screen's snackbar is
-     * drawn behind it and nobody ever saw one - the server's own "Invite already sent to this
-     * user", and every failure, included. While the sheet is up it says so itself; once it is
-     * closed the snackbar is visible again.
-     */
-    private fun say(message: String, isError: Boolean = false) {
-        if (_sharing.value != null) {
-            _sharing.update {
-                it?.copy(state = it.state.copy(message = SheetMessage(message, isError)))
-            }
-        } else {
-            _actionMessage.value = message
-        }
-    }
 
     fun onStatusFilterChanged(status: TripStatus?) {
         _statusFilter.value = status
@@ -513,9 +388,3 @@ class CollectionsViewModel(
     }
 }
 
-/** The collection a share sheet is open for. */
-data class SharingTarget(
-    val collectionId: String,
-    val collectionName: String,
-    val state: ShareSheetState
-)

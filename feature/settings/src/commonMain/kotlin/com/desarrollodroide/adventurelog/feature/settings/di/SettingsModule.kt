@@ -6,12 +6,9 @@ import org.koin.core.module.dsl.viewModelOf
 import org.koin.dsl.module
 import com.desarrollodroide.adventurelog.feature.settings.viewmodel.SettingsViewModel
 import com.desarrollodroide.adventurelog.feature.settings.viewmodel.UsersViewModel
-import com.desarrollodroide.adventurelog.feature.settings.domain.BackupExporter
-import com.desarrollodroide.adventurelog.feature.settings.domain.RealBackupExporter
 import com.desarrollodroide.adventurelog.feature.settings.domain.resolveLocalBackupGateway
 
 val settingsModule = module {
-    single<BackupExporter> { RealBackupExporter(downloader = get(), files = get()) }
     includes(domainModule)
     viewModel {
         SettingsViewModel(
@@ -19,7 +16,6 @@ val settingsModule = module {
             userRepository = get(),
             accountRepository = get(),
             refreshVisitedRegionsUseCase = get(),
-            backupExporter = get(),
             amapConfigRepository = getOrNull(),
             localBackupGateway = resolveLocalBackupGateway(),
         )

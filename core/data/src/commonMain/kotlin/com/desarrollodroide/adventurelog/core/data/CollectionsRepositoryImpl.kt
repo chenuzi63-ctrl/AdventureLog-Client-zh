@@ -307,7 +307,6 @@ class CollectionsRepositoryImpl(
         when (what) {
             CollectionExport.SHARE_CARD ->
                 networkDataSource.getCollectionShareImage(collectionId, "square", includeQr)
-            CollectionExport.PDF -> networkDataSource.exportCollectionPdf(collectionId)
             CollectionExport.ZIP -> networkDataSource.exportCollectionZip(collectionId)
         }
     }

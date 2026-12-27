@@ -40,7 +40,6 @@ class ExportCollectionUseCase(
         .mapError(
             when (what) {
                 CollectionExport.SHARE_CARD -> "生成分享图片"
-                CollectionExport.PDF -> "生成行程 PDF"
                 CollectionExport.ZIP -> "生成导出文件"
             }
         )

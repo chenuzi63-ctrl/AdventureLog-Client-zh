@@ -86,8 +86,6 @@ fun localizeCollectionMessage(raw: String?): String {
             "已取消归档"
         text == "Building the share image…" ->
             "正在生成分享卡片…"
-        text == "Building the PDF…" ->
-            "正在导出 PDF…"
         text == "Building the export…" ->
             "正在导出 ZIP…"
         text.startsWith("Nothing on this device can open a ") -> {

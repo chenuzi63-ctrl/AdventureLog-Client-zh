@@ -260,9 +260,6 @@ internal class KtorCollectionApi(
         return download("${sessionProvider().baseUrl}/api/collections/$collectionId/share-image/$aspect/$query", "share image")
     }
 
-    override suspend fun exportPdf(collectionId: String): ByteArray =
-        download("${sessionProvider().baseUrl}/api/collections/$collectionId/export-pdf/", "PDF")
-
     override suspend fun exportZip(collectionId: String): ByteArray =
         download("${sessionProvider().baseUrl}/api/collections/$collectionId/export/", "export")
 

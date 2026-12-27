@@ -45,7 +45,6 @@ class Routes014Test {
         assertRoute(ApiRoute(post, "/api/collections/c1/invitation/decline/"), post, "/api/collections/c1/decline-invite/")
         assertRoute(ApiRoute(delete, "/api/collections/c1/invites/u1/"), post, "/api/collections/c1/revoke-invite/u1/")
         assertRoute(ApiRoute(delete, "/api/collections/c1/members/u1/"), post, "/api/collections/c1/unshare/u1/")
-        assertRoute(ApiRoute(get, "/api/collections/c1/pdf/"), get, "/api/collections/c1/export-pdf/")
         assertRoute(ApiRoute(get, "/api/collections/c1/archive/"), get, "/api/collections/c1/export/")
     }
 
