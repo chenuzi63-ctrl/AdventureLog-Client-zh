@@ -9,8 +9,29 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 
+internal data class LocalTripCounts(
+    val active: Int,
+    val archived: Int,
+) {
+    val total: Int get() = active + archived
+}
+
 internal fun List<LocalCollectionRecord>.visibleTrips(archived: Boolean) =
     filter { it.isArchived == archived }
+
+internal fun List<LocalCollectionRecord>.tripCounts(): LocalTripCounts {
+    val archivedCount = count { it.isArchived }
+    return LocalTripCounts(
+        active = size - archivedCount,
+        archived = archivedCount,
+    )
+}
+
+internal fun LocalTripCounts.subtitleLabel(): String =
+    "进行中 $active · 已归档 $archived"
+
+internal fun nextArchivedFilterAfterSave(saved: LocalCollectionRecord): Boolean =
+    saved.isArchived
 
 internal fun Long.dateLabel(): String =
     Instant.ofEpochMilli(this).atZone(ZoneId.systemDefault()).toLocalDate().toString()
@@ -18,6 +39,24 @@ internal fun Long.dateLabel(): String =
 internal fun String.tripDate(): Long? = runCatching {
     LocalDate.parse(trim()).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
 }.getOrNull()
+
+internal fun validateTripDateRange(startIso: String, endIso: String): String? {
+    val start = startIso.trim()
+    val end = endIso.trim()
+    val first = if (start.isBlank()) null else start.tripDate()
+    val last = if (end.isBlank()) null else end.tripDate()
+    return when {
+        start.isNotBlank() && first == null -> "请检查开始日期格式"
+        end.isNotBlank() && last == null -> "请检查结束日期格式"
+        first != null && last != null && first > last -> "结束日期不能早于开始日期"
+        else -> null
+    }
+}
+
+internal fun formatDateRangeLabel(startMillis: Long?, endMillis: Long?): String? =
+    listOfNotNull(startMillis?.dateLabel(), endMillis?.dateLabel())
+        .takeIf { it.isNotEmpty() }
+        ?.joinToString(" 至 ")
 
 internal fun LocalCollectionRecord.shareModel(stops: List<String>) = UltraSlimCollection(
     id = id, name = name, isArchived = isArchived, isPublic = false,

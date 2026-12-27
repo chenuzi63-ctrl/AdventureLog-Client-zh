@@ -191,4 +191,20 @@ class LocalPlacesStateTest {
         assertEquals("file:///data/media/images/b.jpg", shareable.images.single().image)
         assertEquals("2026-10-05", shareable.visits.single().startDate)
     }
+
+    @Test
+    fun sortLocalCategoriesPlacesOtherAlwaysLastAndOrdersCoreCategories() {
+        val mixed = listOf(
+            LocalCategoryRecord("builtin-other", "other", "其他", "tag", true),
+            LocalCategoryRecord("builtin-hotel", "lodging", "住宿", "bed", true),
+            LocalCategoryRecord("custom-cafe", "cafe", "咖啡馆", "cup", false),
+            LocalCategoryRecord("builtin-sight", "sight", "景点", "landmark", true),
+            LocalCategoryRecord("builtin-food", "food", "美食", "utensils", true),
+        )
+        val sorted = LocalPlacesUiState(categories = mixed).sortedCategories
+        assertEquals(
+            listOf("景点", "美食", "住宿", "咖啡馆", "其他"),
+            sorted.map { it.displayName },
+        )
+    }
 }

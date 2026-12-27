@@ -1,5 +1,6 @@
 package com.desarrollodroide.adventurelog.feature.home.ui.screen
 
+import com.desarrollodroide.adventurelog.core.data.local.LocalCollectionRecord
 import com.desarrollodroide.adventurelog.core.data.local.LocalCurrentWeather
 import com.desarrollodroide.adventurelog.core.data.local.LocalHomeDashboardSnapshot
 import com.desarrollodroide.adventurelog.core.data.local.LocalWeatherForecast
@@ -30,6 +31,15 @@ fun Flow<Int>.storageStates(open: suspend () -> Unit): Flow<LocalStorageState> =
     emit(result)
 }
 
+internal data class LocalHomeTripSummary(
+    val id: String,
+    val name: String,
+    val description: String? = null,
+    val startDateMillis: Long? = null,
+    val endDateMillis: Long? = null,
+    val isArchived: Boolean = false,
+)
+
 internal sealed interface DashboardState {
     data object Loading : DashboardState
     data object Failed : DashboardState
@@ -40,17 +50,145 @@ internal sealed interface DashboardState {
         val provinces: Long,
         val cities: Long,
         val recent: List<String>,
+        val recentTrips: List<LocalHomeTripSummary> = emptyList(),
     ) : DashboardState
 }
 
+internal fun LocalCollectionRecord.toHomeTripSummary(): LocalHomeTripSummary =
+    LocalHomeTripSummary(
+        id = id,
+        name = name,
+        description = description?.trim()?.takeIf { it.isNotEmpty() },
+        startDateMillis = startDate,
+        endDateMillis = endDate,
+        isArchived = isArchived,
+    )
+
 internal fun Flow<LocalHomeDashboardSnapshot>.dashboardStates(): Flow<DashboardState> =
-    map<LocalHomeDashboardSnapshot, DashboardState> {
+    map<LocalHomeDashboardSnapshot, DashboardState> { snapshot ->
+        val tripSummaries = snapshot.recentCollections.map(LocalCollectionRecord::toHomeTripSummary)
         DashboardState.Content(
-            it.totalLocations, it.visitedLocations, it.totalCollections,
-            it.footprintStats.provincesCount, it.footprintStats.citiesCount,
-            it.recentCollections.map { trip -> trip.name },
+            locations = snapshot.totalLocations,
+            visited = snapshot.visitedLocations,
+            trips = snapshot.totalCollections,
+            provinces = snapshot.footprintStats.provincesCount,
+            cities = snapshot.footprintStats.citiesCount,
+            recent = tripSummaries.map { trip -> trip.name },
+            recentTrips = tripSummaries,
         )
     }.catch { emit(DashboardState.Failed) }
+
+private const val MILLIS_PER_DAY = 86_400_000L
+internal const val CHINA_ZONE_OFFSET_MILLIS = 8L * 3_600_000L
+
+private fun epochDayOf(epochMillis: Long, zoneOffsetMillis: Long = CHINA_ZONE_OFFSET_MILLIS): Long =
+    (epochMillis + zoneOffsetMillis).floorDiv(MILLIS_PER_DAY)
+
+internal fun selectFeaturedHomeTrip(
+    trips: List<LocalHomeTripSummary>,
+    nowMillis: Long,
+    zoneOffsetMillis: Long = CHINA_ZONE_OFFSET_MILLIS,
+): LocalHomeTripSummary? {
+    if (trips.isEmpty()) return null
+    val active = trips.filterNot { it.isArchived }
+    val pool = active.ifEmpty { trips }
+    val today = epochDayOf(nowMillis, zoneOffsetMillis)
+
+    val inProgress = pool.filter { trip ->
+        val start = trip.startDateMillis?.let { epochDayOf(it, zoneOffsetMillis) } ?: return@filter false
+        val end = trip.endDateMillis?.let { epochDayOf(it, zoneOffsetMillis) } ?: start
+        today in start..end
+    }.minByOrNull { it.startDateMillis ?: Long.MAX_VALUE }
+    if (inProgress != null) return inProgress
+
+    val upcoming = pool.filter { trip ->
+        val start = trip.startDateMillis?.let { epochDayOf(it, zoneOffsetMillis) } ?: return@filter false
+        start > today
+    }.minByOrNull { it.startDateMillis ?: Long.MAX_VALUE }
+    if (upcoming != null) return upcoming
+
+    return pool.first()
+}
+
+internal fun formatLocalTripCountdownPill(
+    trip: LocalHomeTripSummary,
+    nowMillis: Long,
+    zoneOffsetMillis: Long = CHINA_ZONE_OFFSET_MILLIS,
+): String {
+    val today = epochDayOf(nowMillis, zoneOffsetMillis)
+    val startDay = trip.startDateMillis?.let { epochDayOf(it, zoneOffsetMillis) }
+    val endDay = trip.endDateMillis?.let { epochDayOf(it, zoneOffsetMillis) }
+    return when {
+        startDay == null -> "近期行程 · 随时出发"
+        startDay > today -> {
+            val days = startDay - today
+            when (days) {
+                1L -> "下一趟行程 · 明天出发"
+                else -> "下一趟行程 · ${days}天后出发"
+            }
+        }
+        endDay != null && today <= endDay -> {
+            val dayIndex = (today - startDay + 1L).coerceAtLeast(1L)
+            if (startDay == today && endDay == today) "下一趟行程 · 今天出发"
+            else "旅程进行中 · 第 ${dayIndex} 天"
+        }
+        startDay == today -> "下一趟行程 · 今天出发"
+        else -> "近期行程 · 已完成"
+    }
+}
+
+internal fun formatLocalTripStatusBadge(
+    trip: LocalHomeTripSummary,
+    nowMillis: Long,
+    zoneOffsetMillis: Long = CHINA_ZONE_OFFSET_MILLIS,
+): String {
+    val today = epochDayOf(nowMillis, zoneOffsetMillis)
+    val startDay = trip.startDateMillis?.let { epochDayOf(it, zoneOffsetMillis) }
+    val endDay = trip.endDateMillis?.let { epochDayOf(it, zoneOffsetMillis) }
+    return when {
+        startDay == null -> "规划中"
+        startDay > today -> {
+            val days = startDay - today
+            if (days == 1L) "明天出发" else "还有 ${days} 天"
+        }
+        endDay != null && today <= endDay -> {
+            val dayIndex = (today - startDay + 1L).coerceAtLeast(1L)
+            if (startDay == today && endDay == today) "今天出发"
+            else "进行中 · 第 ${dayIndex} 天"
+        }
+        startDay == today -> "今天出发"
+        else -> "已完成"
+    }
+}
+
+internal fun formatLocalTripDateRange(
+    startDateMillis: Long?,
+    endDateMillis: Long?,
+    zoneOffsetMillis: Long = CHINA_ZONE_OFFSET_MILLIS,
+): String {
+    val start = startDateMillis?.let { formatChineseDate(epochDayOf(it, zoneOffsetMillis)) }
+    val end = endDateMillis?.let { formatChineseDate(epochDayOf(it, zoneOffsetMillis)) }
+    return when {
+        start == null && end == null -> "日期待定"
+        start == null -> "至 $end"
+        end == null || start == end -> start
+        else -> "$start 至 $end"
+    }
+}
+
+private fun formatChineseDate(epochDay: Long): String {
+    val z = epochDay + 719_468L
+    val era = (if (z >= 0) z else z - 146_096L) / 146_097L
+    val doe = z - era * 146_097L
+    val yoe = (doe - doe / 1_460L + doe / 36_524L - doe / 146_096L) / 365L
+    val y = yoe + era * 400L
+    val doy = doe - (365L * yoe + yoe / 4L - yoe / 100L)
+    val mp = (5L * doy + 2L) / 153L
+    val d = doy - (153L * mp + 2L) / 5L + 1L
+    val m = mp + (if (mp < 10L) 3L else -9L)
+    val year = y + (if (m <= 2L) 1L else 0L)
+    return "${year}年${m}月${d}日"
+}
 
 internal const val DEFAULT_WEATHER_LATITUDE: Double = 39.9042
 internal const val DEFAULT_WEATHER_LONGITUDE: Double = 116.4074
