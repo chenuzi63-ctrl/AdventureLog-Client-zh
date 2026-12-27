@@ -4,10 +4,30 @@ import com.desarrollodroide.adventurelog.core.data.local.LocalChecklistItemRecor
 import com.desarrollodroide.adventurelog.core.data.local.LocalCollectionRecord
 import com.desarrollodroide.adventurelog.core.data.local.LocalCollectionSpendSummary
 import com.desarrollodroide.adventurelog.core.model.UltraSlimCollection
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
 import java.math.BigDecimal
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+
+internal sealed interface LocalTripLoadState<out T> {
+    data object Loading : LocalTripLoadState<Nothing>
+    data class Ready<T>(val value: T) : LocalTripLoadState<T>
+    data object Failed : LocalTripLoadState<Nothing>
+}
+
+internal fun <T> safeTripLoadFlow(source: () -> Flow<T>): Flow<LocalTripLoadState<T>> =
+    flow { emitAll(source()) }
+        .map<T, LocalTripLoadState<T>> { LocalTripLoadState.Ready(it) }
+        .catch { cause ->
+            if (cause is CancellationException) throw cause
+            emit(LocalTripLoadState.Failed)
+        }
 
 internal data class LocalTripCounts(
     val active: Int,

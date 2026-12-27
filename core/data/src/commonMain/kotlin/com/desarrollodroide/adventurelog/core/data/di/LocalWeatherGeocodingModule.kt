@@ -54,7 +54,7 @@ val localWeatherGeocodingModule = module {
 
     single {
         LocalAmapConfigRepository(
-            database = get(),
+            store = get(),
             httpClient = get(named(WEATHER_GEOCODING_HTTP_CLIENT)),
             ioDispatcher = get(named(AdventureLogDispatchers.IO)),
             json = DefaultWeatherGeocodingJson,

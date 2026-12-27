@@ -1,15 +1,19 @@
 package com.desarrollodroide.adventurelog.feature.map.ui.screen
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -28,6 +32,7 @@ import com.desarrollodroide.adventurelog.feature.ui.icons.ChinaIcons
 import com.desarrollodroide.adventurelog.feature.ui.map.AppMap
 import com.desarrollodroide.adventurelog.feature.ui.map.MapMarker
 import com.desarrollodroide.adventurelog.feature.ui.map.MarkerClusters
+import com.desarrollodroide.adventurelog.feature.ui.map.maplibre.MapPinIconState
 import com.desarrollodroide.adventurelog.feature.ui.map.rememberAppMapCamera
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.combine
@@ -36,6 +41,7 @@ import org.koin.compose.KoinIsolatedContext
 import org.koin.compose.koinInject
 import org.koin.dsl.koinApplication
 import org.koin.dsl.module
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
@@ -48,22 +54,30 @@ fun LocalMapScreen(onBack: () -> Unit) {
     val locations = koinInject<LocalLocationRepository>()
     val categories = koinInject<LocalCategoryRepository>()
     val db = koinInject<AdventureLogLocalDatabase>()
-    val updates = remember(db, locations, categories) {
-        // Repositories expose snapshots. Use SQLDelight for invalidation only.
-        val queries = db.placesQueries
-        combine(
-            queries.searchLocations(null, null, "", 1L, 0L).asFlow(),
-            queries.listCategories().asFlow(),
-        ) { _, _ ->
-            val labels = categories.list().associate { it.id to it.display_name }
-            locations.search(limit = Long.MAX_VALUE).mapNotNull { row ->
-                val point = localPoint(row.latitude, row.longitude) ?: return@mapNotNull null
-                LocalPin(row.id, row.name, point, row.is_visited == 1L,
-                    row.address, labels[row.category_id], row.rating)
+    var retryAttempt by remember { mutableIntStateOf(0) }
+    val updates = remember(db, locations, categories, retryAttempt) {
+        safeLocalMapLoadStates {
+            // Repositories expose snapshots. Use SQLDelight for invalidation only.
+            val queries = db.placesQueries
+            combine(
+                queries.searchLocations(null, null, "", 1L, 0L).asFlow(),
+                queries.listCategories().asFlow(),
+            ) { _, _ ->
+                val labels = categories.list().associate { it.id to it.display_name }
+                locations.search(limit = Long.MAX_VALUE).mapNotNull { row ->
+                    val point = localPoint(row.latitude, row.longitude) ?: return@mapNotNull null
+                    LocalPin(
+                        row.id, row.name, point, row.is_visited == 1L,
+                        row.address, labels[row.category_id], row.rating,
+                    )
+                }
             }
         }.flowOn(Dispatchers.IO)
     }
-    val pins by updates.collectAsStateWithLifecycle(initialValue = null)
+    val loadState by key(retryAttempt) {
+        updates.collectAsStateWithLifecycle(initialValue = LocalMapLoadState.Loading)
+    }
+    val pins = (loadState as? LocalMapLoadState.Ready)?.pins
     var filter by rememberSaveable { mutableStateOf(VisitFilter.All) }
     var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
     var fitRequest by remember { mutableIntStateOf(0) }
@@ -77,13 +91,14 @@ fun LocalMapScreen(onBack: () -> Unit) {
         MarkerClusters(
             items = content.visible.map { pin ->
                 val active = pin == selected
+                val iconState = localPinIconState(visited = pin.visited, selected = active)
                 MapMarker(
                     key = pin.id,
                     position = pin.point,
                     title = pin.name,
-                    iconKey = pin.visited to pin.name.takeIf { active },
+                    iconKey = iconState,
                     onClick = { selectedId = pin.id },
-                    content = { ExpressivePin(pin.name, null, pin.visited, active) },
+                    content = { LocalMapPin(iconState = iconState) },
                 )
             },
             clusterContent = { ExpressiveClusterBubble(count = it) },
@@ -130,23 +145,88 @@ fun LocalMapScreen(onBack: () -> Unit) {
             KoinIsolatedContext(mapContext) {
                 AppMap(camera, Modifier.fillMaxSize(), clusters = clusters, onMapClick = { selectedId = null })
             }
-            if (pins != null && content.visible.isEmpty()) {
-                // 与 MapLibre 左上角比例尺使用相同的安全区起点。
-                Card(
-                    modifier = Modifier.align(Alignment.TopCenter)
-                        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
-                        .padding(horizontal = 12.dp)
-                        .padding(top = 56.dp),
-                ) {
-                    Text(
-                        if (pins.isNullOrEmpty()) "暂无可显示的地点，请先为地点添加经纬度。"
-                        else "暂无" + filter.label + "的地点",
-                        modifier = Modifier.padding(16.dp),
-                    )
+            when (val state = loadState) {
+                LocalMapLoadState.Failed -> {
+                    Card(
+                        modifier = Modifier.align(Alignment.TopCenter)
+                            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
+                            .padding(horizontal = 12.dp)
+                            .padding(top = 56.dp),
+                        insideMargin = PaddingValues(16.dp),
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text("数据库读取失败，暂时无法加载地点。")
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                TextButton(
+                                    text = "重试",
+                                    onClick = { retryAttempt++ },
+                                    colors = ButtonDefaults.textButtonColorsPrimary(),
+                                )
+                                TextButton(
+                                    text = "返回首页",
+                                    onClick = onBack,
+                                )
+                            }
+                        }
+                    }
                 }
+
+                is LocalMapLoadState.Ready -> if (content.visible.isEmpty()) {
+                    // 与 MapLibre 左上角比例尺使用相同的安全区起点。
+                    Card(
+                        modifier = Modifier.align(Alignment.TopCenter)
+                            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
+                            .padding(horizontal = 12.dp)
+                            .padding(top = 56.dp),
+                    ) {
+                        Text(
+                            if (state.pins.isEmpty()) "暂无可显示的地点，请先为地点添加经纬度。"
+                            else "暂无" + filter.label + "的地点",
+                            modifier = Modifier.padding(16.dp),
+                        )
+                    }
+                }
+
+                LocalMapLoadState.Loading -> Unit
             }
         }
         selected?.let { pin -> PlaceSummary(pin) { selectedId = null } }
+    }
+}
+
+@Composable
+private fun LocalMapPin(iconState: MapPinIconState) {
+    when (iconState) {
+        MapPinIconState.Visited -> ExpressivePin("", null, visited = true, selected = false)
+        MapPinIconState.Unvisited -> ExpressivePin("", null, visited = false, selected = false)
+        MapPinIconState.Selected -> {
+            val colors = MiuixTheme.colorScheme
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(
+                    Modifier
+                        .shadow(6.dp, RoundedCornerShape(16.dp))
+                        .size(46.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(colors.onSurface)
+                        .border(2.dp, colors.primaryContainer, RoundedCornerShape(16.dp)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = ChinaIcons.Location,
+                        contentDescription = null,
+                        tint = colors.primaryContainer,
+                        modifier = Modifier.size(24.dp),
+                    )
+                }
+                Box(
+                    Modifier
+                        .offset(y = (-6).dp)
+                        .size(11.dp)
+                        .rotate(45f)
+                        .background(colors.onSurface),
+                )
+            }
+        }
     }
 }
 

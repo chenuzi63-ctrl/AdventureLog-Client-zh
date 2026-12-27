@@ -29,9 +29,11 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -55,6 +57,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.desarrollodroide.adventurelog.core.data.LocalLocationRepository
@@ -91,7 +96,6 @@ import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.squircle.squircleBackground
 import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import kotlin.math.roundToInt
 
 private val LocalCountdownPillLightBg = Color(0xFFDCEBFF)
 private val LocalCountdownPillLightFg = Color(0xFF1D6CE0)
@@ -396,7 +400,17 @@ private fun HomeOverview(
         surface = colors.surface,
         primary = colors.primary,
     )
-    val nowMillis = remember { System.currentTimeMillis() }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var nowMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                nowMillis = System.currentTimeMillis()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
     val contentData = state as? DashboardState.Content
     val featuredTrip = remember(contentData?.recentTrips, nowMillis) {
         contentData?.recentTrips?.let { selectFeaturedHomeTrip(it, nowMillis) }
@@ -1055,14 +1069,7 @@ private fun WeatherForecastDayTile(
 ) {
     val colors = MiuixTheme.colorScheme
     val dateShort = if (day.date.length >= 10) day.date.substring(5, 10) else day.date
-    val min = day.tempMinC?.roundToInt()
-    val max = day.tempMaxC?.roundToInt()
-    val tempRange = when {
-        min != null && max != null -> "${min}° / ${max}°"
-        max != null -> "${max}°"
-        min != null -> "${min}°"
-        else -> "--"
-    }
+    val tempRange = formatForecastTempRange(day.tempMinC, day.tempMaxC)
 
     Column(
         modifier = modifier

@@ -2,8 +2,15 @@ package com.desarrollodroide.adventurelog.feature.map.ui.screen
 
 import com.desarrollodroide.adventurelog.feature.ui.map.GeoBounds
 import com.desarrollodroide.adventurelog.feature.ui.map.GeoPoint
+import com.desarrollodroide.adventurelog.feature.ui.map.maplibre.MapPinIconState
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 
 class LocalMapContentTest {
@@ -41,5 +48,38 @@ class LocalMapContentTest {
     @Test fun zeroAndEdgesAreValid() {
         assertEquals(GeoPoint(0.0, 0.0), localPoint(0.0, 0.0))
         assertEquals(GeoPoint(90.0, -180.0), localPoint(90.0, -180.0))
+    }
+
+    @Test fun iconStateReusesThreeFixedStatesRegardlessOfPlaceName() {
+        val distinctStates = listOf("故宫", "颐和园", "天坛", "西湖", "外滩").flatMap { _ ->
+            listOf(
+                localPinIconState(visited = true, selected = false),
+                localPinIconState(visited = false, selected = false),
+                localPinIconState(visited = true, selected = true),
+                localPinIconState(visited = false, selected = true),
+            )
+        }.toSet()
+        assertEquals(
+            setOf(MapPinIconState.Visited, MapPinIconState.Unvisited, MapPinIconState.Selected),
+            distinctStates,
+        )
+    }
+
+    @Test fun safeLocalMapLoadStatesDistinguishesFailureEmptyAndReadyAndRethrowsCancellation() = runTest {
+        val ready = safeLocalMapLoadStates { flowOf(pins) }.toList()
+        assertEquals(listOf(LocalMapLoadState.Ready(pins)), ready)
+
+        val empty = safeLocalMapLoadStates { flowOf(emptyList()) }.toList()
+        assertEquals(listOf(LocalMapLoadState.Ready(emptyList())), empty)
+
+        val failed = safeLocalMapLoadStates { flow { error("sqlite busy") } }.toList()
+        assertEquals(listOf(LocalMapLoadState.Failed), failed)
+
+        val syncFailed = safeLocalMapLoadStates { error("db closed") }.toList()
+        assertEquals(listOf(LocalMapLoadState.Failed), syncFailed)
+
+        assertFailsWith<CancellationException> {
+            safeLocalMapLoadStates { flow { throw CancellationException("cancelled") } }.toList()
+        }
     }
 }

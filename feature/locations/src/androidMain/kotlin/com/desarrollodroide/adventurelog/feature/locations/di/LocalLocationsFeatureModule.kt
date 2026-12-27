@@ -16,6 +16,7 @@ val localLocationsFeatureModule = module {
             footprintService = getOrNull(),
             staticCatalogLoader = getOrNull(),
             amapConfigRepository = getOrNull(),
+            chinaExtRepository = getOrNull(),
         )
     }
 }

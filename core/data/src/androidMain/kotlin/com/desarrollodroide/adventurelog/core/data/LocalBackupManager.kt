@@ -3,7 +3,6 @@ package com.desarrollodroide.adventurelog.core.data
 import android.content.ContentResolver
 import android.net.Uri
 import java.io.File
-import java.io.FilterOutputStream
 import java.io.InputStream
 import java.io.OutputStream
 import java.nio.file.Files
@@ -35,39 +34,49 @@ data class BackupManifest(
 
 data class RestoreResult(val requiresRestart: Boolean, val manifest: BackupManifest)
 
-/**
- * Blocking I/O. The caller owns supplied streams and must suspend repository writes during
- * backup and all database/media access during restore until the application restarts.
- */
+/** Blocking I/O. Callers retain ownership of supplied streams. */
 class LocalBackupManager internal constructor(
     private val database: File,
     private val filesDir: File,
     private val appVersion: String,
     private val schemaVersion: Long,
     private val vacuumInto: (String) -> Unit,
-    private val integrityCheck: (File) -> Boolean,
+    private val validate: (File, File) -> Unit,
+    private val maintenance: LocalBackupMaintenanceCoordinator = LocalBackupMaintenanceCoordinator.global,
     private val closeDatabase: () -> Unit,
     private val resolver: ContentResolver? = null,
     private val move: (File, File) -> Unit = { from, to ->
         Files.move(from.toPath(), to.toPath(), ATOMIC_MOVE)
     },
 ) {
-    fun exportToUri(uri: Uri): BackupManifest =
-        checkNotNull(checkNotNull(resolver).openOutputStream(uri, "wt")).use(::exportToStream)
+    fun exportToUri(uri: Uri) = export { archive ->
+        checkNotNull(checkNotNull(resolver).openOutputStream(uri, "wt")).use { output ->
+            archive.inputStream().use { it.copyTo(output) }
+        }
+    }
 
-    fun importFromUri(uri: Uri): RestoreResult =
-        checkNotNull(checkNotNull(resolver).openInputStream(uri)).use(::importFromStream)
+    fun exportToStream(output: OutputStream) = export { archive ->
+        archive.inputStream().use { it.copyTo(output) }
+        output.flush()
+    }
 
-    @Synchronized
-    fun exportToStream(output: OutputStream): BackupManifest = withWorkspace { work ->
+    private fun export(copy: (File) -> Unit) = maintenance.run(MaintenancePhase.Exporting) {
+        withWorkspace { work ->
+            val archive = work.resolve("output.zip")
+            createArchive(work, archive)
+            check(archive.length() <= MAX_ARCHIVE)
+            check(work.resolve(DATABASE).delete())
+            val manifest = verify(archive, work)
+            copy(archive)
+            manifest
+        }
+    }
+
+    private fun createArchive(work: File, archive: File) {
         val snapshot = work.resolve(DATABASE)
         vacuumInto(snapshot.absolutePath)
         val storage = LocalMediaStorage(filesDir)
-        val sink = object : FilterOutputStream(output) {
-            override fun write(bytes: ByteArray, off: Int, len: Int) = out.write(bytes, off, len)
-            override fun close() = flush()
-        }
-        ZipOutputStream(sink.buffered()).use { zip ->
+        ZipOutputStream(archive.outputStream().buffered()).use { zip ->
             zip.addFile(DATABASE, snapshot)
             var count = 0
             var bytes = 0L
@@ -87,24 +96,56 @@ class LocalBackupManager internal constructor(
             zip.putNextEntry(ZipEntry(MANIFEST))
             zip.write(Json.encodeToString(manifest).toByteArray())
             zip.closeEntry()
-            manifest
         }
     }
 
-    @Synchronized
-    fun importFromStream(input: InputStream): RestoreResult = withWorkspace { work ->
-        // ZipFile requires the central directory, so truncated archives cannot pass as complete.
+    fun importFromUri(uri: Uri) = maintenance.run(MaintenancePhase.Restoring) {
+        checkNotNull(checkNotNull(resolver).openInputStream(uri)).use(::restore)
+    }
+
+    fun importFromStream(input: InputStream) = maintenance.run(MaintenancePhase.Restoring) {
+        restore(input)
+    }
+
+    private fun restore(input: InputStream) = withWorkspace { work ->
         val archive = work.resolve("input.zip")
-        archive.outputStream().use { input.copyTo(it) }
+        archive.outputStream().use { output ->
+            val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+            var total = 0L
+            while (true) {
+                val n = input.read(buffer)
+                if (n < 0) break
+                total += n
+                require(total <= MAX_ARCHIVE)
+                output.write(buffer, 0, n)
+            }
+        }
+        val manifest = verify(archive, work)
+        val media = work.resolve("media")
+        Files.createDirectories(database.parentFile!!.toPath())
+        val journal = RestoreJournal(database, filesDir)
+        try {
+            closeDatabase()
+            journal.install(work.resolve(DATABASE), media, move)
+        } catch (failure: Throwable) {
+            runCatching { journal.recover(validate) }.onFailure(failure::addSuppressed)
+            throw failure
+        } finally {
+            // A closed driver cannot be used again, even after a successful rollback.
+            maintenance.requireRestart()
+        }
+        RestoreResult(requiresRestart = true, manifest = manifest)
+    }
+
+    private fun verify(archive: File, work: File): BackupManifest {
         val snapshot = work.resolve(DATABASE)
         val media = work.resolve("media")
         check(media.mkdir())
         val manifest = ZipFile(archive).use { extract(it, work) }
         require(manifest.formatVersion == FORMAT && manifest.schemaVersion in 1..schemaVersion)
         require(snapshot.length() >= 100 && snapshot.sha256() == manifest.dbSha256)
-        require(integrityCheck(snapshot)) { "SQLite integrity check failed" }
-        replace(snapshot, media)
-        RestoreResult(requiresRestart = true, manifest = manifest)
+        validate(snapshot, work)
+        return manifest
     }
 
     private fun extract(zip: ZipFile, work: File): BackupManifest {
@@ -112,11 +153,18 @@ class LocalBackupManager internal constructor(
         val directories = LocalMediaStorage.Folder.entries.map { it.path + "/" } + "media/"
         var count = 0
         var bytes = 0L
+        require(zip.size() <= MAX_ENTRIES)
+        var remaining = MAX_EXPANDED
         val names = mutableSetOf<String>()
         for (entry in zip.entries()) {
             val name = entry.name
             require(names.add(name)) { "Duplicate ZIP entry" }
-            if (name in directories) continue
+            require(entry.size in 0..remaining)
+            remaining -= entry.size
+            if (name in directories) {
+                require(entry.size == 0L)
+                continue
+            }
             val file = when (name) {
                 DATABASE -> work.resolve(name)
                 MANIFEST -> work.resolve(name).also { require(entry.size in 1..65536) }
@@ -137,6 +185,7 @@ class LocalBackupManager internal constructor(
                         require(written <= entry.size)
                         target.write(buffer, 0, n)
                     }
+                    target.fd.sync()
                     written
                 }
             }
@@ -149,34 +198,15 @@ class LocalBackupManager internal constructor(
         return manifest
     }
 
-    private fun replace(snapshot: File, media: File) {
-        Files.createDirectories(database.absoluteFile.parentFile!!.toPath())
-        val liveMedia = filesDir.resolve("media")
-        val originals = listOf("", "-wal", "-shm", "-journal").map { File(database.path + it) } + liveMedia
-        val backups = originals.associateWith { File(it.path + ".bak") }
-        check(backups.values.none { it.exists() }) { "Previous restore needs recovery" }
-        val undo = mutableListOf<Pair<File, File>>()
-        fun relocate(from: File, to: File) {
-            move(from, to)
-            undo.add(to to from)
-        }
-        closeDatabase()
-        try {
-            for ((live, backup) in backups) if (live.exists()) relocate(live, backup)
-            relocate(snapshot, database)
-            relocate(media, liveMedia)
-        } catch (failure: Throwable) {
-            // Keep any unrecovered .bak outside the disposable workspace.
-            for ((from, to) in undo.asReversed()) {
-                runCatching { move(from, to) }.onFailure(failure::addSuppressed)
-            }
-            throw failure
-        }
-        backups.values.forEach { it.deleteRecursively() }
+    private companion object {
+        const val MAX_ARCHIVE = 2L shl 30
+        const val MAX_EXPANDED = 4L shl 30
+        const val MAX_ENTRIES = 50_000
     }
 
     private fun <T> withWorkspace(block: (File) -> T): T {
-        val work = Files.createTempDirectory(filesDir.toPath(), "backup-").toFile()
+        val root = Files.createDirectories(filesDir.resolve("restore-work").toPath())
+        val work = Files.createTempDirectory(root, "backup-").toFile()
         return try {
             block(work)
         } finally {
@@ -192,7 +222,7 @@ private fun ZipOutputStream.addFile(name: String, file: File): Long {
     return size
 }
 
-private fun File.sha256(): String {
+internal fun File.sha256(): String {
     val digest = MessageDigest.getInstance("SHA-256")
     inputStream().use { input ->
         val buffer = ByteArray(DEFAULT_BUFFER_SIZE)

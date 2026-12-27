@@ -317,17 +317,35 @@ internal fun formatWeatherLocationHeader(
         ?: target.label
 }
 
+internal const val INVALID_TEMPERATURE_PLACEHOLDER: String = "--°"
+
+internal fun Double?.roundToFiniteIntOrNull(): Int? =
+    if (this != null && isFinite()) roundToInt() else null
+
 internal fun formatTemperatureC(temperatureC: Double): String =
-    "${temperatureC.roundToInt()}°C"
+    temperatureC.roundToFiniteIntOrNull()?.let { "${it}°C" } ?: INVALID_TEMPERATURE_PLACEHOLDER
+
+internal fun formatForecastTempRange(tempMinC: Double?, tempMaxC: Double?): String {
+    val min = tempMinC.roundToFiniteIntOrNull()
+    val max = tempMaxC.roundToFiniteIntOrNull()
+    return when {
+        min != null && max != null -> "${min}° / ${max}°"
+        max != null -> "${max}°"
+        min != null -> "${min}°"
+        else -> INVALID_TEMPERATURE_PLACEHOLDER
+    }
+}
 
 internal fun formatForecastDaySummary(day: LocalWeatherForecastDay): String {
     val dateShort = if (day.date.length >= 10) day.date.substring(5, 10) else day.date
-    val min = day.tempMinC?.roundToInt()
-    val max = day.tempMaxC?.roundToInt()
+    val min = day.tempMinC.roundToFiniteIntOrNull()
+    val max = day.tempMaxC.roundToFiniteIntOrNull()
+    val hasRawTemp = day.tempMinC != null || day.tempMaxC != null
     val tempRange = when {
         min != null && max != null -> "${min}° / ${max}°"
         max != null -> "${max}°"
         min != null -> "${min}°"
+        hasRawTemp -> INVALID_TEMPERATURE_PLACEHOLDER
         else -> ""
     }
     return listOf(dateShort, day.conditionText, tempRange)

@@ -130,6 +130,7 @@ fun LocalFootprintsTab(
         onDeleteCheckin = viewModel::deleteCheckin,
         onClearNotice = viewModel::clearNotice,
         onClearFormError = viewModel::clearFormError,
+        onRetryObserve = viewModel::retryObserveCheckins,
         isExportingPoster = posterLauncher.isExporting,
         posterNotice = posterNotice,
         onClearPosterNotice = { posterNotice = null },
@@ -154,6 +155,7 @@ fun LocalFootprintsContent(
     modifier: Modifier = Modifier,
     bottomContentPadding: Dp = 104.dp,
     onSelectProvince: (String?) -> Unit = {},
+    onRetryObserve: () -> Unit = {},
     isExportingPoster: Boolean = false,
     posterNotice: String? = null,
     onClearPosterNotice: () -> Unit = {},
@@ -259,6 +261,31 @@ fun LocalFootprintsContent(
                                     label = category.label,
                                     selected = selected,
                                     onClick = { onSelectCategory(category) },
+                                )
+                            }
+                        }
+                    }
+                }
+
+                state.observeError?.let { observeError ->
+                    item(key = "observeError") {
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            cornerRadius = 16.dp,
+                            insideMargin = PaddingValues(16.dp),
+                        ) {
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                Text(
+                                    text = observeError,
+                                    style = MiuixTheme.textStyles.body2,
+                                    color = MiuixTheme.colorScheme.error,
+                                )
+                                TextButton(
+                                    text = "重新加载",
+                                    onClick = onRetryObserve,
                                 )
                             }
                         }

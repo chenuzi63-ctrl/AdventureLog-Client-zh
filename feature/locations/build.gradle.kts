@@ -29,6 +29,9 @@ android {
 
 kotlin {
     sourceSets {
+        androidUnitTest.dependencies {
+            implementation(libs.sqldelight.sqlite.driver)
+        }
         commonTest.dependencies {
             implementation(projects.core.testing)
             implementation(libs.kotlin.test)

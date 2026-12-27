@@ -1,6 +1,13 @@
 package com.desarrollodroide.adventurelog.feature.locations.local
 
 import com.desarrollodroide.adventurelog.core.model.Category
+import kotlin.math.abs
+import kotlin.time.ExperimentalTime
+import kotlin.time.Instant
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.atStartOfDayIn
+import kotlinx.datetime.toLocalDateTime
 import com.desarrollodroide.adventurelog.core.model.ContentImage
 import com.desarrollodroide.adventurelog.core.model.Location
 import com.desarrollodroide.adventurelog.core.model.UserDetails
@@ -95,6 +102,7 @@ data class LocalPlaceEditorDraft(
     val description: String = "",
     val isVisited: Boolean = false,
     val isFavorite: Boolean = false,
+    val isNew: Boolean = id == null,
 )
 
 data class ValidatedPlaceInput(
@@ -133,6 +141,7 @@ data class LocalPlacesUiState(
     val coverUris: Map<String, String> = emptyMap(),
     val selectedDetail: LocalPlaceDetail? = null,
     val isLoading: Boolean = false,
+    val isSaving: Boolean = false,
     val errorMessage: String? = null,
     val statusMessage: String? = null,
 ) {
@@ -218,6 +227,7 @@ fun LocalPlaceRecord.toEditorDraft(): LocalPlaceEditorDraft = LocalPlaceEditorDr
     description = description.orEmpty(),
     isVisited = isVisited,
     isFavorite = isFavorite,
+    isNew = false,
 )
 
 fun isValidSixDigitAdcode(value: String?): Boolean =
@@ -247,6 +257,23 @@ fun applyReverseGeocode(
     adcode = adcode?.trim()?.takeIf(::isValidSixDigitAdcode) ?: draft.adcode,
 )
 
+fun LocalPlaceEditorDraft.withManualLatitude(value: String): LocalPlaceEditorDraft =
+    if (value == latitudeText) this else copy(latitudeText = value, adcode = null)
+
+fun LocalPlaceEditorDraft.withManualLongitude(value: String): LocalPlaceEditorDraft =
+    if (value == longitudeText) this else copy(longitudeText = value, adcode = null)
+
+fun LocalPlaceEditorDraft.matchesCoordinates(
+    latitude: Double,
+    longitude: Double,
+    epsilon: Double = 1e-6,
+): Boolean {
+    if (!latitude.isFinite() || !longitude.isFinite()) return false
+    val currentLat = latitudeText.trim().toDoubleOrNull()?.takeIf { it.isFinite() } ?: return false
+    val currentLng = longitudeText.trim().toDoubleOrNull()?.takeIf { it.isFinite() } ?: return false
+    return abs(currentLat - latitude) <= epsilon && abs(currentLng - longitude) <= epsilon
+}
+
 fun LocalPlaceEditorDraft.validate(): LocalPlaceDraftValidation {
     val cleanName = name.trim()
     val nameError = if (cleanName.isEmpty()) "请输入地点名称" else null
@@ -254,7 +281,7 @@ fun LocalPlaceEditorDraft.validate(): LocalPlaceDraftValidation {
     val latTrimmed = latitudeText.trim()
     val parsedLat = if (latTrimmed.isEmpty()) null else latTrimmed.toDoubleOrNull()
     val latError = when {
-        latTrimmed.isNotEmpty() && parsedLat == null -> "纬度格式无效"
+        latTrimmed.isNotEmpty() && (parsedLat == null || !parsedLat.isFinite()) -> "纬度格式无效"
         parsedLat != null && (parsedLat < -90.0 || parsedLat > 90.0) -> "纬度需在 -90 到 90 之间"
         else -> null
     }
@@ -262,7 +289,7 @@ fun LocalPlaceEditorDraft.validate(): LocalPlaceDraftValidation {
     val lonTrimmed = longitudeText.trim()
     val parsedLon = if (lonTrimmed.isEmpty()) null else lonTrimmed.toDoubleOrNull()
     val lonError = when {
-        lonTrimmed.isNotEmpty() && parsedLon == null -> "经度格式无效"
+        lonTrimmed.isNotEmpty() && (parsedLon == null || !parsedLon.isFinite()) -> "经度格式无效"
         parsedLon != null && (parsedLon < -180.0 || parsedLon > 180.0) -> "经度需在 -180 到 180 之间"
         else -> null
     }
@@ -270,7 +297,7 @@ fun LocalPlaceEditorDraft.validate(): LocalPlaceDraftValidation {
     val ratingTrimmed = ratingText.trim()
     val parsedRating = if (ratingTrimmed.isEmpty()) null else ratingTrimmed.toDoubleOrNull()
     val ratingError = when {
-        ratingTrimmed.isNotEmpty() && parsedRating == null -> "评分格式无效"
+        ratingTrimmed.isNotEmpty() && (parsedRating == null || !parsedRating.isFinite()) -> "评分格式无效"
         parsedRating != null && (parsedRating < 0.0 || parsedRating > 5.0) -> "评分需在 0 到 5 之间"
         else -> null
     }
@@ -404,46 +431,46 @@ fun LocalPlaceDetail.toShareableLocation(): Location {
     )
 }
 
-private const val MILLIS_PER_DAY = 86_400_000L
+/** Formats epoch millis as YYYY-MM-DD in system local timezone (ZoneId.systemDefault() on JVM/Android). */
+fun formatEpochMillisAsIsoDate(epochMillis: Long): String =
+    formatEpochMillisAsIsoDate(epochMillis, TimeZone.currentSystemDefault())
 
-/** Pure UTC epoch millis to YYYY-MM-DD (Howard Hinnant civil-from-days). */
-fun formatEpochMillisAsIsoDate(epochMillis: Long): String {
-    if (epochMillis <= 0L) return "1970-01-01"
-    val z = (epochMillis / MILLIS_PER_DAY) + 719_468L
-    val era = (if (z >= 0) z else z - 146_096L) / 146_097L
-    val doe = z - era * 146_097L
-    val yoe = (doe - doe / 1_460L + doe / 36_524L - doe / 146_096L) / 365L
-    val y = yoe + era * 400L
-    val doy = doe - (365L * yoe + yoe / 4L - yoe / 100L)
-    val mp = (5L * doy + 2L) / 153L
-    val d = doy - (153L * mp + 2L) / 5L + 1L
-    val m = mp + (if (mp < 10L) 3L else -9L)
-    val year = y + (if (m <= 2L) 1L else 0L)
-    val yearStr = year.toString().padStart(4, '0')
-    val monthStr = m.toString().padStart(2, '0')
-    val dayStr = d.toString().padStart(2, '0')
-    return "$yearStr-$monthStr-$dayStr"
+/** Formats epoch millis as YYYY-MM-DD in the given [timeZone]. */
+@OptIn(ExperimentalTime::class)
+fun formatEpochMillisAsIsoDate(
+    epochMillis: Long,
+    timeZone: TimeZone,
+): String {
+    if (epochMillis == 0L) return "1970-01-01"
+    return Instant.fromEpochMilliseconds(epochMillis)
+        .toLocalDateTime(timeZone)
+        .date
+        .toString()
 }
 
-/** Pure YYYY-MM-DD to UTC epoch millis (Howard Hinnant days-from-civil). */
-fun parseIsoDateToEpochMillis(isoDate: String): Long? {
+/** Parses YYYY-MM-DD as start-of-day epoch millis in system local timezone (ZoneId.systemDefault() on JVM/Android). */
+fun parseIsoDateToEpochMillis(isoDate: String): Long? =
+    parseIsoDateToEpochMillis(isoDate, TimeZone.currentSystemDefault())
+
+/** Parses YYYY-MM-DD as start-of-day epoch millis in the given [timeZone]. */
+@OptIn(ExperimentalTime::class)
+fun parseIsoDateToEpochMillis(
+    isoDate: String,
+    timeZone: TimeZone,
+): Long? {
     val parts = isoDate.trim().split('-')
     if (parts.size != 3) return null
-    val year = parts[0].toLongOrNull() ?: return null
-    val month = parts[1].toLongOrNull() ?: return null
-    val day = parts[2].toLongOrNull() ?: return null
-    if (year !in 1970L..2999L || month !in 1L..12L || day !in 1L..31L) return null
-    val maxDay = when (month.toInt()) {
-        2 -> if ((year % 4L == 0L && year % 100L != 0L) || year % 400L == 0L) 29L else 28L
-        4, 6, 9, 11 -> 30L
-        else -> 31L
+    val year = parts[0].toIntOrNull() ?: return null
+    val month = parts[1].toIntOrNull() ?: return null
+    val day = parts[2].toIntOrNull() ?: return null
+    if (year !in 1970..2999 || month !in 1..12 || day !in 1..31) return null
+    val maxDay = when (month) {
+        2 -> if ((year % 4 == 0 && year % 100 != 0) || year % 400 == 0) 29 else 28
+        4, 6, 9, 11 -> 30
+        else -> 31
     }
     if (day > maxDay) return null
-    val y = year - (if (month <= 2L) 1L else 0L)
-    val era = (if (y >= 0L) y else y - 399L) / 400L
-    val yoe = y - era * 400L
-    val doy = (153L * (month + (if (month > 2L) -3L else 9L)) + 2L) / 5L + day - 1L
-    val doe = yoe * 365L + yoe / 4L - yoe / 100L + doy
-    val days = era * 146_097L + doe - 719_468L
-    return days * MILLIS_PER_DAY
+    return LocalDate(year, month, day)
+        .atStartOfDayIn(timeZone)
+        .toEpochMilliseconds()
 }

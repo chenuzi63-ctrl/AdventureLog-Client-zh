@@ -32,7 +32,7 @@ internal fun defaultLocalBackupFileName(nowEpochMs: Long = System.currentTimeMil
     return "lvji-backup-${formatter.format(Date(nowEpochMs))}.zip"
 }
 
-internal fun restartApplication(context: Context) {
+fun restartApplication(context: Context) {
     val launchIntent = context.packageManager.getLaunchIntentForPackage(context.packageName)
     val restartIntent = launchIntent?.component?.let(Intent::makeRestartActivityTask)
         ?: launchIntent?.apply {

@@ -32,12 +32,19 @@ import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
 import kotlin.coroutines.cancellation.CancellationException
+import kotlin.math.floor
+import kotlin.math.sqrt
 
 const val SHARE_CARDS_CACHE_DIR: String = "share_cards"
 internal const val SHARE_CARD_MIME_PNG: String = "image/png"
 internal const val SHARE_CARD_MIME_TEXT: String = "text/plain"
 internal const val SHARE_CARD_ACTION_SEND: String = "android.intent.action.SEND"
 internal const val SHARE_CARD_FALLBACK_NOTICE: String = "分享图生成失败，已切换为纯文本分享"
+internal const val SHARE_CARD_TEXT_FALLBACK_FAILED_NOTICE: String = "无法调起系统分享，请检查设备分享组件后重试"
+internal const val SHARE_CARD_MAX_BITMAP_PIXELS: Long = 16_000_000L
+internal const val SHARE_CARD_MAX_BITMAP_DIMENSION_PX: Int = 8_192
+internal const val SHARE_CARD_CACHE_MAX_AGE_MS: Long = 24L * 60L * 60L * 1_000L
+internal const val SHARE_CARD_CACHE_MAX_FILES: Int = 20
 
 enum class ShareCardKind(val filePrefix: String, val chooserTitle: String) {
     LOCATION(filePrefix = "location", chooserTitle = "分享地点卡片"),
@@ -172,9 +179,158 @@ private tailrec fun Context.findShareActivity(): Activity? = when (this) {
     else -> null
 }
 
+internal data class ShareBitmapRenderPlan(
+    val bitmapWidth: Int,
+    val bitmapHeight: Int,
+    val scale: Float,
+)
+
 internal fun checkShareCardSize(expectedWidth: Int, width: Int, height: Int) {
     check(width == expectedWidth && width > 0 && height > 0) { "分享卡布局尺寸无效：${width}x$height" }
     check(width.toLong() * height <= Int.MAX_VALUE / 4) { "分享卡超出 ARGB_8888 位图尺寸限制" }
+}
+
+/**
+ * 分配 `ARGB_8888` 位图前计算内存与最大边长预算，超限时按比例缩放绘制以防低内存 OOM。
+ */
+internal fun computeShareBitmapRenderPlan(
+    width: Int,
+    height: Int,
+    maxPixels: Long = SHARE_CARD_MAX_BITMAP_PIXELS,
+    maxDimension: Int = SHARE_CARD_MAX_BITMAP_DIMENSION_PX,
+): ShareBitmapRenderPlan {
+    check(width > 0 && height > 0) { "分享卡布局尺寸无效：${width}x$height" }
+    require(maxPixels > 0L && maxDimension > 0)
+    val dimScale = minOf(
+        1.0,
+        maxDimension.toDouble() / width.toDouble(),
+        maxDimension.toDouble() / height.toDouble(),
+    )
+    val pixelCount = width.toDouble() * height.toDouble()
+    val pixelScale = if (pixelCount > maxPixels.toDouble()) {
+        sqrt(maxPixels.toDouble() / pixelCount)
+    } else {
+        1.0
+    }
+    val scale = minOf(dimScale, pixelScale).coerceIn(0.0, 1.0)
+    var targetWidth = floor(width * scale).toInt().coerceAtLeast(1).coerceAtMost(maxDimension)
+    var targetHeight = floor(height * scale).toInt().coerceAtLeast(1).coerceAtMost(maxDimension)
+    while (targetWidth.toLong() * targetHeight.toLong() > maxPixels && (targetWidth > 1 || targetHeight > 1)) {
+        if (targetHeight >= targetWidth && targetHeight > 1) {
+            targetHeight -= 1
+        } else if (targetWidth > 1) {
+            targetWidth -= 1
+        }
+    }
+    val effectiveScale = if (targetWidth == width && targetHeight == height) {
+        1f
+    } else {
+        minOf(targetWidth.toFloat() / width.toFloat(), targetHeight.toFloat() / height.toFloat())
+    }
+    return ShareBitmapRenderPlan(
+        bitmapWidth = targetWidth,
+        bitmapHeight = targetHeight,
+        scale = effectiveScale,
+    )
+}
+
+/**
+ * 清理 `cacheDir/share_cards/` 中超过 [maxAgeMillis] 或超出 [maxFiles] 数量上限的旧缓存与孤立临时文件。
+ */
+internal fun pruneShareCardCache(
+    cacheDir: File,
+    nowMillis: Long = System.currentTimeMillis(),
+    maxAgeMillis: Long = SHARE_CARD_CACHE_MAX_AGE_MS,
+    maxFiles: Int = SHARE_CARD_CACHE_MAX_FILES,
+): Int {
+    val dir = File(cacheDir, SHARE_CARDS_CACHE_DIR)
+    if (!dir.isDirectory) return 0
+    val files = dir.listFiles()?.filter { it.isFile } ?: return 0
+    var deleted = 0
+    val retained = mutableListOf<File>()
+    for (file in files) {
+        val expired = maxAgeMillis >= 0L && (nowMillis - file.lastModified()) > maxAgeMillis
+        val orphanTemp = file.name.endsWith(".tmp")
+        if (expired || orphanTemp) {
+            if (file.delete()) deleted += 1
+        } else {
+            retained += file
+        }
+    }
+    val limit = maxFiles.coerceAtLeast(0)
+    if (retained.size > limit) {
+        retained.sortWith(compareBy<File> { it.lastModified() }.thenBy { it.name })
+        val excess = retained.size - limit
+        for (i in 0 until excess) {
+            if (retained[i].delete()) deleted += 1
+        }
+    }
+    return deleted
+}
+
+/**
+ * 先写入同目录临时文件，成功后再原子重命名为 [targetFile]；写入失败时自动清理临时文件。
+ */
+internal fun writeFileAtomically(
+    targetFile: File,
+    writeContent: (FileOutputStream) -> Unit,
+): File {
+    val parent = targetFile.parentFile
+    if (parent != null && !parent.exists()) {
+        parent.mkdirs()
+    }
+    val tempFile = File(parent, "${targetFile.name}.${System.nanoTime()}.tmp")
+    var moved = false
+    try {
+        FileOutputStream(tempFile).use { stream ->
+            writeContent(stream)
+            stream.flush()
+            runCatching { stream.fd.sync() }
+        }
+        if (!tempFile.renameTo(targetFile)) {
+            if (targetFile.exists()) {
+                targetFile.delete()
+            }
+            if (!tempFile.renameTo(targetFile)) {
+                throw IOException("分享卡临时文件重命名失败")
+            }
+        }
+        moved = true
+        return targetFile
+    } finally {
+        if (!moved && tempFile.exists()) {
+            tempFile.delete()
+        }
+    }
+}
+
+internal fun dispatchLocalShareResolution(
+    resolution: LocalShareResolution,
+    subject: String,
+    shareText: String,
+    chooserTitle: String,
+    launchShare: (LocalShareIntentSpec) -> Boolean,
+): LocalShareResolution {
+    if (launchShare(resolution.intentSpec)) {
+        return resolution
+    }
+    if (resolution.intentSpec.mode == LocalShareMode.IMAGE_PNG) {
+        val fallbackSpec = buildLocalTextFallbackIntentSpec(
+            subject = subject,
+            text = shareText,
+            chooserTitle = chooserTitle,
+        )
+        val fallbackLaunched = launchShare(fallbackSpec)
+        return LocalShareResolution(
+            intentSpec = fallbackSpec,
+            fallbackMessage = if (fallbackLaunched) {
+                SHARE_CARD_FALLBACK_NOTICE
+            } else {
+                SHARE_CARD_TEXT_FALLBACK_FAILED_NOTICE
+            },
+        )
+    }
+    return resolution.copy(fallbackMessage = SHARE_CARD_TEXT_FALLBACK_FAILED_NOTICE)
 }
 
 // 等待窗口完成本次遍历，再在主线程绘制软件位图。窗口停止刷新时也要能退出并清理。
@@ -228,9 +384,18 @@ object LocalShareCardExporter {
                     view.awaitShareFrame()
                     check(view.isAttachedToWindow && view.isLaidOut)
                     checkShareCardSize(widthPx, view.width, view.height)
-                    val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+                    val renderPlan = computeShareBitmapRenderPlan(view.width, view.height)
+                    val bitmap = Bitmap.createBitmap(
+                        renderPlan.bitmapWidth,
+                        renderPlan.bitmapHeight,
+                        Bitmap.Config.ARGB_8888,
+                    )
                     pending = bitmap
-                    view.draw(Canvas(bitmap))
+                    val canvas = Canvas(bitmap)
+                    if (renderPlan.scale < 1f) {
+                        canvas.scale(renderPlan.scale, renderPlan.scale)
+                    }
+                    view.draw(canvas)
                     bitmap
                 } finally {
                     root.removeView(container)
@@ -255,14 +420,17 @@ object LocalShareCardExporter {
         val softwareBitmap = bitmap.toSoftwareBitmapIfNeeded()
         val targetFile = shareCardCacheFile(cacheDir = cacheDir, fileName = fileName)
         try {
-            targetFile.parentFile?.mkdirs()
-            FileOutputStream(targetFile).use { stream ->
+            runCatching {
+                pruneShareCardCache(
+                    cacheDir = cacheDir,
+                    maxFiles = (SHARE_CARD_CACHE_MAX_FILES - 1).coerceAtLeast(0),
+                )
+            }
+            writeFileAtomically(targetFile) { stream ->
                 if (!softwareBitmap.compress(Bitmap.CompressFormat.PNG, 100, stream)) {
                     throw IOException("分享卡 PNG 编码失败")
                 }
-                stream.flush()
             }
-            targetFile
         } finally {
             if (softwareBitmap !== bitmap && !softwareBitmap.isRecycled) {
                 softwareBitmap.recycle()
@@ -356,33 +524,21 @@ object LocalShareCardExporter {
             }
         }
 
-        resolution.fallbackMessage?.let { showShortToast(context, it) }
-
-        val chooser = buildShareChooserIntent(
-            context = context,
-            spec = resolution.intentSpec,
-            streamUri = exportedUri.takeIf { resolution.intentSpec.mode == LocalShareMode.IMAGE_PNG },
-        )
-        val launched = runCatching { context.startActivity(chooser) }.isSuccess
-        if (!launched && resolution.intentSpec.mode == LocalShareMode.IMAGE_PNG) {
-            val fallbackSpec = buildLocalTextFallbackIntentSpec(
-                subject = subject,
-                text = shareText,
-                chooserTitle = kind.chooserTitle,
-            )
-            val fallbackChooser = buildShareChooserIntent(
+        val finalResolution = dispatchLocalShareResolution(
+            resolution = resolution,
+            subject = subject,
+            shareText = shareText,
+            chooserTitle = kind.chooserTitle,
+        ) { spec ->
+            val chooser = buildShareChooserIntent(
                 context = context,
-                spec = fallbackSpec,
-                streamUri = null,
+                spec = spec,
+                streamUri = exportedUri.takeIf { spec.mode == LocalShareMode.IMAGE_PNG },
             )
-            showShortToast(context, SHARE_CARD_FALLBACK_NOTICE)
-            runCatching { context.startActivity(fallbackChooser) }
-            return LocalShareResolution(
-                intentSpec = fallbackSpec,
-                fallbackMessage = SHARE_CARD_FALLBACK_NOTICE,
-            )
+            runCatching { context.startActivity(chooser) }.isSuccess
         }
-        return resolution
+        finalResolution.fallbackMessage?.let { showShortToast(context, it) }
+        return finalResolution
     }
 
     /** 便捷入口：分享地点纯图文卡片。 */

@@ -1,5 +1,7 @@
 package com.desarrollodroide.adventurelog.core.data
 
+import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
+import com.desarrollodroide.adventurelog.core.database.AdventureLogLocalDatabase
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
@@ -31,16 +33,46 @@ class LocalBackupManagerTest {
     private val photo = storage.write(LocalMediaStorage.Folder.IMAGES, "photo".byteInputStream())
     private val document = storage.write(LocalMediaStorage.Folder.ATTACHMENTS, "doc".byteInputStream())
     private fun connect(file: File) = DriverManager.getConnection("jdbc:sqlite:" + file.absolutePath)
+    init {
+        val driver = JdbcSqliteDriver("jdbc:sqlite:" + db.absolutePath)
+        try {
+            AdventureLogLocalDatabase.Schema.create(driver).value
+        } finally {
+            driver.close()
+        }
+    }
+
     private val live = connect(db).apply {
         createStatement().use {
             it.execute("PRAGMA journal_mode=WAL")
             it.execute("PRAGMA wal_autocheckpoint=0")
-            it.execute("CREATE TABLE places(name TEXT)")
-            it.execute("INSERT INTO places VALUES ('lake')")
+            it.execute("PRAGMA user_version=1")
+            it.execute("INSERT INTO local_meta VALUES ('name','lake')")
+            it.execute("INSERT INTO media_attachments VALUES ('id','visit','v','image','$photo',NULL,5,0,0,1)")
         }
     }
     private var failMediaInstall = false
     private var checked = false
+    private val maintenance = LocalBackupMaintenanceCoordinator()
+
+    private fun validate(file: File, root: File) {
+        checked = true
+        connect(file).use { connection ->
+            validateBackupContent(root) { sql, accept ->
+                connection.createStatement().use { statement ->
+                    statement.executeQuery(sql).use { result ->
+                        while (result.next()) accept(result.getString(1))
+                    }
+                }
+            }
+        }
+    }
+
+    private fun restart() {
+        val journal = RestoreJournal(db, files)
+        repeat(2) { journal.recover(::validate) }
+    }
+
     private val manager = LocalBackupManager(
         db, files, "test", 1,
         vacuumInto = { path ->
@@ -49,16 +81,8 @@ class LocalBackupManagerTest {
                 it.execute()
             }
         },
-        integrityCheck = { file ->
-            checked = true
-            connect(file).use { connection ->
-                connection.createStatement().use { statement ->
-                    statement.executeQuery("PRAGMA integrity_check").use {
-                        it.next() && it.getString(1) == "ok" && !it.next()
-                    }
-                }
-            }
-        },
+        validate = ::validate,
+        maintenance = maintenance,
         closeDatabase = live::close,
         move = { from, to ->
             if (failMediaInstall && from.name == "media" && to == files.resolve("media")) {
@@ -101,7 +125,7 @@ class LocalBackupManagerTest {
 
     private fun value() = connect(db).use { connection ->
         connection.createStatement().use { statement ->
-            statement.executeQuery("SELECT name FROM places").use {
+            statement.executeQuery("SELECT value FROM local_meta WHERE key='name'").use {
                 check(it.next())
                 it.getString(1)
             }
@@ -109,6 +133,7 @@ class LocalBackupManagerTest {
     }
 
     private fun assertClean() {
+        assertFalse(files.resolve("restore_pending.json").exists())
         assertFalse(root.walk().any { it.name.startsWith("backup-") || it.name.endsWith(".bak") })
     }
 
@@ -136,12 +161,16 @@ class LocalBackupManagerTest {
         assertEquals(sha(entries.getValue("adventurelog.db")), manifest.dbSha256)
         assertContentEquals("photo".toByteArray(), entries[photo])
         assertContentEquals("doc".toByteArray(), entries[document])
-        live.createStatement().use { it.execute("DELETE FROM places") }
+        live.createStatement().use { it.execute("DELETE FROM local_meta") }
         files.resolve("media").deleteRecursively()
         val extra = storage.write(LocalMediaStorage.Folder.IMAGES, "extra".byteInputStream())
         val result = manager.importFromStream(archive(entries).inputStream())
         assertTrue(result.requiresRestart && live.isClosed && checked)
         assertEquals(manifest, result.manifest)
+        assertTrue(File(db.path + ".bak").exists())
+        assertEquals(MaintenancePhase.PendingRestart, maintenance.phase.value)
+        assertFails { backup() }
+        restart()
         assertFalse(databases.resolve("live.db-wal").exists())
         assertFalse(databases.resolve("live.db-shm").exists())
         assertEquals("lake", value())
@@ -158,6 +187,7 @@ class LocalBackupManagerTest {
         check(databases.deleteRecursively())
         check(files.resolve("media").deleteRecursively())
         assertTrue(manager.importFromStream(bytes.inputStream()).requiresRestart)
+        restart()
         assertEquals("lake", value())
         assertEquals("photo", storage.resolve(photo).readText())
         assertClean()
@@ -171,6 +201,7 @@ class LocalBackupManagerTest {
             File(db.path + suffix).writeText("stale")
         }
         manager.importFromStream(bytes.inputStream())
+        restart()
         assertEquals(listOf(db), databases.listFiles()!!.toList())
         assertEquals("lake", value())
         assertClean()
@@ -194,6 +225,7 @@ class LocalBackupManagerTest {
     @Test
     fun checksumMismatchStopsBeforeOpeningSnapshot() {
         val entries = entries()
+        checked = false
         entries.getValue("adventurelog.db")[0] = 0
         reject(archive(entries))
         assertFalse(checked)
@@ -226,7 +258,7 @@ class LocalBackupManagerTest {
     @Test
     fun lastMoveFailureRollsBackDatabaseAndMedia() {
         val bytes = backup()
-        live.createStatement().use { it.execute("UPDATE places SET name='hill'") }
+        live.createStatement().use { it.execute("UPDATE local_meta SET value='hill'") }
         storage.resolve(photo).writeText("new")
         failMediaInstall = true
         assertFailsWith<IOException> { manager.importFromStream(bytes.inputStream()) }
@@ -234,6 +266,82 @@ class LocalBackupManagerTest {
         assertEquals("hill", value())
         assertEquals("new", storage.resolve(photo).readText())
         assertClean()
+    }
+
+    @Test
+    fun startupRestoresPreviousGenerationWhenInstalledDatabaseIsDamaged() {
+        val bytes = backup()
+        live.createStatement().use { it.execute("UPDATE local_meta SET value='hill'") }
+        storage.resolve(photo).writeText("old")
+        manager.importFromStream(bytes.inputStream())
+        db.writeText("damaged")
+        restart()
+        assertEquals("hill", value())
+        assertEquals("old", storage.resolve(photo).readText())
+        assertClean()
+    }
+
+    @Test
+    fun interruptedInstallationRollsBackOnNextLaunch() {
+        live.close()
+        val candidate = root.resolve("candidate.db").apply { writeText("new") }
+        val staged = root.resolve("staged").apply { mkdir() }
+        // Stop after installing the database but before installing the media, without in-process undo.
+        assertFailsWith<IOException> {
+            RestoreJournal(db, files).install(candidate, staged) { from, to ->
+                if (from == staged) throw IOException("interrupted")
+                Files.move(from.toPath(), to.toPath(), ATOMIC_MOVE)
+            }
+        }
+        assertTrue(files.resolve("restore_pending.json").isFile)
+        restart()
+        assertEquals("lake", value())
+        assertEquals("photo", storage.resolve(photo).readText())
+        assertClean()
+    }
+
+    @Test
+    fun missingMediaAtStartupRollsBackBothDatabaseAndMedia() {
+        val bytes = backup()
+        live.createStatement().use { it.execute("UPDATE local_meta SET value='hill'") }
+        storage.resolve(photo).writeText("old")
+        manager.importFromStream(bytes.inputStream())
+        check(storage.resolve(photo).delete())
+        restart()
+        assertEquals("hill", value())
+        assertEquals("old", storage.resolve(photo).readText())
+        assertClean()
+    }
+
+    @Test
+    fun missingTableWithCorrectDigestIsRejected() {
+        val entries = entries()
+        val copy = root.resolve("copy.db")
+        val original = entries.getValue("adventurelog.db")
+        copy.writeBytes(original)
+        connect(copy).use { it.createStatement().use { sql -> sql.execute("DROP TABLE local_meta") } }
+        val modified = copy.readBytes()
+        entries["adventurelog.db"] = modified
+        entries["manifest.json"] = entries.getValue("manifest.json").decodeToString()
+            .replace(sha(original), sha(modified)).toByteArray()
+        reject(archive(entries))
+    }
+
+    @Test
+    fun missingReferenceWithMatchingMediaTotalsIsRejected() {
+        val entries = entries()
+        entries["media/images/other.bin"] = checkNotNull(entries.remove(photo))
+        reject(archive(entries))
+    }
+
+    @Test
+    fun exportValidatesBeforeWritingAndRejectsReentry() {
+        maintenance.run(MaintenancePhase.Restoring) { assertFails { backup() } }
+        storage.resolve(photo).delete()
+        val output = ByteArrayOutputStream()
+        assertFails { manager.exportToStream(output) }
+        assertEquals(0, output.size())
+        assertEquals(MaintenancePhase.Idle, maintenance.phase.value)
     }
 
     @Test

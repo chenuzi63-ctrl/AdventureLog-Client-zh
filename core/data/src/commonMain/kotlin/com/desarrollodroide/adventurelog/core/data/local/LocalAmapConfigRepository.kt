@@ -1,7 +1,5 @@
 package com.desarrollodroide.adventurelog.core.data.local
 
-import app.cash.sqldelight.coroutines.asFlow
-import app.cash.sqldelight.coroutines.mapToOneOrNull
 import com.desarrollodroide.adventurelog.core.database.AdventureLogLocalDatabase
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
@@ -11,8 +9,7 @@ import io.ktor.http.isSuccess
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.contentOrNull
@@ -28,46 +25,38 @@ data class AmapKeyValidationResult(
     val errorMessage: String? = null,
 )
 
-/**
- * Local configuration repository for the user-provided Amap WebService Key, persisted in
- * `:core:database`'s `local_meta` table under [AMAP_WEB_SERVICE_KEY].
- *
- * No API key is ever bundled or hardcoded in source.
- */
+interface AmapKeyStore {
+    fun read(): String?
+    fun write(value: String?)
+}
+
 class LocalAmapConfigRepository(
-    private val database: AdventureLogLocalDatabase,
+    private val store: AmapKeyStore,
     private val httpClient: HttpClient,
     private val ioDispatcher: CoroutineDispatcher,
     private val json: Json = DefaultWeatherGeocodingJson,
 ) {
-    private val queries get() = database.localMetaQueries
+    private val configured = MutableStateFlow(!store.read().isNullOrBlank())
 
-    suspend fun getKey(): String? = withContext(ioDispatcher) {
-        queries.selectByKey(AMAP_WEB_SERVICE_KEY)
-            .executeAsOneOrNull()
-            ?.trim()
-            ?.takeIf { it.isNotEmpty() }
+    fun migrateLegacyKey(database: AdventureLogLocalDatabase) {
+        val queries = database.localMetaQueries
+        val legacy = queries.selectByKey(AMAP_WEB_SERVICE_KEY).executeAsOneOrNull() ?: return
+        if (store.read() == null && legacy.isNotBlank()) store.write(legacy.trim())
+        queries.deleteByKey(AMAP_WEB_SERVICE_KEY)
+        configured.value = !store.read().isNullOrBlank()
     }
+
+    suspend fun getKey() = withContext(ioDispatcher) { store.read() }
 
     suspend fun saveKey(key: String) = withContext(ioDispatcher) {
-        val trimmed = key.trim()
-        if (trimmed.isEmpty()) {
-            queries.deleteByKey(AMAP_WEB_SERVICE_KEY)
-        } else {
-            queries.upsert(AMAP_WEB_SERVICE_KEY, trimmed)
-        }
+        val value = key.trim().takeIf { it.isNotEmpty() }
+        store.write(value)
+        configured.value = value != null
     }
 
-    suspend fun clearKey() = withContext(ioDispatcher) {
-        queries.deleteByKey(AMAP_WEB_SERVICE_KEY)
-    }
+    suspend fun clearKey() = saveKey("")
 
-    fun observeHasKey(): Flow<Boolean> =
-        queries.selectByKey(AMAP_WEB_SERVICE_KEY)
-            .asFlow()
-            .mapToOneOrNull(ioDispatcher)
-            .map { !it.isNullOrBlank() }
-            .distinctUntilChanged()
+    fun observeHasKey(): Flow<Boolean> = configured
 
     /**
      * Sends a lightweight district lookup request to verify whether [key] is accepted by Amap
@@ -92,7 +81,7 @@ class LocalAmapConfigRepository(
                 return@withContext AmapKeyValidationResult(
                     isValid = false,
                     errorCode = "HTTP_${response.status.value}",
-                    errorMessage = "高德接口返回 HTTP ${response.status.value}",
+                    errorMessage = "高德服务暂不可用",
                 )
             }
             val body = json.parseToJsonElement(response.bodyAsText()).jsonObject
@@ -104,7 +93,7 @@ class LocalAmapConfigRepository(
             } else {
                 AmapKeyValidationResult(
                     isValid = false,
-                    errorCode = infoCode ?: "AMAP_ERROR",
+                    errorCode = infoCode?.takeIf { it.matches(Regex("[0-9]{5}")) } ?: "AMAP_ERROR",
                     errorMessage = mapAmapErrorReason(infoCode, info),
                 )
             }
@@ -114,7 +103,7 @@ class LocalAmapConfigRepository(
             AmapKeyValidationResult(
                 isValid = false,
                 errorCode = "NETWORK_ERROR",
-                errorMessage = e.message?.takeIf { it.isNotBlank() } ?: "网络请求失败，请检查网络连接",
+                errorMessage = "网络请求失败，请检查网络连接",
             )
         }
     }
@@ -143,7 +132,5 @@ internal fun mapAmapErrorReason(infoCode: String?, rawInfo: String?): String = w
     "10013" -> "Key 被删除（10013）"
     "10014" -> "云图服务 QPS 超限（10014）"
     "10019", "10020", "10021" -> "并发或 QPS 超出限制（$infoCode）"
-    else -> rawInfo?.takeIf { it.isNotBlank() }
-        ?.let { "高德接口校验失败：$it" + (infoCode?.let { code -> "（$code）" } ?: "") }
-        ?: "高德接口校验失败" + (infoCode?.let { code -> "（$code）" } ?: "")
+    else -> "高德接口校验失败"
 }

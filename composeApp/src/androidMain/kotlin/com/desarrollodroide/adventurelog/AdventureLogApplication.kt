@@ -1,6 +1,7 @@
 package com.desarrollodroide.adventurelog
 
 import android.app.Application
+import com.desarrollodroide.adventurelog.core.data.recoverLocalBackup
 import com.desarrollodroide.adventurelog.core.data.di.localBackupModule
 import com.desarrollodroide.adventurelog.core.data.di.localChinaSpatialModule
 import com.desarrollodroide.adventurelog.core.data.di.localPlacesDataModule
@@ -17,6 +18,7 @@ import org.koin.core.context.startKoin
 class AdventureLogApplication : Application() {
     override fun onCreate() {
         super.onCreate()
+        recoverLocalBackup(this)
         startKoin {
             if (BuildConfig.DEBUG) androidLogger()
             androidContext(applicationContext)

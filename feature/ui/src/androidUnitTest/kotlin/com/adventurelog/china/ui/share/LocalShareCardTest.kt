@@ -159,4 +159,116 @@ class LocalShareCardTest {
         assertNull(fallbackResolution.intentSpec.streamUri)
         assertEquals(SHARE_CARD_FALLBACK_NOTICE, fallbackResolution.fallbackMessage)
     }
+
+    @Test
+    fun `bitmap render plan keeps normal posters unscaled and scales oversized bitmaps within budget`() {
+        val normal = computeShareBitmapRenderPlan(width = 1080, height = 2400)
+        assertEquals(1080, normal.bitmapWidth)
+        assertEquals(2400, normal.bitmapHeight)
+        assertEquals(1f, normal.scale)
+
+        val tallOverDim = computeShareBitmapRenderPlan(width = 1080, height = 20_000)
+        assertTrue(tallOverDim.scale < 1f)
+        assertTrue(tallOverDim.bitmapWidth in 1..SHARE_CARD_MAX_BITMAP_DIMENSION_PX)
+        assertTrue(tallOverDim.bitmapHeight in 1..SHARE_CARD_MAX_BITMAP_DIMENSION_PX)
+        assertTrue(tallOverDim.bitmapWidth.toLong() * tallOverDim.bitmapHeight.toLong() <= SHARE_CARD_MAX_BITMAP_PIXELS)
+
+        val wideOverPixels = computeShareBitmapRenderPlan(width = 5000, height = 5000)
+        assertTrue(wideOverPixels.scale < 1f)
+        assertTrue(wideOverPixels.bitmapWidth.toLong() * wideOverPixels.bitmapHeight.toLong() <= SHARE_CARD_MAX_BITMAP_PIXELS)
+    }
+
+    @Test
+    fun `pruneShareCardCache removes expired temp and excess files and atomic write cleans up temp`() {
+        val tempRoot = kotlin.io.path.createTempDirectory("share-card-cache-test").toFile()
+        try {
+            val cacheDir = File(tempRoot, SHARE_CARDS_CACHE_DIR).apply { mkdirs() }
+            val now = 1_700_000_000_000L
+            val expired = File(cacheDir, "old.png").apply {
+                writeText("expired")
+                setLastModified(now - SHARE_CARD_CACHE_MAX_AGE_MS - 60_000L)
+            }
+            val orphanTmp = File(cacheDir, "broken.png.123.tmp").apply {
+                writeText("tmp")
+                setLastModified(now - 1_000L)
+            }
+            val retained = (1..4).map { idx ->
+                File(cacheDir, "card_$idx.png").apply {
+                    writeText("card-$idx")
+                    setLastModified(now - (5 - idx) * 60_000L)
+                }
+            }
+
+            val deleted = pruneShareCardCache(
+                cacheDir = tempRoot,
+                nowMillis = now,
+                maxAgeMillis = SHARE_CARD_CACHE_MAX_AGE_MS,
+                maxFiles = 2,
+            )
+            assertEquals(4, deleted)
+            assertFalse(expired.exists())
+            assertFalse(orphanTmp.exists())
+            assertFalse(retained[0].exists())
+            assertFalse(retained[1].exists())
+            assertTrue(retained[2].exists())
+            assertTrue(retained[3].exists())
+
+            val target = File(cacheDir, "atomic.png")
+            writeFileAtomically(target) { it.write("png-bytes".toByteArray()) }
+            assertEquals("png-bytes", target.readText())
+            assertTrue(cacheDir.listFiles().orEmpty().none { it.name.endsWith(".tmp") })
+
+            assertFailsWith<IllegalStateException> {
+                writeFileAtomically(target) {
+                    it.write("partial".toByteArray())
+                    error("simulated write failure")
+                }
+            }
+            assertEquals("png-bytes", target.readText())
+            assertTrue(cacheDir.listFiles().orEmpty().none { it.name.endsWith(".tmp") })
+        } finally {
+            tempRoot.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `dispatchLocalShareResolution returns explicit failure when text fallback also fails`() {
+        val imageResolution = LocalShareResolution(
+            intentSpec = buildLocalImageShareIntentSpec(
+                subject = "西湖",
+                text = "西湖 · 旅迹",
+                imageContentUri = "content://provider/share_cards/a.png",
+                chooserTitle = ShareCardKind.LOCATION.chooserTitle,
+            ),
+            fallbackMessage = null,
+        )
+        val bothFailed = dispatchLocalShareResolution(
+            resolution = imageResolution,
+            subject = "西湖",
+            shareText = "西湖 · 旅迹",
+            chooserTitle = ShareCardKind.LOCATION.chooserTitle,
+        ) { false }
+        assertEquals(LocalShareMode.TEXT_FALLBACK, bothFailed.intentSpec.mode)
+        assertEquals(SHARE_CARD_TEXT_FALLBACK_FAILED_NOTICE, bothFailed.fallbackMessage)
+
+        val fallbackSucceeded = dispatchLocalShareResolution(
+            resolution = imageResolution,
+            subject = "西湖",
+            shareText = "西湖 · 旅迹",
+            chooserTitle = ShareCardKind.LOCATION.chooserTitle,
+        ) { spec -> spec.mode == LocalShareMode.TEXT_FALLBACK }
+        assertEquals(LocalShareMode.TEXT_FALLBACK, fallbackSucceeded.intentSpec.mode)
+        assertEquals(SHARE_CARD_FALLBACK_NOTICE, fallbackSucceeded.fallbackMessage)
+
+        val directTextFailed = dispatchLocalShareResolution(
+            resolution = LocalShareResolution(
+                intentSpec = buildLocalTextFallbackIntentSpec("西湖", "西湖 · 旅迹", ShareCardKind.LOCATION.chooserTitle),
+                fallbackMessage = SHARE_CARD_FALLBACK_NOTICE,
+            ),
+            subject = "西湖",
+            shareText = "西湖 · 旅迹",
+            chooserTitle = ShareCardKind.LOCATION.chooserTitle,
+        ) { false }
+        assertEquals(SHARE_CARD_TEXT_FALLBACK_FAILED_NOTICE, directTextFailed.fallbackMessage)
+    }
 }

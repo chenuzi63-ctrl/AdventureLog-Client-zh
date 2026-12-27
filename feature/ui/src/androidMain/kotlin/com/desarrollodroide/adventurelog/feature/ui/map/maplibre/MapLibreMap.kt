@@ -428,6 +428,26 @@ private fun VisibleBoundsReporter(
     }
 }
 
+/** 固定有限状态的标点图标标识，用于按状态复用地图纹理，避免将地点名拼进图标 ID 导致纹理无限累积。 */
+enum class MapPinIconState(val token: String) {
+    Visited("visited"),
+    Unvisited("unvisited"),
+    Selected("selected"),
+}
+
+internal fun resolveMarkerIconId(
+    hasCustomContent: Boolean,
+    iconKey: Any?,
+    theme: String,
+): String {
+    if (!hasCustomContent) return "pin:standard:$theme"
+    val normalized = when (iconKey) {
+        is MapPinIconState -> "state:${iconKey.token}"
+        else -> iconKey.toString()
+    }
+    return "pin:$normalized:$theme"
+}
+
 /** The images a map's markers need, and the GeoJSON that points at them. */
 private class MarkerImages(
     spec: AppMapSpec,
@@ -442,7 +462,11 @@ private class MarkerImages(
         allMarkers.associate { idOf(it) to (it.content ?: { StandardPin() }) }
 
     private fun idOf(marker: MapMarker) =
-        if (marker.content == null) "pin:standard:$theme" else "pin:${marker.iconKey}:$theme"
+        resolveMarkerIconId(
+            hasCustomContent = marker.content != null,
+            iconKey = marker.iconKey,
+            theme = theme,
+        )
 
     /** The points of [markers] whose image is in the style already ([ready]). */
     fun features(markers: List<MapMarker>, ready: Set<String>) = FeatureCollection(

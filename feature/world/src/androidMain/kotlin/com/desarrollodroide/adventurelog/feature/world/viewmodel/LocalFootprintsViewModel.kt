@@ -12,13 +12,18 @@ import com.desarrollodroide.adventurelog.core.data.local.LocalFootprintCheckinRe
 import com.desarrollodroide.adventurelog.core.data.local.LocalFootprintService
 import com.desarrollodroide.adventurelog.core.data.local.ProvincePolygon
 import java.util.UUID
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -72,6 +77,7 @@ data class LocalFootprintsUiState(
     val nationalRoads: List<ChinaNationalRoad> = emptyList(),
     val notice: String? = null,
     val formError: String? = null,
+    val observeError: String? = null,
 ) {
     val filteredCheckins: List<LocalFootprintCheckinItem>
         get() = checkins.filter { item ->
@@ -113,11 +119,16 @@ class LocalFootprintsViewModel(
     private val chinaExtRepository: LocalChinaExtRepository,
     private val catalogLoader: ChinaStaticCatalogLoader,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val computeDispatcher: CoroutineDispatcher = Dispatchers.Default,
     private val nowProvider: () -> Long = { System.currentTimeMillis() },
     private val idGenerator: () -> String = { UUID.randomUUID().toString() },
+    private val observeCheckinsFlow: () -> Flow<List<LocalFootprintCheckinRecord>> = {
+        chinaExtRepository.observeAllCheckins()
+    },
 ) : ViewModel() {
 
     private val catalogFlow = MutableStateFlow(LoadedCatalog())
+    private val observeRetryTrigger = MutableStateFlow(0L)
     private val _uiState = MutableStateFlow(LocalFootprintsUiState())
     val uiState: StateFlow<LocalFootprintsUiState> = _uiState.asStateFlow()
 
@@ -126,11 +137,22 @@ class LocalFootprintsViewModel(
         observeCheckins()
     }
 
+    fun retryObserveCheckins() {
+        _uiState.update { it.copy(isLoading = true, observeError = null) }
+        observeRetryTrigger.update { it + 1L }
+    }
+
     private fun loadStaticCatalog() {
         viewModelScope.launch {
             val loaded = withContext(ioDispatcher) {
-                runCatching {
-                    val provinces = runCatching { catalogLoader.provinces }.getOrDefault(emptyList())
+                try {
+                    val provinces = try {
+                        catalogLoader.provinces
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Throwable) {
+                        emptyList()
+                    }
                     val regions = catalogLoader.regions
                     val scenicSpots = catalogLoader.scenicSpots
                     val transport = catalogLoader.transport
@@ -141,7 +163,11 @@ class LocalFootprintsViewModel(
                         railLines = transport.railLines,
                         nationalRoads = transport.nationalRoads,
                     )
-                }.getOrDefault(LoadedCatalog())
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Throwable) {
+                    LoadedCatalog()
+                }
             }
             catalogFlow.value = loaded
             _uiState.update {
@@ -156,26 +182,39 @@ class LocalFootprintsViewModel(
         }
     }
 
+    @OptIn(ExperimentalCoroutinesApi::class)
     private fun observeCheckins() {
         viewModelScope.launch {
-            combine(
-                chinaExtRepository.observeAllCheckins(),
-                catalogFlow,
-            ) { records, catalog ->
-                buildSnapshot(records, catalog)
-            }.catch { error ->
-                _uiState.update {
-                    it.copy(
-                        isLoading = false,
-                        notice = error.message?.takeIf { msg -> msg.isNotBlank() } ?: "读取本地足迹失败",
-                    )
+            observeRetryTrigger.flatMapLatest {
+                combine(
+                    observeCheckinsFlow(),
+                    catalogFlow,
+                ) { records, catalog ->
+                    records to catalog
                 }
+                    .map { (records, catalog) ->
+                        withContext(computeDispatcher) {
+                            buildSnapshot(records, catalog)
+                        }
+                    }
+                    .catch { error ->
+                        if (error is CancellationException) throw error
+                        val message = error.message?.takeIf { msg -> msg.isNotBlank() } ?: "读取本地足迹失败"
+                        _uiState.update {
+                            it.copy(
+                                isLoading = false,
+                                observeError = message,
+                                notice = message,
+                            )
+                        }
+                    }
             }.collect { snapshot ->
                 _uiState.update { current ->
                     val keptProvince = current.selectedProvinceAdcode
                         ?.takeIf { it in snapshot.litProvinceAdcodes }
                     current.copy(
                         isLoading = false,
+                        observeError = null,
                         stats = snapshot.stats,
                         litProvinceAdcodes = snapshot.litProvinceAdcodes,
                         provinceCheckinCounts = snapshot.provinceCheckinCounts,
@@ -193,7 +232,7 @@ class LocalFootprintsViewModel(
 
     fun selectProvince(adcode: String?) {
         _uiState.update { current ->
-            val normalized = adcode?.takeIf { isSixDigitAdcode(it) }?.let { it.take(2) + "0000" }
+            val normalized = adcode?.takeIf { isValidChinaAdcode(it) }?.let { it.take(2) + "0000" }
             val next = when {
                 normalized == null -> null
                 normalized == current.selectedProvinceAdcode -> null
@@ -223,10 +262,17 @@ class LocalFootprintsViewModel(
         }
         if (_uiState.value.isSubmitting) return
 
+        if (isSixDigitAdcode(query) && !isValidChinaAdcode(query)) {
+            _uiState.update {
+                it.copy(formError = "无效的 6 位行政区划代码「$query」，前两位须为有效的中国省级代码")
+            }
+            return
+        }
+
         val resolvedCode = resolveAdcodeFromInput(query, catalogFlow.value.regions)
         if (resolvedCode == null) {
             _uiState.update {
-                it.copy(formError = "未在本地行政区划目录中匹配到「$query」，请输入准确地名或 6 位 adcode")
+                it.copy(formError = "未在本地行政区划目录中匹配到「$query」，请输入准确地名或有效 6 位 adcode")
             }
             return
         }
@@ -261,8 +307,8 @@ class LocalFootprintsViewModel(
 
         _uiState.update { it.copy(isSubmitting = true, formError = null) }
         viewModelScope.launch {
-            runCatching {
-                footprintService.upsertCheckin(
+            try {
+                val saved = footprintService.upsertCheckin(
                     record = LocalFootprintCheckinRecord(
                         id = idGenerator(),
                         checkedAt = nowProvider(),
@@ -271,38 +317,37 @@ class LocalFootprintsViewModel(
                     lat = lat,
                     lng = lng,
                 )
-            }.fold(
-                onSuccess = { saved ->
-                    if (saved == null) {
-                        _uiState.update {
-                            it.copy(
-                                isSubmitting = false,
-                                formError = "未匹配到中国境内省级行政区，请检查 WGS-84 经纬度坐标",
-                            )
-                        }
-                    } else {
-                        val regionName = saved.adcode?.let { code ->
-                            displayRegionName(code, catalogFlow.value)
-                        } ?: "中国足迹"
-                        _uiState.update {
-                            it.copy(
-                                isSubmitting = false,
-                                formError = null,
-                                notice = "空间匹配成功，已打卡：$regionName",
-                            )
-                        }
-                        onSuccess()
-                    }
-                },
-                onFailure = { error ->
+                if (saved == null) {
                     _uiState.update {
                         it.copy(
                             isSubmitting = false,
-                            formError = error.message?.takeIf { msg -> msg.isNotBlank() } ?: "坐标打卡失败",
+                            formError = "未匹配到中国境内省级行政区，请检查 WGS-84 经纬度坐标",
                         )
                     }
-                },
-            )
+                } else {
+                    val regionName = saved.adcode?.let { code ->
+                        displayRegionName(code, catalogFlow.value)
+                    } ?: "中国足迹"
+                    _uiState.update {
+                        it.copy(
+                            isSubmitting = false,
+                            formError = null,
+                            notice = "空间匹配成功，已打卡：$regionName",
+                        )
+                    }
+                    onSuccess()
+                }
+            } catch (e: CancellationException) {
+                _uiState.update { it.copy(isSubmitting = false) }
+                throw e
+            } catch (error: Throwable) {
+                _uiState.update {
+                    it.copy(
+                        isSubmitting = false,
+                        formError = error.message?.takeIf { msg -> msg.isNotBlank() } ?: "坐标打卡失败",
+                    )
+                }
+            }
         }
     }
 
@@ -363,18 +408,16 @@ class LocalFootprintsViewModel(
 
     fun deleteCheckin(id: String) {
         viewModelScope.launch {
-            runCatching {
+            try {
                 chinaExtRepository.deleteCheckin(id)
-            }.fold(
-                onSuccess = {
-                    _uiState.update { it.copy(notice = "已删除打卡记录") }
-                },
-                onFailure = { error ->
-                    _uiState.update {
-                        it.copy(notice = error.message?.takeIf { msg -> msg.isNotBlank() } ?: "删除打卡失败")
-                    }
-                },
-            )
+                _uiState.update { it.copy(notice = "已删除打卡记录") }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (error: Throwable) {
+                _uiState.update {
+                    it.copy(notice = error.message?.takeIf { msg -> msg.isNotBlank() } ?: "删除打卡失败")
+                }
+            }
         }
     }
 
@@ -390,8 +433,8 @@ class LocalFootprintsViewModel(
         if (_uiState.value.isSubmitting) return
         _uiState.update { it.copy(isSubmitting = true, formError = null) }
         viewModelScope.launch {
-            runCatching {
-                footprintService.upsertCheckin(
+            try {
+                val saved = footprintService.upsertCheckin(
                     record = LocalFootprintCheckinRecord(
                         id = idGenerator(),
                         adcode = adcode,
@@ -402,28 +445,27 @@ class LocalFootprintsViewModel(
                         source = source,
                     ),
                 )
-            }.fold(
-                onSuccess = { saved ->
-                    if (saved == null) {
-                        _uiState.update {
-                            it.copy(isSubmitting = false, formError = "写入打卡失败，请检查行政区划代码")
-                        }
-                    } else {
-                        _uiState.update {
-                            it.copy(isSubmitting = false, formError = null, notice = successMessage)
-                        }
-                        onSuccess()
-                    }
-                },
-                onFailure = { error ->
+                if (saved == null) {
                     _uiState.update {
-                        it.copy(
-                            isSubmitting = false,
-                            formError = error.message?.takeIf { msg -> msg.isNotBlank() } ?: "保存打卡失败",
-                        )
+                        it.copy(isSubmitting = false, formError = "写入打卡失败，请检查行政区划代码")
                     }
-                },
-            )
+                } else {
+                    _uiState.update {
+                        it.copy(isSubmitting = false, formError = null, notice = successMessage)
+                    }
+                    onSuccess()
+                }
+            } catch (e: CancellationException) {
+                _uiState.update { it.copy(isSubmitting = false) }
+                throw e
+            } catch (error: Throwable) {
+                _uiState.update {
+                    it.copy(
+                        isSubmitting = false,
+                        formError = error.message?.takeIf { msg -> msg.isNotBlank() } ?: "保存打卡失败",
+                    )
+                }
+            }
         }
     }
 
@@ -448,7 +490,7 @@ class LocalFootprintsViewModel(
         }
         _uiState.update { it.copy(isSubmitting = true, formError = null) }
         viewModelScope.launch {
-            runCatching {
+            try {
                 chinaExtRepository.upsertCheckin(
                     LocalFootprintCheckinRecord(
                         id = idGenerator(),
@@ -458,22 +500,21 @@ class LocalFootprintsViewModel(
                         source = source,
                     ),
                 )
-            }.fold(
-                onSuccess = {
-                    _uiState.update {
-                        it.copy(isSubmitting = false, formError = null, notice = successMessage)
-                    }
-                    onSuccess()
-                },
-                onFailure = { error ->
-                    _uiState.update {
-                        it.copy(
-                            isSubmitting = false,
-                            formError = error.message?.takeIf { msg -> msg.isNotBlank() } ?: "保存打卡失败",
-                        )
-                    }
-                },
-            )
+                _uiState.update {
+                    it.copy(isSubmitting = false, formError = null, notice = successMessage)
+                }
+                onSuccess()
+            } catch (e: CancellationException) {
+                _uiState.update { it.copy(isSubmitting = false) }
+                throw e
+            } catch (error: Throwable) {
+                _uiState.update {
+                    it.copy(
+                        isSubmitting = false,
+                        formError = error.message?.takeIf { msg -> msg.isNotBlank() } ?: "保存打卡失败",
+                    )
+                }
+            }
         }
     }
 
@@ -627,14 +668,27 @@ class LocalFootprintsViewModel(
     }
 
     companion object {
+        internal val VALID_PROVINCE_PREFIXES: Set<String> = setOf(
+            "11", "12", "13", "14", "15",
+            "21", "22", "23",
+            "31", "32", "33", "34", "35", "36", "37",
+            "41", "42", "43", "44", "45", "46",
+            "50", "51", "52", "53", "54",
+            "61", "62", "63", "64", "65",
+            "71", "81", "82",
+        )
+
         internal fun isSixDigitAdcode(value: String): Boolean =
             value.length == 6 && value.all { it in '0'..'9' }
 
+        internal fun isValidChinaAdcode(value: String): Boolean =
+            isSixDigitAdcode(value) && value.take(2) in VALID_PROVINCE_PREFIXES
+
         internal fun resolveProvinceAdcode(record: LocalFootprintCheckinRecord): String? {
-            val fromProvince = record.provinceCode?.trim()?.takeIf(::isSixDigitAdcode)
+            val fromProvince = record.provinceCode?.trim()?.takeIf(::isValidChinaAdcode)
                 ?.let { it.take(2) + "0000" }
             if (fromProvince != null) return fromProvince
-            return record.adcode?.trim()?.takeIf(::isSixDigitAdcode)
+            return record.adcode?.trim()?.takeIf(::isValidChinaAdcode)
                 ?.let { it.take(2) + "0000" }
         }
 
@@ -644,7 +698,7 @@ class LocalFootprintsViewModel(
         ): String? {
             val trimmed = rawInput.trim()
             if (trimmed.isEmpty()) return null
-            if (isSixDigitAdcode(trimmed)) return trimmed
+            if (isSixDigitAdcode(trimmed)) return trimmed.takeIf(::isValidChinaAdcode)
             val normalizedQuery = stripRegionSuffix(trimmed)
 
             regions.firstOrNull { it.name == trimmed }?.let { return it.adcode }
