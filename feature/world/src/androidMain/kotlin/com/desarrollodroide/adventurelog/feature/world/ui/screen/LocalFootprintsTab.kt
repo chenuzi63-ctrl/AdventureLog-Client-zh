@@ -48,6 +48,8 @@ import com.desarrollodroide.adventurelog.feature.ui.components.MaxContentWidth
 import com.desarrollodroide.adventurelog.feature.ui.components.TopLevelBottomSheet
 import com.desarrollodroide.adventurelog.feature.ui.components.TopLevelDialog
 import com.desarrollodroide.adventurelog.feature.ui.icons.ChinaIcons
+import com.desarrollodroide.adventurelog.feature.world.ui.poster.ChinaFootprintMapCard
+import com.desarrollodroide.adventurelog.feature.world.ui.poster.rememberLocalFootprintPosterLauncher
 import com.desarrollodroide.adventurelog.feature.world.viewmodel.LocalFootprintCategory
 import com.desarrollodroide.adventurelog.feature.world.viewmodel.LocalFootprintCheckinItem
 import com.desarrollodroide.adventurelog.feature.world.viewmodel.LocalFootprintStatsSummary
@@ -110,9 +112,14 @@ fun LocalFootprintsTab(
     bottomContentPadding: Dp = 104.dp,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    var posterNotice by remember { mutableStateOf<String?>(null) }
+    val posterLauncher = rememberLocalFootprintPosterLauncher(
+        onMessage = { posterNotice = it },
+    )
     LocalFootprintsContent(
         state = uiState,
         onSelectCategory = viewModel::selectCategory,
+        onSelectProvince = viewModel::selectProvince,
         onAddRegionCheckin = viewModel::addRegionCheckin,
         onAddCoordinateCheckin = viewModel::addCoordinateCheckin,
         onAddScenicCheckin = viewModel::addScenicCheckin,
@@ -121,6 +128,10 @@ fun LocalFootprintsTab(
         onDeleteCheckin = viewModel::deleteCheckin,
         onClearNotice = viewModel::clearNotice,
         onClearFormError = viewModel::clearFormError,
+        isExportingPoster = posterLauncher.isExporting,
+        posterNotice = posterNotice,
+        onClearPosterNotice = { posterNotice = null },
+        onGeneratePoster = { posterLauncher.sharePoster(uiState) },
         modifier = modifier,
         bottomContentPadding = bottomContentPadding,
     )
@@ -140,6 +151,11 @@ fun LocalFootprintsContent(
     onClearFormError: () -> Unit,
     modifier: Modifier = Modifier,
     bottomContentPadding: Dp = 104.dp,
+    onSelectProvince: (String?) -> Unit = {},
+    isExportingPoster: Boolean = false,
+    posterNotice: String? = null,
+    onClearPosterNotice: () -> Unit = {},
+    onGeneratePoster: () -> Unit = {},
 ) {
     val scrollBehavior = MiuixScrollBehavior()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -151,6 +167,14 @@ fun LocalFootprintsContent(
         if (!message.isNullOrBlank()) {
             snackbarHostState.showSnackbar(message)
             onClearNotice()
+        }
+    }
+
+    LaunchedEffect(posterNotice) {
+        val message = posterNotice
+        if (!message.isNullOrBlank()) {
+            snackbarHostState.showSnackbar(message)
+            onClearPosterNotice()
         }
     }
 
@@ -189,10 +213,25 @@ fun LocalFootprintsContent(
                 item(key = "overview") {
                     FootprintOverviewCard(
                         stats = state.stats,
+                        isExportingPoster = isExportingPoster,
                         onAddClick = {
                             onClearFormError()
                             addSheetOpen = true
                         },
+                        onGeneratePosterClick = onGeneratePoster,
+                    )
+                }
+
+                item(key = "chinaMap") {
+                    ChinaFootprintMapCard(
+                        polygons = state.provincePolygons,
+                        litProvinceAdcodes = state.litProvinceAdcodes,
+                        selectedProvinceAdcode = state.selectedProvinceAdcode,
+                        provinceCheckinCounts = state.provinceCheckinCounts,
+                        stats = state.stats,
+                        regions = state.regions,
+                        checkins = state.checkins,
+                        onSelectProvince = onSelectProvince,
                     )
                 }
 
@@ -321,7 +360,9 @@ fun LocalFootprintsContent(
 @Composable
 private fun FootprintOverviewCard(
     stats: LocalFootprintStatsSummary,
+    isExportingPoster: Boolean,
     onAddClick: () -> Unit,
+    onGeneratePosterClick: () -> Unit,
 ) {
     val colors = MiuixTheme.colorScheme
     Card(
@@ -373,24 +414,53 @@ private fun FootprintOverviewCard(
                 }
             }
 
-            Button(
-                onClick = onAddClick,
-                colors = ButtonDefaults.buttonColorsPrimary(),
+            Row(
                 modifier = Modifier.fillMaxWidth(),
-                insideMargin = PaddingValues(horizontal = 16.dp, vertical = 11.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Icon(
-                    imageVector = ChinaIcons.Add,
-                    contentDescription = null,
-                    tint = colors.onPrimary,
-                    modifier = Modifier.size(18.dp),
-                )
-                Spacer(Modifier.size(6.dp))
-                Text(
-                    text = "新增离线打卡",
-                    style = MiuixTheme.textStyles.button,
-                    color = colors.onPrimary,
-                )
+                Button(
+                    onClick = onAddClick,
+                    colors = ButtonDefaults.buttonColorsPrimary(),
+                    modifier = Modifier.weight(1f),
+                    insideMargin = PaddingValues(horizontal = 12.dp, vertical = 11.dp),
+                ) {
+                    Icon(
+                        imageVector = ChinaIcons.Add,
+                        contentDescription = null,
+                        tint = colors.onPrimary,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(Modifier.size(6.dp))
+                    Text(
+                        text = "新增离线打卡",
+                        style = MiuixTheme.textStyles.button,
+                        color = colors.onPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Button(
+                    onClick = onGeneratePosterClick,
+                    enabled = !isExportingPoster,
+                    colors = ButtonDefaults.buttonColors(),
+                    modifier = Modifier.weight(1f),
+                    insideMargin = PaddingValues(horizontal = 12.dp, vertical = 11.dp),
+                ) {
+                    Icon(
+                        imageVector = ChinaIcons.Layers,
+                        contentDescription = null,
+                        tint = colors.onSurfaceContainer,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(Modifier.size(6.dp))
+                    Text(
+                        text = if (isExportingPoster) "生成中…" else "生成足迹长图",
+                        style = MiuixTheme.textStyles.button,
+                        color = colors.onSurfaceContainer,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
         }
     }

@@ -10,6 +10,7 @@ import com.desarrollodroide.adventurelog.core.data.local.ChinaStaticCatalogLoade
 import com.desarrollodroide.adventurelog.core.data.local.LocalChinaExtRepository
 import com.desarrollodroide.adventurelog.core.data.local.LocalFootprintCheckinRecord
 import com.desarrollodroide.adventurelog.core.data.local.LocalFootprintService
+import com.desarrollodroide.adventurelog.core.data.local.ProvincePolygon
 import java.util.UUID
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -59,7 +60,11 @@ data class LocalFootprintsUiState(
     val isLoading: Boolean = true,
     val isSubmitting: Boolean = false,
     val selectedCategory: LocalFootprintCategory = LocalFootprintCategory.ALL,
+    val selectedProvinceAdcode: String? = null,
     val stats: LocalFootprintStatsSummary = LocalFootprintStatsSummary(),
+    val litProvinceAdcodes: Set<String> = emptySet(),
+    val provinceCheckinCounts: Map<String, Int> = emptyMap(),
+    val provincePolygons: List<ProvincePolygon> = emptyList(),
     val checkins: List<LocalFootprintCheckinItem> = emptyList(),
     val regions: List<ChinaRegionSeed> = emptyList(),
     val scenicSpots: List<ChinaScenicSpot> = emptyList(),
@@ -69,14 +74,24 @@ data class LocalFootprintsUiState(
     val formError: String? = null,
 ) {
     val filteredCheckins: List<LocalFootprintCheckinItem>
-        get() = if (selectedCategory == LocalFootprintCategory.ALL) {
-            checkins
-        } else {
-            checkins.filter { it.category == selectedCategory }
+        get() = checkins.filter { item ->
+            val matchesCategory = selectedCategory == LocalFootprintCategory.ALL ||
+                item.category == selectedCategory
+            val matchesProvince = selectedProvinceAdcode == null ||
+                LocalFootprintsViewModel.resolveProvinceAdcode(item.record) == selectedProvinceAdcode
+            matchesCategory && matchesProvince
         }
 }
 
+private data class FootprintSnapshot(
+    val stats: LocalFootprintStatsSummary,
+    val litProvinceAdcodes: Set<String>,
+    val provinceCheckinCounts: Map<String, Int>,
+    val items: List<LocalFootprintCheckinItem>,
+)
+
 private data class LoadedCatalog(
+    val provinces: List<ProvincePolygon> = emptyList(),
     val regions: List<ChinaRegionSeed> = emptyList(),
     val scenicSpots: List<ChinaScenicSpot> = emptyList(),
     val railLines: List<ChinaRailLine> = emptyList(),
@@ -115,10 +130,12 @@ class LocalFootprintsViewModel(
         viewModelScope.launch {
             val loaded = withContext(ioDispatcher) {
                 runCatching {
+                    val provinces = runCatching { catalogLoader.provinces }.getOrDefault(emptyList())
                     val regions = catalogLoader.regions
                     val scenicSpots = catalogLoader.scenicSpots
                     val transport = catalogLoader.transport
                     LoadedCatalog(
+                        provinces = provinces,
                         regions = regions,
                         scenicSpots = scenicSpots,
                         railLines = transport.railLines,
@@ -129,6 +146,7 @@ class LocalFootprintsViewModel(
             catalogFlow.value = loaded
             _uiState.update {
                 it.copy(
+                    provincePolygons = loaded.provinces,
                     regions = loaded.regions,
                     scenicSpots = loaded.scenicSpots,
                     railLines = loaded.railLines,
@@ -152,12 +170,17 @@ class LocalFootprintsViewModel(
                         notice = error.message?.takeIf { msg -> msg.isNotBlank() } ?: "读取本地足迹失败",
                     )
                 }
-            }.collect { (stats, items) ->
-                _uiState.update {
-                    it.copy(
+            }.collect { snapshot ->
+                _uiState.update { current ->
+                    val keptProvince = current.selectedProvinceAdcode
+                        ?.takeIf { it in snapshot.litProvinceAdcodes }
+                    current.copy(
                         isLoading = false,
-                        stats = stats,
-                        checkins = items,
+                        stats = snapshot.stats,
+                        litProvinceAdcodes = snapshot.litProvinceAdcodes,
+                        provinceCheckinCounts = snapshot.provinceCheckinCounts,
+                        selectedProvinceAdcode = keptProvince,
+                        checkins = snapshot.items,
                     )
                 }
             }
@@ -166,6 +189,19 @@ class LocalFootprintsViewModel(
 
     fun selectCategory(category: LocalFootprintCategory) {
         _uiState.update { it.copy(selectedCategory = category) }
+    }
+
+    fun selectProvince(adcode: String?) {
+        _uiState.update { current ->
+            val normalized = adcode?.takeIf { isSixDigitAdcode(it) }?.let { it.take(2) + "0000" }
+            val next = when {
+                normalized == null -> null
+                normalized == current.selectedProvinceAdcode -> null
+                normalized in current.litProvinceAdcodes -> normalized
+                else -> current.selectedProvinceAdcode
+            }
+            current.copy(selectedProvinceAdcode = next)
+        }
     }
 
     fun clearNotice() {
@@ -444,8 +480,9 @@ class LocalFootprintsViewModel(
     private fun buildSnapshot(
         records: List<LocalFootprintCheckinRecord>,
         catalog: LoadedCatalog,
-    ): Pair<LocalFootprintStatsSummary, List<LocalFootprintCheckinItem>> {
+    ): FootprintSnapshot {
         val provinces = mutableSetOf<String>()
+        val provinceCounts = mutableMapOf<String, Int>()
         val cities = mutableSetOf<String>()
         val districts = mutableSetOf<String>()
         val scenics = mutableSetOf<String>()
@@ -453,15 +490,17 @@ class LocalFootprintsViewModel(
         val highways = mutableSetOf<String>()
 
         records.forEach { record ->
-            val resolvedProvince = record.provinceCode?.takeIf { it.isNotBlank() }
-                ?: record.adcode?.takeIf(::isSixDigitAdcode)?.let { it.take(2) + "0000" }
+            val resolvedProvince = resolveProvinceAdcode(record)
             val resolvedCity = record.cityCode?.takeIf { it.isNotBlank() && !it.endsWith("0000") }
                 ?: record.adcode?.takeIf { isSixDigitAdcode(it) && !it.endsWith("0000") }
                     ?.let { it.take(4) + "00" }
             val resolvedDistrict = record.districtCode?.takeIf { it.isNotBlank() && !it.endsWith("00") }
                 ?: record.adcode?.takeIf { isSixDigitAdcode(it) && !it.endsWith("00") }
 
-            resolvedProvince?.let(provinces::add)
+            resolvedProvince?.let { code ->
+                provinces.add(code)
+                provinceCounts[code] = (provinceCounts[code] ?: 0) + 1
+            }
             resolvedCity?.let(cities::add)
             resolvedDistrict?.let(districts::add)
             record.scenicId?.takeIf { it.isNotBlank() }?.let(scenics::add)
@@ -487,7 +526,12 @@ class LocalFootprintsViewModel(
         val items = records.sortedByDescending { it.checkedAt }.map { record ->
             toCheckinItem(record, catalog)
         }
-        return stats to items
+        return FootprintSnapshot(
+            stats = stats,
+            litProvinceAdcodes = provinces.toSet(),
+            provinceCheckinCounts = provinceCounts.toMap(),
+            items = items,
+        )
     }
 
     private fun toCheckinItem(
@@ -585,6 +629,14 @@ class LocalFootprintsViewModel(
     companion object {
         internal fun isSixDigitAdcode(value: String): Boolean =
             value.length == 6 && value.all { it in '0'..'9' }
+
+        internal fun resolveProvinceAdcode(record: LocalFootprintCheckinRecord): String? {
+            val fromProvince = record.provinceCode?.trim()?.takeIf(::isSixDigitAdcode)
+                ?.let { it.take(2) + "0000" }
+            if (fromProvince != null) return fromProvince
+            return record.adcode?.trim()?.takeIf(::isSixDigitAdcode)
+                ?.let { it.take(2) + "0000" }
+        }
 
         internal fun resolveAdcodeFromInput(
             rawInput: String,
