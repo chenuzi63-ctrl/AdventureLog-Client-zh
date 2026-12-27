@@ -2,27 +2,37 @@ package com.desarrollodroide.adventurelog.feature.home.ui.screen
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.desarrollodroide.adventurelog.core.data.LocalLocationRepository
+import com.desarrollodroide.adventurelog.core.data.local.LocalAmapConfigRepository
 import com.desarrollodroide.adventurelog.core.data.local.LocalHomeDashboardRepository
+import com.desarrollodroide.adventurelog.core.data.local.LocalWeatherRepository
 import com.desarrollodroide.adventurelog.feature.collections.ui.LocalTripsTab
 import com.desarrollodroide.adventurelog.feature.locations.local.LocalPlacesViewModel
 import com.desarrollodroide.adventurelog.feature.locations.ui.local.LocalPlacesTab
 import com.desarrollodroide.adventurelog.feature.settings.ui.screen.LocalSettingsTab
 import com.desarrollodroide.adventurelog.feature.world.ui.screen.LocalFootprintsTab
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.flowOf
 import org.koin.compose.getKoin
 import org.koin.compose.koinInject
 import top.yukonga.miuix.kmp.basic.Card
@@ -114,10 +124,68 @@ private fun Page(title: String, content: @Composable ColumnScope.() -> Unit) {
 @Composable
 private fun HomeOverview(navigate: (LocalTab) -> Unit) {
     val repository = koinInject<LocalHomeDashboardRepository>()
+    val weatherRepository = koinInject<LocalWeatherRepository>()
+    val amapConfigRepository = koinInject<LocalAmapConfigRepository>()
+    val locationRepository = koinInject<LocalLocationRepository>()
+
     var attempt by remember { mutableIntStateOf(0) }
     val flow = remember(repository, attempt) { repository.observeDashboard().dashboardStates() }
     val state by key(attempt) { flow.collectAsStateWithLifecycle(DashboardState.Loading) }
+
+    val hasAmapKeyFlow = remember(amapConfigRepository) {
+        amapConfigRepository.observeHasKey().catch { emit(false) }
+    }
+    val hasAmapKey by hasAmapKeyFlow.collectAsStateWithLifecycle(initialValue = false)
+
+    var weatherRequest by remember { mutableStateOf(HomeWeatherRequest(triggerId = 0, forceRefresh = false)) }
+    val weatherFlow = remember(weatherRepository, locationRepository, weatherRequest) {
+        flowOf(weatherRequest).homeWeatherStates(
+            ioDispatcher = Dispatchers.IO,
+            resolveTarget = {
+                val candidates = locationRepository.search(limit = 50, offset = 0).map { location ->
+                    LocalWeatherCoordinateCandidate(
+                        name = location.name,
+                        latitude = location.latitude,
+                        longitude = location.longitude,
+                        adcode = location.adcode,
+                    )
+                }
+                resolveHomeWeatherTarget(candidates)
+            },
+            fetchCurrent = { target, forceRefresh ->
+                weatherRepository.getCurrentWeather(
+                    latitude = target.latitude,
+                    longitude = target.longitude,
+                    adcode = target.adcode,
+                    forceRefresh = forceRefresh,
+                )
+            },
+            fetchForecast = { target, forceRefresh ->
+                weatherRepository.getForecast(
+                    latitude = target.latitude,
+                    longitude = target.longitude,
+                    adcode = target.adcode,
+                    forceRefresh = forceRefresh,
+                )
+            },
+        )
+    }
+    val weatherState by key(weatherRequest) {
+        weatherFlow.collectAsStateWithLifecycle(HomeWeatherState.Loading)
+    }
+
     Page(LocalTab.Home.title) {
+        HomeWeatherCard(
+            state = weatherState,
+            showAmapEnhancePill = !hasAmapKey,
+            onRefresh = {
+                weatherRequest = HomeWeatherRequest(
+                    triggerId = weatherRequest.triggerId + 1,
+                    forceRefresh = true,
+                )
+            },
+            onOpenAmapSettings = { navigate(LocalTab.Settings) },
+        )
         when (val data = state) {
             DashboardState.Loading -> CircularProgressIndicator()
             DashboardState.Failed -> {
@@ -137,6 +205,164 @@ private fun HomeOverview(navigate: (LocalTab) -> Unit) {
                 RecentTrips(data, navigate)
             }
         }
+    }
+}
+
+@Composable
+private fun HomeWeatherCard(
+    state: HomeWeatherState,
+    showAmapEnhancePill: Boolean,
+    onRefresh: () -> Unit,
+    onOpenAmapSettings: () -> Unit,
+) {
+    val colors = MiuixTheme.colorScheme
+    Card(modifier = Modifier.fillMaxWidth(), insideMargin = PaddingValues(16.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                val headerText = when (state) {
+                    HomeWeatherState.Loading -> "实时天气"
+                    is HomeWeatherState.Content -> formatWeatherLocationHeader(state.target, state.current.city)
+                    is HomeWeatherState.Offline -> formatWeatherLocationHeader(state.target)
+                }
+                Text(
+                    text = headerText,
+                    color = colors.onSurfaceVariantSummary,
+                    fontSize = 13.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f).padding(end = 8.dp),
+                )
+                if (showAmapEnhancePill) {
+                    AmapEnhancePill(onClick = onOpenAmapSettings)
+                }
+            }
+
+            when (state) {
+                HomeWeatherState.Loading -> {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        CircularProgressIndicator()
+                        Text("正在获取实时天气…", color = colors.onSurfaceVariantSummary, fontSize = 14.sp)
+                    }
+                }
+
+                is HomeWeatherState.Offline -> {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable(role = Role.Button, onClick = onRefresh)
+                            .padding(vertical = 6.dp),
+                    ) {
+                        Text(
+                            text = OFFLINE_WEATHER_MESSAGE,
+                            color = colors.onSurfaceVariantSummary,
+                            fontSize = 14.sp,
+                        )
+                    }
+                }
+
+                is HomeWeatherState.Content -> {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.Bottom,
+                        ) {
+                            Text(
+                                text = formatTemperatureC(state.current.temperatureC),
+                                fontSize = 30.sp,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(
+                                    text = state.current.conditionText,
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.Medium,
+                                )
+                                val detailParts = buildList {
+                                    state.current.humidityPercent?.let { add("湿度 $it%") }
+                                    state.current.windDirection?.takeIf { it.isNotBlank() }?.let { add("${it}风") }
+                                }
+                                if (detailParts.isNotEmpty()) {
+                                    Text(
+                                        text = detailParts.joinToString(" · "),
+                                        color = colors.onSurfaceVariantSummary,
+                                        fontSize = 12.sp,
+                                    )
+                                }
+                            }
+                        }
+                        TextButton(text = "刷新", onClick = onRefresh)
+                    }
+
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(colors.onSurfaceVariantSummary.copy(alpha = 0.12f))
+                                .padding(horizontal = 8.dp, vertical = 3.dp),
+                        ) {
+                            Text(
+                                text = weatherSourceLabel(state.current.source),
+                                color = colors.onSurfaceVariantSummary,
+                                fontSize = 11.sp,
+                            )
+                        }
+                    }
+
+                    if (state.forecastDays.isNotEmpty()) {
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            state.forecastDays.forEach { day ->
+                                Text(
+                                    text = formatForecastDaySummary(day),
+                                    color = colors.onSurfaceVariantSummary,
+                                    fontSize = 12.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AmapEnhancePill(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = MiuixTheme.colorScheme
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(999.dp))
+            .background(colors.primary.copy(alpha = 0.12f))
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 4.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = "高德增强",
+            color = colors.primary,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Medium,
+            maxLines = 1,
+        )
     }
 }
 
