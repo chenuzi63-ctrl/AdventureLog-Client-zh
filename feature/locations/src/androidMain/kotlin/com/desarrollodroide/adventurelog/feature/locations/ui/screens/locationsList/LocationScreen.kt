@@ -23,6 +23,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -63,7 +65,7 @@ import com.desarrollodroide.adventurelog.feature.locations.viewmodel.LocationsVi
 import com.desarrollodroide.adventurelog.feature.locations.viewmodel.LocationsViewModel.CategoriesState
 import com.desarrollodroide.adventurelog.feature.ui.components.ContentColumn
 import com.desarrollodroide.adventurelog.feature.ui.components.FloatingBottomBarSnackbarHost
-import com.desarrollodroide.adventurelog.feature.ui.components.PrivateLocationShareDialog
+import com.adventurelog.china.ui.share.rememberLocalShareCardLauncher
 import com.desarrollodroide.adventurelog.feature.ui.components.rememberShellAction
 import com.desarrollodroide.adventurelog.feature.ui.icons.ChinaIcons
 import org.koin.compose.viewmodel.koinViewModel
@@ -117,11 +119,16 @@ fun LocationListScreen(
     val categoryOperationState by viewModel.categoryOperationState.collectAsStateWithLifecycle()
 
     var locationToManageCollections by remember { mutableStateOf<Location?>(null) }
-    var privateShareTarget by remember { mutableStateOf<Location?>(null) }
     var showSort by remember { mutableStateOf(false) }
     var showCategories by remember { mutableStateOf(false) }
     var showManageCategories by remember { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
+    val shareScope = rememberCoroutineScope()
+    val shareCardLauncher = rememberLocalShareCardLauncher(
+        onMessage = { message ->
+            shareScope.launch { snackbarHostState.showSnackbar(message) }
+        },
+    )
     val actionMessage by viewModel.actionMessage.collectAsStateWithLifecycle()
     val libraryCounts by viewModel.libraryCounts.collectAsStateWithLifecycle()
 
@@ -228,13 +235,7 @@ fun LocationListScreen(
             onEditAdventure = onEditAdventure,
             onAddPhoto = onAddPhoto,
             onDuplicateAdventure = viewModel::duplicateLocation,
-            onShareAdventure = { adventure ->
-                if (adventure.isPublic) {
-                    viewModel.shareLocation(adventure)
-                } else {
-                    privateShareTarget = adventure
-                }
-            },
+            onShareAdventure = { adventure -> shareCardLauncher.shareLocation(adventure) },
             onDeleteAdventure = { adventure ->
                 viewModel.deleteAdventure(adventure.id)
             },
@@ -323,20 +324,6 @@ fun LocationListScreen(
                     onDismiss = { locationToManageCollections = null },
                 )
 
-                PrivateLocationShareDialog(
-                    show = privateShareTarget != null,
-                    onShareWithoutQr = {
-                        val target = privateShareTarget
-                        privateShareTarget = null
-                        target?.let { viewModel.shareLocation(it, includeQr = false) }
-                    },
-                    onShareWithQr = {
-                        val target = privateShareTarget
-                        privateShareTarget = null
-                        target?.let { viewModel.shareLocation(it, includeQr = true) }
-                    },
-                    onDismiss = { privateShareTarget = null },
-                )
             },
             modifier = modifier,
         )

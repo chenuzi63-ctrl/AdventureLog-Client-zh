@@ -7,19 +7,14 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.v2.runComposeUiTest
+import androidx.compose.ui.test.performClick
+import org.junit.Assert.assertEquals
 import coil3.ImageLoader
 import com.desarrollodroide.adventurelog.core.model.UltraSlimCollection
 import com.desarrollodroide.adventurelog.feature.collections.ui.components.CollectionActionsSheet
 import com.desarrollodroide.adventurelog.feature.ui.di.LocalImageLoader
 import org.junit.Test
 
-/**
- * What someone a collection is shared with is offered.
- *
- * Measured with two accounts: the guest was given the owner's whole menu, and the server refused
- * every owner-only entry - a 404 on the collection, a 403 deleting the owner's place - with messages
- * telling them to try again. Each case has its pair, so hiding everything from everyone fails too.
- */
 class GuestActionsTest {
 
     @Composable
@@ -35,33 +30,34 @@ class GuestActionsTest {
     )
 
     @Composable
-    private fun CollectionSheet(isOwner: Boolean) = CollectionActionsSheet(
-        collection = trip, busyLabel = null, isOwner = isOwner,
-        onDismiss = {}, onOpen = {}, onEdit = {}, onShare = {}, onShareWithPeople = {}, onArchive = {},
-        onDownloadPdf = {}, onExportZip = {}, onDuplicate = {}, onDelete = {}
+    private fun CollectionSheet(isOwner: Boolean, action: (String) -> Unit) = CollectionActionsSheet(
+        collection = trip, busyLabel = null, isOwner = isOwner, onDismiss = {},
+        onOpen = { action("打开行程") }, onEdit = { action("编辑行程") },
+        onShare = { action("分享卡片") }, onArchive = { action("归档") },
+        onExportZip = { action("导出 ZIP") }, onDuplicate = { action("复制") },
+        onDelete = { action("删除") },
     )
 
     @OptIn(ExperimentalTestApi::class)
     @Test
-    fun aGuestIsNotOfferedWhatOnlyTheOwnerOfACollectionMayDo() = runComposeUiTest {
-        setContent { WithAppLocals { CollectionSheet(isOwner = false) } }
-
-        onNodeWithText("Open collection").assertIsDisplayed()
-        onNodeWithText("Share externally").assertIsDisplayed()
-        onNodeWithText("Download PDF").assertIsDisplayed()
-        listOf("Edit collection", "Share with people", "Duplicate", "Export ZIP", "Archive", "Delete")
-            .forEach { onNodeWithText(it).assertDoesNotExist() }
-        onNodeWithText("Shared with you. Only its owner can change, share or delete it.").assertIsDisplayed()
+    fun guestCanOpenAndShareCardOnly() = runComposeUiTest {
+        val actions = mutableListOf<String>()
+        setContent { WithAppLocals { CollectionSheet(false) { actions.add(it) } } }
+        listOf("编辑行程", "复制", "导出 ZIP", "归档", "删除").forEach {
+            onNodeWithText(it).assertDoesNotExist()
+        }
+        onNodeWithText("打开行程").assertIsDisplayed().performClick()
+        onNodeWithText("分享卡片").assertIsDisplayed().performClick()
+        runOnIdle { assertEquals(listOf("打开行程", "分享卡片"), actions) }
     }
 
     @OptIn(ExperimentalTestApi::class)
     @Test
-    fun theOwnerOfACollectionStillHasEverything() = runComposeUiTest {
-        setContent { WithAppLocals { CollectionSheet(isOwner = true) } }
-
-        listOf("Open collection", "Edit collection", "Share with people", "Share externally", "Duplicate", "Download PDF")
-            .forEach { onNodeWithText(it).assertExists() }
-        onNodeWithText("Shared with you. Only its owner can change, share or delete it.").assertDoesNotExist()
+    fun ownerActionsDispatchToMatchingCallbacks() = runComposeUiTest {
+        val actions = mutableListOf<String>()
+        setContent { WithAppLocals { CollectionSheet(true) { actions.add(it) } } }
+        val labels = listOf("打开行程", "编辑行程", "分享卡片", "复制", "导出 ZIP", "归档", "删除")
+        labels.forEach { onNodeWithText(it).performClick() }
+        runOnIdle { assertEquals(labels, actions) }
     }
-
 }

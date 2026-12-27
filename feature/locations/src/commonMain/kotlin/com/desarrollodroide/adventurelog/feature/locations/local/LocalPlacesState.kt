@@ -1,0 +1,389 @@
+package com.desarrollodroide.adventurelog.feature.locations.local
+
+import com.desarrollodroide.adventurelog.core.model.Category
+import com.desarrollodroide.adventurelog.core.model.ContentImage
+import com.desarrollodroide.adventurelog.core.model.Location
+import com.desarrollodroide.adventurelog.core.model.UserDetails
+import com.desarrollodroide.adventurelog.core.model.Visit
+
+enum class LocalVisitedFilter(val label: String) {
+    ALL("全部"),
+    VISITED("已到访"),
+    UNVISITED("未到访"),
+}
+
+data class LocalCategoryRecord(
+    val id: String,
+    val name: String,
+    val displayName: String,
+    val icon: String,
+    val isBuiltin: Boolean = false,
+)
+
+data class LocalVisitRecord(
+    val id: String,
+    val locationId: String,
+    val startDateMillis: Long? = null,
+    val endDateMillis: Long? = null,
+    val timezone: String? = null,
+    val notes: String? = null,
+    val createdAt: Long = 0L,
+    val updatedAt: Long = 0L,
+)
+
+data class LocalMediaRecord(
+    val id: String,
+    val ownerType: String,
+    val ownerId: String,
+    val mediaType: String,
+    val relPath: String,
+    val resolvedUri: String? = null,
+    val mimeType: String? = null,
+    val sizeBytes: Long = 0L,
+    val isPrimary: Boolean = false,
+    val sortOrder: Int = 0,
+    val createdAt: Long = 0L,
+)
+
+data class LocalPlaceRecord(
+    val id: String,
+    val name: String,
+    val description: String? = null,
+    val categoryId: String? = null,
+    val latitude: Double? = null,
+    val longitude: Double? = null,
+    val address: String? = null,
+    val countryCode: String? = null,
+    val regionCode: String? = null,
+    val adcode: String? = null,
+    val rating: Double? = null,
+    val isVisited: Boolean = false,
+    val isFavorite: Boolean = false,
+    val createdAt: Long = 0L,
+    val updatedAt: Long = 0L,
+)
+
+data class LocalPlaceDetail(
+    val place: LocalPlaceRecord,
+    val category: LocalCategoryRecord? = null,
+    val visits: List<LocalVisitRecord> = emptyList(),
+    val media: List<LocalMediaRecord> = emptyList(),
+)
+
+data class LocalPlaceFilter(
+    val keyword: String = "",
+    val categoryId: String? = null,
+    val visitedFilter: LocalVisitedFilter = LocalVisitedFilter.ALL,
+    val favoritesOnly: Boolean = false,
+) {
+    val isActive: Boolean
+        get() = keyword.isNotBlank() ||
+            categoryId != null ||
+            visitedFilter != LocalVisitedFilter.ALL ||
+            favoritesOnly
+}
+
+data class LocalPlaceEditorDraft(
+    val id: String? = null,
+    val name: String = "",
+    val categoryId: String? = null,
+    val address: String = "",
+    val latitudeText: String = "",
+    val longitudeText: String = "",
+    val ratingText: String = "",
+    val description: String = "",
+    val isVisited: Boolean = false,
+    val isFavorite: Boolean = false,
+)
+
+data class ValidatedPlaceInput(
+    val id: String?,
+    val name: String,
+    val categoryId: String?,
+    val address: String?,
+    val latitude: Double?,
+    val longitude: Double?,
+    val rating: Double?,
+    val description: String?,
+    val isVisited: Boolean,
+    val isFavorite: Boolean,
+)
+
+data class LocalPlaceDraftValidation(
+    val nameError: String? = null,
+    val latitudeError: String? = null,
+    val longitudeError: String? = null,
+    val ratingError: String? = null,
+    val input: ValidatedPlaceInput? = null,
+) {
+    val isValid: Boolean
+        get() = input != null &&
+            nameError == null &&
+            latitudeError == null &&
+            longitudeError == null &&
+            ratingError == null
+}
+
+data class LocalPlacesUiState(
+    val places: List<LocalPlaceRecord> = emptyList(),
+    val categories: List<LocalCategoryRecord> = emptyList(),
+    val filter: LocalPlaceFilter = LocalPlaceFilter(),
+    val coverUris: Map<String, String> = emptyMap(),
+    val selectedDetail: LocalPlaceDetail? = null,
+    val isLoading: Boolean = false,
+    val errorMessage: String? = null,
+    val statusMessage: String? = null,
+) {
+    val filteredPlaces: List<LocalPlaceRecord>
+        get() = filterLocalPlaces(places, filter)
+
+    val visitedCount: Int
+        get() = places.count { it.isVisited }
+
+    val favoriteCount: Int
+        get() = places.count { it.isFavorite }
+
+    fun categoryById(id: String?): LocalCategoryRecord? =
+        if (id == null) null else categories.firstOrNull { it.id == id }
+}
+
+fun filterLocalPlaces(
+    places: List<LocalPlaceRecord>,
+    filter: LocalPlaceFilter,
+): List<LocalPlaceRecord> {
+    val term = filter.keyword.trim().lowercase()
+    return places
+        .asSequence()
+        .filter { place ->
+            val categoryMatch = filter.categoryId == null || place.categoryId == filter.categoryId
+            val visitedMatch = when (filter.visitedFilter) {
+                LocalVisitedFilter.ALL -> true
+                LocalVisitedFilter.VISITED -> place.isVisited
+                LocalVisitedFilter.UNVISITED -> !place.isVisited
+            }
+            val favoriteMatch = !filter.favoritesOnly || place.isFavorite
+            val keywordMatch = term.isEmpty() ||
+                place.name.lowercase().contains(term) ||
+                (place.description?.lowercase()?.contains(term) == true) ||
+                (place.address?.lowercase()?.contains(term) == true)
+            categoryMatch && visitedMatch && favoriteMatch && keywordMatch
+        }
+        .sortedWith(
+            compareByDescending<LocalPlaceRecord> { it.updatedAt }
+                .thenBy { it.id },
+        )
+        .toList()
+}
+
+fun LocalPlaceRecord.toEditorDraft(): LocalPlaceEditorDraft = LocalPlaceEditorDraft(
+    id = id,
+    name = name,
+    categoryId = categoryId,
+    address = address.orEmpty(),
+    latitudeText = latitude?.toString().orEmpty(),
+    longitudeText = longitude?.toString().orEmpty(),
+    ratingText = rating?.toString().orEmpty(),
+    description = description.orEmpty(),
+    isVisited = isVisited,
+    isFavorite = isFavorite,
+)
+
+fun LocalPlaceEditorDraft.validate(): LocalPlaceDraftValidation {
+    val cleanName = name.trim()
+    val nameError = if (cleanName.isEmpty()) "请输入地点名称" else null
+
+    val latTrimmed = latitudeText.trim()
+    val parsedLat = if (latTrimmed.isEmpty()) null else latTrimmed.toDoubleOrNull()
+    val latError = when {
+        latTrimmed.isNotEmpty() && parsedLat == null -> "纬度格式无效"
+        parsedLat != null && (parsedLat < -90.0 || parsedLat > 90.0) -> "纬度需在 -90 到 90 之间"
+        else -> null
+    }
+
+    val lonTrimmed = longitudeText.trim()
+    val parsedLon = if (lonTrimmed.isEmpty()) null else lonTrimmed.toDoubleOrNull()
+    val lonError = when {
+        lonTrimmed.isNotEmpty() && parsedLon == null -> "经度格式无效"
+        parsedLon != null && (parsedLon < -180.0 || parsedLon > 180.0) -> "经度需在 -180 到 180 之间"
+        else -> null
+    }
+
+    val ratingTrimmed = ratingText.trim()
+    val parsedRating = if (ratingTrimmed.isEmpty()) null else ratingTrimmed.toDoubleOrNull()
+    val ratingError = when {
+        ratingTrimmed.isNotEmpty() && parsedRating == null -> "评分格式无效"
+        parsedRating != null && (parsedRating < 0.0 || parsedRating > 5.0) -> "评分需在 0 到 5 之间"
+        else -> null
+    }
+
+    if (nameError != null || latError != null || lonError != null || ratingError != null) {
+        return LocalPlaceDraftValidation(
+            nameError = nameError,
+            latitudeError = latError,
+            longitudeError = lonError,
+            ratingError = ratingError,
+            input = null,
+        )
+    }
+
+    return LocalPlaceDraftValidation(
+        input = ValidatedPlaceInput(
+            id = id,
+            name = cleanName,
+            categoryId = categoryId?.trim()?.takeIf { it.isNotEmpty() },
+            address = address.trim().takeIf { it.isNotEmpty() },
+            latitude = parsedLat,
+            longitude = parsedLon,
+            rating = parsedRating,
+            description = description.trim().takeIf { it.isNotEmpty() },
+            isVisited = isVisited,
+            isFavorite = isFavorite,
+        ),
+    )
+}
+
+fun applyPlaceUpsert(
+    current: List<LocalPlaceRecord>,
+    saved: LocalPlaceRecord,
+): List<LocalPlaceRecord> {
+    val remaining = current.filterNot { it.id == saved.id }
+    return (remaining + saved).sortedWith(
+        compareByDescending<LocalPlaceRecord> { it.updatedAt }.thenBy { it.id },
+    )
+}
+
+fun applyPlaceDelete(
+    current: List<LocalPlaceRecord>,
+    locationId: String,
+): List<LocalPlaceRecord> = current.filterNot { it.id == locationId }
+
+fun applyFavoriteToggle(
+    current: List<LocalPlaceRecord>,
+    locationId: String,
+    now: Long,
+): List<LocalPlaceRecord> = current.map { place ->
+    if (place.id == locationId) place.copy(isFavorite = !place.isFavorite, updatedAt = now) else place
+}
+
+fun applyVisitedToggle(
+    current: List<LocalPlaceRecord>,
+    locationId: String,
+    now: Long,
+): List<LocalPlaceRecord> = current.map { place ->
+    if (place.id == locationId) place.copy(isVisited = !place.isVisited, updatedAt = now) else place
+}
+
+private val LocalSharePlaceholderUser = UserDetails(
+    uuid = "local-offline-user",
+    username = "local",
+    dateJoined = "2026-01-01T00:00:00Z",
+)
+
+fun LocalPlaceRecord.toShareableLocation(
+    category: LocalCategoryRecord? = null,
+    visits: List<LocalVisitRecord> = emptyList(),
+    coverImageUri: String? = null,
+): Location {
+    val images = coverImageUri?.trim()?.takeIf { it.isNotEmpty() }?.let { uri ->
+        listOf(
+            ContentImage(
+                id = "local-cover-$id",
+                image = uri,
+                isPrimary = true,
+                user = LocalSharePlaceholderUser.uuid,
+            ),
+        )
+    }.orEmpty()
+
+    val mappedVisits = visits.map { visit ->
+        Visit(
+            id = visit.id,
+            location = visit.locationId,
+            startDate = visit.startDateMillis?.let(::formatEpochMillisAsIsoDate),
+            endDate = visit.endDateMillis?.let(::formatEpochMillisAsIsoDate),
+            timezone = visit.timezone,
+            notes = visit.notes,
+            createdAt = formatEpochMillisAsIsoDate(visit.createdAt),
+            updatedAt = formatEpochMillisAsIsoDate(visit.updatedAt),
+        )
+    }
+
+    return Location(
+        id = id,
+        name = name,
+        description = description,
+        rating = rating,
+        location = address,
+        createdAt = formatEpochMillisAsIsoDate(createdAt),
+        updatedAt = formatEpochMillisAsIsoDate(updatedAt),
+        images = images,
+        longitude = longitude?.toString(),
+        latitude = latitude?.toString(),
+        visits = mappedVisits,
+        isVisited = isVisited,
+        category = category?.let {
+            Category(
+                id = it.id,
+                name = it.name,
+                displayName = it.displayName,
+                icon = it.icon,
+                numAdventures = "0",
+            )
+        },
+        user = LocalSharePlaceholderUser,
+    )
+}
+
+fun LocalPlaceDetail.toShareableLocation(): Location {
+    val primaryCover = media.firstOrNull { it.isPrimary }?.resolvedUri
+        ?: media.firstOrNull()?.resolvedUri
+    return place.toShareableLocation(
+        category = category,
+        visits = visits,
+        coverImageUri = primaryCover,
+    )
+}
+
+private const val MILLIS_PER_DAY = 86_400_000L
+
+/** Pure UTC epoch millis to YYYY-MM-DD (Howard Hinnant civil-from-days). */
+fun formatEpochMillisAsIsoDate(epochMillis: Long): String {
+    if (epochMillis <= 0L) return "1970-01-01"
+    val z = (epochMillis / MILLIS_PER_DAY) + 719_468L
+    val era = (if (z >= 0) z else z - 146_096L) / 146_097L
+    val doe = z - era * 146_097L
+    val yoe = (doe - doe / 1_460L + doe / 36_524L - doe / 146_096L) / 365L
+    val y = yoe + era * 400L
+    val doy = doe - (365L * yoe + yoe / 4L - yoe / 100L)
+    val mp = (5L * doy + 2L) / 153L
+    val d = doy - (153L * mp + 2L) / 5L + 1L
+    val m = mp + (if (mp < 10L) 3L else -9L)
+    val year = y + (if (m <= 2L) 1L else 0L)
+    val yearStr = year.toString().padStart(4, '0')
+    val monthStr = m.toString().padStart(2, '0')
+    val dayStr = d.toString().padStart(2, '0')
+    return "$yearStr-$monthStr-$dayStr"
+}
+
+/** Pure YYYY-MM-DD to UTC epoch millis (Howard Hinnant days-from-civil). */
+fun parseIsoDateToEpochMillis(isoDate: String): Long? {
+    val parts = isoDate.trim().split('-')
+    if (parts.size != 3) return null
+    val year = parts[0].toLongOrNull() ?: return null
+    val month = parts[1].toLongOrNull() ?: return null
+    val day = parts[2].toLongOrNull() ?: return null
+    if (year !in 1970L..2999L || month !in 1L..12L || day !in 1L..31L) return null
+    val maxDay = when (month.toInt()) {
+        2 -> if ((year % 4L == 0L && year % 100L != 0L) || year % 400L == 0L) 29L else 28L
+        4, 6, 9, 11 -> 30L
+        else -> 31L
+    }
+    if (day > maxDay) return null
+    val y = year - (if (month <= 2L) 1L else 0L)
+    val era = (if (y >= 0L) y else y - 399L) / 400L
+    val yoe = y - era * 400L
+    val doy = (153L * (month + (if (month > 2L) -3L else 9L)) + 2L) / 5L + day - 1L
+    val doe = yoe * 365L + yoe / 4L - yoe / 100L + doy
+    val days = era * 146_097L + doe - 719_468L
+    return days * MILLIS_PER_DAY
+}
