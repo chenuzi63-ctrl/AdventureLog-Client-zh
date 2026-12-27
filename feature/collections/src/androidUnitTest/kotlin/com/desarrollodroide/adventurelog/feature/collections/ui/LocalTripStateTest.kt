@@ -34,4 +34,31 @@ class LocalTripStateTest {
         assertEquals("0 / 0", emptyList<LocalChecklistItemRecord>().progressLabel())
         assertEquals("1 / 2", listOf(item, item.copy(id = "b", isChecked = true)).progressLabel())
     }
+
+    @Test fun tripCountsSubtitleAndSaveFilterSync() {
+        val activeTrip = LocalCollectionRecord("a", "杭州", isArchived = false, createdAt = 1, updatedAt = 2)
+        val archivedTrip = activeTrip.copy(id = "b", isArchived = true)
+        val counts = listOf(activeTrip, archivedTrip, activeTrip.copy(id = "c")).tripCounts()
+        assertEquals(2, counts.active)
+        assertEquals(1, counts.archived)
+        assertEquals("进行中 2 · 已归档 1", counts.subtitleLabel())
+        assertEquals(false, nextArchivedFilterAfterSave(activeTrip))
+        assertEquals(true, nextArchivedFilterAfterSave(archivedTrip))
+    }
+
+    @Test fun dateRangeValidationAndFormatting() {
+        assertNull(validateTripDateRange("", ""))
+        assertNull(validateTripDateRange("2026-05-01", ""))
+        assertNull(validateTripDateRange("", "2026-05-03"))
+        assertNull(validateTripDateRange("2026-05-01", "2026-05-03"))
+        assertEquals("结束日期不能早于开始日期", validateTripDateRange("2026-05-05", "2026-05-01"))
+        assertEquals("请检查开始日期格式", validateTripDateRange("2026-02-30", "2026-05-01"))
+        assertEquals("请检查结束日期格式", validateTripDateRange("2026-05-01", "bad-date"))
+
+        val start = "2026-05-01".tripDate()
+        val end = "2026-05-03".tripDate()
+        assertEquals("2026-05-01 至 2026-05-03", formatDateRangeLabel(start, end))
+        assertEquals("2026-05-01", formatDateRangeLabel(start, null))
+        assertNull(formatDateRangeLabel(null, null))
+    }
 }

@@ -2,29 +2,82 @@ package com.desarrollodroide.adventurelog.feature.collections.ui
 
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.runtime.*
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.adventurelog.china.ui.share.rememberLocalShareCardLauncher
 import com.desarrollodroide.adventurelog.core.data.LocalLocationRepository
-import com.desarrollodroide.adventurelog.core.data.local.*
+import com.desarrollodroide.adventurelog.core.data.local.LocalBudgetRecord
+import com.desarrollodroide.adventurelog.core.data.local.LocalChecklistItemRecord
+import com.desarrollodroide.adventurelog.core.data.local.LocalChecklistRecord
+import com.desarrollodroide.adventurelog.core.data.local.LocalCollectionRecord
+import com.desarrollodroide.adventurelog.core.data.local.LocalCollectionRepository
+import com.desarrollodroide.adventurelog.core.data.local.LocalExpenseRecord
+import com.desarrollodroide.adventurelog.core.data.local.LocalFinanceRepository
+import com.desarrollodroide.adventurelog.core.data.local.LocalItineraryItemRecord
+import com.desarrollodroide.adventurelog.core.data.local.LocalItineraryRepository
+import com.desarrollodroide.adventurelog.core.data.local.LocalLodgingRecord
+import com.desarrollodroide.adventurelog.core.data.local.LocalNoteRecord
+import com.desarrollodroide.adventurelog.core.data.local.LocalPlanningRepository
+import com.desarrollodroide.adventurelog.core.data.local.LocalTransportRecord
+import com.desarrollodroide.adventurelog.core.data.local.LocalTravelRepository
+import com.desarrollodroide.adventurelog.feature.collections.ui.components.CollectionsDateTimePickerField
+import com.desarrollodroide.adventurelog.feature.collections.ui.components.CollectionsFilterPill
+import com.desarrollodroide.adventurelog.feature.collections.ui.components.CollectionsIconBadge
+import com.desarrollodroide.adventurelog.feature.collections.ui.components.CollectionsLoadingBox
+import com.desarrollodroide.adventurelog.feature.ui.components.TopLevelBottomSheet
+import com.desarrollodroide.adventurelog.feature.ui.icons.ChinaIcons
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.koin.compose.koinInject
-import top.yukonga.miuix.kmp.basic.*
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.Checkbox
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.util.UUID
 
@@ -59,55 +112,248 @@ fun LocalTripsTab(modifier: Modifier = Modifier) {
     val records by remember(trips) { trips.observeCollections() }.collectAsState(initial = null)
     var archived by rememberSaveable { mutableStateOf(false) }
     var selected by rememberSaveable { mutableStateOf<String?>(null) }
-    var editing by rememberSaveable { mutableStateOf(false) }
+    var editorOpen by rememberSaveable { mutableStateOf(false) }
+    var editingTripId by rememberSaveable { mutableStateOf<String?>(null) }
+    var editorSession by rememberSaveable { mutableIntStateOf(0) }
+
+    val allTrips = records.orEmpty()
     val current = records?.find { it.id == selected }
+    val editingTarget = editingTripId?.let { id -> records?.find { it.id == id } }
+
     LaunchedEffect(records, selected) {
         if (records != null && selected != null && current == null) {
             selected = null
-            editing = false
         }
     }
+    LaunchedEffect(records, editingTripId, editorOpen) {
+        if (editorOpen && records != null && editingTripId != null && editingTarget == null) {
+            editorOpen = false
+            editingTripId = null
+        }
+    }
+
+    fun openCreateEditor() {
+        editingTripId = null
+        editorSession += 1
+        editorOpen = true
+    }
+
+    fun openEditEditor(trip: LocalCollectionRecord) {
+        editingTripId = trip.id
+        editorSession += 1
+        editorOpen = true
+    }
+
+    fun closeEditor() {
+        editorOpen = false
+        editingTripId = null
+    }
+
     fun share(trip: LocalCollectionRecord) = submit {
         launcher.shareTrip(trip.shareModel(trips.listLocations(trip.id).map { it.name }))
     }
-    BackHandler(editing || selected != null) {
-        if (editing) editing = false else selected = null
+
+    BackHandler(enabled = !editorOpen && selected != null) {
+        selected = null
     }
-    Box(modifier.fillMaxSize().imePadding().padding(horizontal = 16.dp)) {
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(MiuixTheme.colorScheme.surface),
+    ) {
         when {
-            records == null -> Text("正在读取行程…")
-            editing && (selected == null || current != null) -> TripEditor(current, { editing = false }) { record ->
-                submit {
-                    if (current == null) trips.createCollection(record) else check(trips.updateCollection(record))
-                    archived = record.isArchived
-                    editing = false
-                }
+            records == null -> {
+                CollectionsLoadingBox(
+                    message = "正在读取行程…",
+                    modifier = Modifier.fillMaxSize(),
+                )
             }
+
             current != null -> key(current.id) {
-                TripDetails(current, trips, submit, { selected = null }, { editing = true }, { share(current) })
+                TripDetails(
+                    trip = current,
+                    trips = trips,
+                    submit = submit,
+                    back = { selected = null },
+                    edit = { openEditEditor(current) },
+                    share = { share(current) },
+                )
             }
+
             else -> {
-                val visible = records.orEmpty().visibleTrips(archived)
-                LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(vertical = 16.dp)) {
-                    item {
-                        Heading("我的行程")
-                        Actions {
-                            Action("进行中", !archived) { archived = false }
-                            Action("已归档", archived) { archived = true }
-                            Action("新建行程") { editing = true }
-                        }
-                    }
-                    if (visible.isEmpty()) item { Text(if (archived) "暂无已归档行程" else "新建行程，开始安排下一站。") }
-                    items(visible, key = { it.id }) { trip ->
-                        Panel {
-                            TripTitle(trip)
-                            Actions {
-                                Action("查看详情", true) { selected = trip.id }
-                                Action("分享卡片") { share(trip) }
-                            }
-                        }
-                    }
+                LocalTripsListView(
+                    allTrips = allTrips,
+                    archived = archived,
+                    onSelectArchived = { archived = it },
+                    onCreateTrip = ::openCreateEditor,
+                    onOpenDetail = { selected = it.id },
+                    onShareTrip = ::share,
+                )
+            }
+        }
+    }
+
+    TripEditorSheet(
+        show = editorOpen,
+        sessionKey = editorSession,
+        trip = editingTarget,
+        saving = busy,
+        onDismiss = ::closeEditor,
+        onSave = { record ->
+            submit {
+                if (editingTarget == null) {
+                    trips.createCollection(record)
+                } else {
+                    check(trips.updateCollection(record))
                 }
+                archived = nextArchivedFilterAfterSave(record)
+                closeEditor()
+            }
+        },
+    )
+}
+
+@Composable
+private fun LocalTripsListView(
+    allTrips: List<LocalCollectionRecord>,
+    archived: Boolean,
+    onSelectArchived: (Boolean) -> Unit,
+    onCreateTrip: () -> Unit,
+    onOpenDetail: (LocalCollectionRecord) -> Unit,
+    onShareTrip: (LocalCollectionRecord) -> Unit,
+) {
+    val colors = MiuixTheme.colorScheme
+    val counts = remember(allTrips) { allTrips.tripCounts() }
+    val visible = remember(allTrips, archived) { allTrips.visibleTrips(archived) }
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 16.dp, top = 14.dp, end = 16.dp, bottom = 96.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        item(key = "header") {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "行程",
+                        fontSize = 28.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = colors.onSurface,
+                    )
+                    Text(
+                        text = counts.subtitleLabel(),
+                        fontSize = 13.sp,
+                        color = colors.onSurfaceVariantSummary,
+                    )
+                }
+                TextButton(
+                    text = "新建行程",
+                    onClick = onCreateTrip,
+                    minHeight = 40.dp,
+                    insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                    colors = ButtonDefaults.textButtonColorsPrimary(),
+                )
+            }
+        }
+
+        item(key = "filters") {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                CollectionsFilterPill(
+                    label = "进行中 (${counts.active})",
+                    selected = !archived,
+                    onClick = { onSelectArchived(false) },
+                )
+                CollectionsFilterPill(
+                    label = "已归档 (${counts.archived})",
+                    selected = archived,
+                    onClick = { onSelectArchived(true) },
+                )
+            }
+        }
+
+        if (visible.isEmpty()) {
+            item(key = "empty") {
+                TripEmptyStateCard(
+                    archived = archived,
+                    onCreateTrip = onCreateTrip,
+                )
+            }
+        }
+
+        items(visible, key = { it.id }) { trip ->
+            Panel {
+                TripTitle(trip)
+                Actions {
+                    Action("查看详情", true) { onOpenDetail(trip) }
+                    Action("分享卡片") { onShareTrip(trip) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TripEmptyStateCard(
+    archived: Boolean,
+    onCreateTrip: () -> Unit,
+) {
+    val colors = MiuixTheme.colorScheme
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 8.dp),
+        cornerRadius = 18.dp,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp, vertical = 32.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            CollectionsIconBadge(
+                icon = if (archived) ChinaIcons.FolderFill else ChinaIcons.Folder,
+                size = 56.dp,
+                iconSize = 28.dp,
+                cornerRadius = 16.dp,
+            )
+            Text(
+                text = if (archived) "暂无已归档行程" else "还没有进行中的行程",
+                style = MiuixTheme.textStyles.title4,
+                fontWeight = FontWeight.SemiBold,
+                color = colors.onSurface,
+                textAlign = TextAlign.Center,
+            )
+            Text(
+                text = if (archived) {
+                    "已完成的行程归档后会收纳在这里，随时可以回看或取消归档。"
+                } else {
+                    "把目的地、日程安排、住宿交通和预算整理在一起，离线也能安心规划下一站。"
+                },
+                style = MiuixTheme.textStyles.body2,
+                color = colors.onSurfaceVariantSummary,
+                textAlign = TextAlign.Center,
+            )
+            if (!archived) {
+                Spacer(Modifier.height(4.dp))
+                TextButton(
+                    text = "新建第一个行程",
+                    onClick = onCreateTrip,
+                    minHeight = 44.dp,
+                    insideMargin = PaddingValues(horizontal = 20.dp, vertical = 10.dp),
+                    colors = ButtonDefaults.textButtonColorsPrimary(),
+                )
             }
         }
     }
@@ -115,35 +361,161 @@ fun LocalTripsTab(modifier: Modifier = Modifier) {
 
 @Composable
 private fun TripTitle(trip: LocalCollectionRecord) {
+    val colors = MiuixTheme.colorScheme
     Heading(trip.name)
-    val dates = listOfNotNull(trip.startDate?.dateLabel(), trip.endDate?.dateLabel()).joinToString(" 至 ")
-    if (dates.isNotEmpty()) Text(dates)
-    trip.description?.takeIf { it.isNotBlank() }?.let { Text(it) }
+    val dates = formatDateRangeLabel(trip.startDate, trip.endDate)
+    if (dates != null) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Icon(
+                imageVector = ChinaIcons.Calendar,
+                contentDescription = null,
+                tint = colors.primary,
+                modifier = Modifier.size(15.dp),
+            )
+            Text(
+                text = dates,
+                style = MiuixTheme.textStyles.footnote1,
+                color = colors.onSurfaceVariantSummary,
+            )
+        }
+    }
+    trip.description?.takeIf { it.isNotBlank() }?.let {
+        Text(
+            text = it,
+            style = MiuixTheme.textStyles.body2,
+            color = colors.onSurfaceVariantSummary,
+            maxLines = 3,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
 }
 
+/**
+ * 独立顶层底部弹窗承载新建/编辑行程表单（`TopLevelBottomSheet` 独立 Dialog 窗口），
+ * 彻底隔离主壳底部五项导航栏，避免系统输入法弹起时将底栏顶在半空中。
+ */
 @Composable
-private fun TripEditor(trip: LocalCollectionRecord?, cancel: () -> Unit, save: (LocalCollectionRecord) -> Unit) {
-    var name by rememberSaveable { mutableStateOf(trip?.name.orEmpty()) }
-    var note by rememberSaveable { mutableStateOf(trip?.description.orEmpty()) }
-    var start by rememberSaveable { mutableStateOf(trip?.startDate?.dateLabel().orEmpty()) }
-    var end by rememberSaveable { mutableStateOf(trip?.endDate?.dateLabel().orEmpty()) }
-    val first = start.tripDate()
-    val last = end.tripDate()
-    val invalid = (start.isNotBlank() && first == null) || (end.isNotBlank() && last == null) ||
-        (first != null && last != null && first > last)
-    Column(Modifier.verticalScroll(rememberScrollState()).padding(vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Heading(if (trip == null) "新建行程" else "编辑行程")
-        Field("行程名称", name) { name = it }
-        Field("简介（选填）", note) { note = it }
-        Field("出发日期（选填，YYYY-MM-DD）", start) { start = it }
-        Field("结束日期（选填，YYYY-MM-DD）", end) { end = it }
-        if (invalid) Text("请检查日期格式和先后顺序", color = MiuixTheme.colorScheme.error)
-        Actions {
-            Action("取消", click = cancel)
-            TextButton(text = "保存", enabled = name.isNotBlank() && !invalid, onClick = {
-                val base = trip ?: LocalCollectionRecord(newId(), name.trim(), createdAt = now(), updatedAt = now())
-                save(base.copy(name = name.trim(), description = note.trim(), startDate = first, endDate = last, updatedAt = now()))
-            })
+private fun TripEditorSheet(
+    show: Boolean,
+    sessionKey: Int,
+    trip: LocalCollectionRecord?,
+    saving: Boolean,
+    onDismiss: () -> Unit,
+    onSave: (LocalCollectionRecord) -> Unit,
+) {
+    var name by rememberSaveable(sessionKey) { mutableStateOf(trip?.name.orEmpty()) }
+    var note by rememberSaveable(sessionKey) { mutableStateOf(trip?.description.orEmpty()) }
+    var start by rememberSaveable(sessionKey) { mutableStateOf(trip?.startDate?.dateLabel().orEmpty()) }
+    var end by rememberSaveable(sessionKey) { mutableStateOf(trip?.endDate?.dateLabel().orEmpty()) }
+
+    LaunchedEffect(show, sessionKey, trip?.id) {
+        if (show) {
+            name = trip?.name.orEmpty()
+            note = trip?.description.orEmpty()
+            start = trip?.startDate?.dateLabel().orEmpty()
+            end = trip?.endDate?.dateLabel().orEmpty()
+        }
+    }
+
+    val dateError = validateTripDateRange(start, end)
+    val canSave = name.isNotBlank() && dateError == null && !saving
+
+    TopLevelBottomSheet(
+        show = show,
+        title = if (trip == null) "新建行程" else "编辑行程",
+        onDismissRequest = onDismiss,
+        startAction = {
+            IconButton(onClick = onDismiss) {
+                Icon(
+                    imageVector = ChinaIcons.Close,
+                    contentDescription = "关闭",
+                    tint = MiuixTheme.colorScheme.onSurface,
+                    modifier = Modifier.size(22.dp),
+                )
+            }
+        },
+        insideMargin = DpSize(16.dp, 0.dp),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(max = 560.dp)
+                .verticalScroll(rememberScrollState())
+                .padding(top = 4.dp, bottom = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Field("行程名称", name) { name = it }
+            TextField(
+                value = note,
+                onValueChange = { note = it },
+                label = "简介（选填）",
+                minLines = 2,
+                maxLines = 4,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            CollectionsDateTimePickerField(
+                label = "出发日期（选填）",
+                value = start,
+                onValueChange = { start = it },
+                latest = end.takeIf { it.isNotBlank() },
+            )
+            CollectionsDateTimePickerField(
+                label = "结束日期（选填）",
+                value = end,
+                onValueChange = { end = it },
+                earliest = start.takeIf { it.isNotBlank() },
+            )
+            if (dateError != null) {
+                Text(
+                    text = dateError,
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = MiuixTheme.colorScheme.error,
+                )
+            }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                TextButton(
+                    text = "取消",
+                    onClick = onDismiss,
+                    modifier = Modifier.weight(1f),
+                    minHeight = 46.dp,
+                )
+                TextButton(
+                    text = if (saving) "保存中…" else "保存",
+                    enabled = canSave,
+                    onClick = {
+                        val first = start.takeIf { it.isNotBlank() }?.tripDate()
+                        val last = end.takeIf { it.isNotBlank() }?.tripDate()
+                        val timestamp = now()
+                        val base = trip ?: LocalCollectionRecord(
+                            id = newId(),
+                            name = name.trim(),
+                            isArchived = false,
+                            createdAt = timestamp,
+                            updatedAt = timestamp,
+                        )
+                        onSave(
+                            base.copy(
+                                name = name.trim(),
+                                description = note.trim(),
+                                startDate = first,
+                                endDate = last,
+                                updatedAt = timestamp,
+                            ),
+                        )
+                    },
+                    modifier = Modifier.weight(1.4f),
+                    minHeight = 46.dp,
+                    colors = ButtonDefaults.textButtonColorsPrimary(),
+                )
+            }
         }
     }
 }
@@ -154,12 +526,22 @@ private enum class Section(val label: String) {
 
 @Composable
 private fun TripDetails(
-    trip: LocalCollectionRecord, trips: LocalCollectionRepository, submit: Submit,
-    back: () -> Unit, edit: () -> Unit, share: () -> Unit,
+    trip: LocalCollectionRecord,
+    trips: LocalCollectionRepository,
+    submit: Submit,
+    back: () -> Unit,
+    edit: () -> Unit,
+    share: () -> Unit,
 ) {
     var section by rememberSaveable { mutableStateOf(Section.Places) }
     var confirming by remember { mutableStateOf(false) }
-    Column(Modifier.verticalScroll(rememberScrollState()).padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(
+        Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 96.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
         Actions {
             Action("返回", click = back)
             Action("编辑", click = edit)
@@ -183,7 +565,13 @@ private fun TripDetails(
             }
         }
         Actions {
-            Section.entries.forEach { tab -> Action(tab.label, tab == section) { section = tab } }
+            Section.entries.forEach { tab ->
+                CollectionsFilterPill(
+                    label = tab.label,
+                    selected = tab == section,
+                    onClick = { section = tab },
+                )
+            }
         }
         when (section) {
             Section.Places -> Places(trip.id, trips, submit)
@@ -248,13 +636,15 @@ private fun Days(trip: LocalCollectionRecord, submit: Submit) {
     val entries by remember { repo.observeItems(trip.id) }.collectAsState(emptyList())
     var date by rememberSaveable { mutableStateOf((trip.startDate ?: now()).dateLabel()) }
     Panel {
-        Field("日期 YYYY-MM-DD", date) { date = it }
-        val day = date.tripDate()
-        if (day == null) Text("请输入有效日期") else {
-            AddRow("日程内容", submit) { title ->
-                val order = entries.filter { it.dayDate == day }.maxOfOrNull { it.sortOrder } ?: -1L
-                repo.createItem(LocalItineraryItemRecord(newId(), trip.id, day, order + 1, "note", title = title))
-            }
+        CollectionsDateTimePickerField(
+            label = "日程日期（选填，留空归入未定日期）",
+            value = date,
+            onValueChange = { date = it },
+        )
+        val day = date.takeIf { it.isNotBlank() }?.tripDate()
+        AddRow("日程内容", submit) { title ->
+            val order = entries.filter { it.dayDate == day }.maxOfOrNull { it.sortOrder } ?: -1L
+            repo.createItem(LocalItineraryItemRecord(newId(), trip.id, day, order + 1, "note", title = title))
         }
     }
     entries.groupBy { it.dayDate }.forEach { (day, rows) ->
@@ -272,15 +662,116 @@ private fun Travel(id: String, submit: Submit) {
     val repo = koinInject<LocalTravelRepository>()
     val stays by remember { repo.observeLodging(id) }.collectAsState(emptyList())
     val rides by remember { repo.observeTransports(id) }.collectAsState(emptyList())
+
+    var stayName by rememberSaveable { mutableStateOf("") }
+    var stayCheckIn by rememberSaveable { mutableStateOf("") }
+    var stayCheckOut by rememberSaveable { mutableStateOf("") }
+    val stayDateError = validateTripDateRange(stayCheckIn, stayCheckOut)
+
+    var rideName by rememberSaveable { mutableStateOf("") }
+    var rideDepart by rememberSaveable { mutableStateOf("") }
+    var rideArrive by rememberSaveable { mutableStateOf("") }
+    val rideDateError = validateTripDateRange(rideDepart, rideArrive)
+
     Panel {
         Heading("住宿")
-        AddRow("住宿名称", submit) { repo.createLodging(LocalLodgingRecord(newId(), id, it, "hotel", createdAt = now())) }
-        stays.forEach { row -> RemoveRow(row.name) { submit { repo.deleteLodging(row.id) } } }
+        Field("住宿名称", stayName) { stayName = it }
+        CollectionsDateTimePickerField(
+            label = "入住日期（选填）",
+            value = stayCheckIn,
+            onValueChange = { stayCheckIn = it },
+            latest = stayCheckOut.takeIf { it.isNotBlank() },
+        )
+        CollectionsDateTimePickerField(
+            label = "退房日期（选填）",
+            value = stayCheckOut,
+            onValueChange = { stayCheckOut = it },
+            earliest = stayCheckIn.takeIf { it.isNotBlank() },
+        )
+        if (stayDateError != null) {
+            Text(stayDateError, style = MiuixTheme.textStyles.footnote1, color = MiuixTheme.colorScheme.error)
+        }
+        TextButton(
+            text = "添加住宿",
+            enabled = stayName.isNotBlank() && stayDateError == null,
+            onClick = {
+                val title = stayName.trim()
+                val checkInMillis = stayCheckIn.takeIf { it.isNotBlank() }?.tripDate()
+                val checkOutMillis = stayCheckOut.takeIf { it.isNotBlank() }?.tripDate()
+                submit {
+                    repo.createLodging(
+                        LocalLodgingRecord(
+                            id = newId(),
+                            collectionId = id,
+                            name = title,
+                            type = "hotel",
+                            checkIn = checkInMillis,
+                            checkOut = checkOutMillis,
+                            createdAt = now(),
+                        ),
+                    )
+                    stayName = ""
+                    stayCheckIn = ""
+                    stayCheckOut = ""
+                }
+            },
+            colors = ButtonDefaults.textButtonColorsPrimary(),
+        )
+        stays.forEach { row ->
+            val dates = formatDateRangeLabel(row.checkIn, row.checkOut)
+            val label = if (dates != null) "${row.name} · $dates" else row.name
+            RemoveRow(label) { submit { repo.deleteLodging(row.id) } }
+        }
     }
     Panel {
         Heading("交通")
-        AddRow("车次、航班或路线", submit) { repo.createTransport(LocalTransportRecord(newId(), id, "other", it, createdAt = now())) }
-        rides.forEach { row -> RemoveRow(row.name) { submit { repo.deleteTransport(row.id) } } }
+        Field("车次、航班或路线", rideName) { rideName = it }
+        CollectionsDateTimePickerField(
+            label = "出发日期（选填）",
+            value = rideDepart,
+            onValueChange = { rideDepart = it },
+            latest = rideArrive.takeIf { it.isNotBlank() },
+        )
+        CollectionsDateTimePickerField(
+            label = "到达日期（选填）",
+            value = rideArrive,
+            onValueChange = { rideArrive = it },
+            earliest = rideDepart.takeIf { it.isNotBlank() },
+        )
+        if (rideDateError != null) {
+            Text(rideDateError, style = MiuixTheme.textStyles.footnote1, color = MiuixTheme.colorScheme.error)
+        }
+        TextButton(
+            text = "添加交通",
+            enabled = rideName.isNotBlank() && rideDateError == null,
+            onClick = {
+                val title = rideName.trim()
+                val departMillis = rideDepart.takeIf { it.isNotBlank() }?.tripDate()
+                val arriveMillis = rideArrive.takeIf { it.isNotBlank() }?.tripDate()
+                submit {
+                    repo.createTransport(
+                        LocalTransportRecord(
+                            id = newId(),
+                            collectionId = id,
+                            type = "other",
+                            name = title,
+                            departureTime = departMillis,
+                            arrivalTime = arriveMillis,
+                            createdAt = now(),
+                        ),
+                    )
+                    rideName = ""
+                    rideDepart = ""
+                    rideArrive = ""
+                }
+            },
+            colors = ButtonDefaults.textButtonColorsPrimary(),
+        )
+        rides.forEach { row ->
+            val dates = formatDateRangeLabel(row.departureTime, row.arrivalTime)
+            val label = if (dates != null) "${row.name} · $dates" else row.name
+            RemoveRow(label) { submit { repo.deleteTransport(row.id) } }
+        }
     }
 }
 
@@ -350,7 +841,7 @@ private fun Plans(id: String, submit: Submit) {
             Panel {
                 RemoveRow("${list.name} · ${rows.progressLabel()}") { submit { repo.deleteChecklist(list.id) } }
                 rows.forEach { row ->
-                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(state = if (row.isChecked) ToggleableState.On else ToggleableState.Off, onClick = {
                             submit { repo.setChecklistItemChecked(row.id, !row.isChecked) }
                         })
@@ -381,7 +872,7 @@ private fun Plans(id: String, submit: Submit) {
 }
 
 @Composable
-private fun Heading(title: String) = Text(title, fontSize = 20.sp)
+private fun Heading(title: String) = Text(title, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
 
 @Composable
 private fun Panel(content: @Composable () -> Unit) {
@@ -421,7 +912,7 @@ private fun AddRow(label: String, submit: Submit, add: suspend (String) -> Unit)
 
 @Composable
 private fun RemoveRow(label: String, remove: () -> Unit) {
-    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
         Text(label, modifier = Modifier.weight(1f))
         Action("删除", click = remove)
     }
