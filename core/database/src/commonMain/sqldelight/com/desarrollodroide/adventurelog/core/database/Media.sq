@@ -73,3 +73,13 @@ CREATE TRIGGER cleanup_notes_media AFTER DELETE ON notes
 BEGIN
     DELETE FROM media_attachments WHERE owner_type = 'note' AND owner_id = old.id;
 END;
+
+locationMediaPaths:
+SELECT rel_path FROM media_attachments
+WHERE (owner_type = 'location' AND owner_id = :locationId)
+   OR (owner_type = 'visit' AND owner_id IN (SELECT id FROM visits WHERE location_id = :locationId))
+   OR (owner_type = 'trail' AND owner_id IN (SELECT id FROM trails WHERE location_id = :locationId));
+
+isPathReferenced:
+SELECT EXISTS(SELECT 1 FROM media_attachments WHERE rel_path = :path)
+    OR EXISTS(SELECT 1 FROM trails WHERE gpx_rel_path = :path) AS in_use;

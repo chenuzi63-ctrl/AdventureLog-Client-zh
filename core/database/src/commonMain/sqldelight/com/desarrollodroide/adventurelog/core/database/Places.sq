@@ -146,3 +146,22 @@ DELETE FROM trails WHERE id = ?;
 
 listTrails:
 SELECT * FROM trails WHERE location_id = ? ORDER BY created_at;
+
+insertDefaultCategory:
+INSERT OR IGNORE INTO categories VALUES ?;
+
+toggleFavorite:
+UPDATE locations SET is_favorite = 1 - is_favorite, updated_at = :now WHERE id = :id;
+
+toggleVisited:
+UPDATE locations SET is_visited = 1 - is_visited, updated_at = :now WHERE id = :id;
+
+searchLocations:
+SELECT * FROM locations
+WHERE (:category IS NULL OR category_id = :category)
+  AND (:visited IS NULL OR is_visited = :visited)
+  AND (instr(lower(name), lower(:term)) > 0
+       OR instr(lower(description), lower(:term)) > 0
+       OR instr(lower(address), lower(:term)) > 0)
+ORDER BY updated_at DESC, id
+LIMIT :pageSize OFFSET :pageOffset;
