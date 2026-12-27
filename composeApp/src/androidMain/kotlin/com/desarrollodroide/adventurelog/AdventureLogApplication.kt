@@ -7,6 +7,9 @@ import com.desarrollodroide.adventurelog.core.data.di.localPlacesDataModule
 import com.desarrollodroide.adventurelog.core.data.di.localWeatherGeocodingModule
 import com.desarrollodroide.adventurelog.core.database.localDatabaseModule
 import com.desarrollodroide.adventurelog.di.appModule
+import com.desarrollodroide.adventurelog.feature.locations.di.localLocationsFeatureModule
+import com.desarrollodroide.adventurelog.feature.settings.di.localFootprintsSettingsModule
+import com.desarrollodroide.adventurelog.feature.world.di.localFootprintsModule
 import org.koin.android.ext.koin.androidContext
 import org.koin.android.ext.koin.androidLogger
 import org.koin.core.context.startKoin
@@ -24,6 +27,9 @@ class AdventureLogApplication : Application() {
                 localChinaSpatialModule,
                 localWeatherGeocodingModule,
                 localBackupModule,
+                localLocationsFeatureModule,
+                localFootprintsModule,
+                localFootprintsSettingsModule,
             )
         }
     }

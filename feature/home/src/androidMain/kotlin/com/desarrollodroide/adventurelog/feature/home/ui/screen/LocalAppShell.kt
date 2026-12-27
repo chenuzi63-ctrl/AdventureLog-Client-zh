@@ -16,10 +16,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.desarrollodroide.adventurelog.core.constants.ThemeMode
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.desarrollodroide.adventurelog.core.data.local.LocalHomeDashboardRepository
-import com.desarrollodroide.adventurelog.core.domain.repository.SettingsRepository
-import kotlinx.coroutines.launch
+import com.desarrollodroide.adventurelog.feature.collections.ui.LocalTripsTab
+import com.desarrollodroide.adventurelog.feature.locations.local.LocalPlacesViewModel
+import com.desarrollodroide.adventurelog.feature.locations.ui.local.LocalPlacesTab
+import com.desarrollodroide.adventurelog.feature.settings.ui.screen.LocalSettingsTab
+import com.desarrollodroide.adventurelog.feature.world.ui.screen.LocalFootprintsTab
+import org.koin.compose.getKoin
 import org.koin.compose.koinInject
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
@@ -54,10 +58,14 @@ typealias LocalPage = @Composable (navigate: (LocalTab) -> Unit) -> Unit
 /** Each replacement page owns its title, scrolling and nested back handling. */
 @Composable
 fun LocalAppShell(
-    places: LocalPage = { Overview(LocalTab.Places, it) },
-    trips: LocalPage = { Overview(LocalTab.Trips, it) },
-    footprints: LocalPage = { Overview(LocalTab.Footprints, it) },
-    settings: LocalPage = { LocalSettings() },
+    places: LocalPage = {
+        val koin = getKoin()
+        val placesViewModel = viewModel(initializer = { koin.get<LocalPlacesViewModel>() })
+        LocalPlacesTab(modifier = Modifier.fillMaxSize(), viewModel = placesViewModel)
+    },
+    trips: LocalPage = { LocalTripsTab(modifier = Modifier.fillMaxSize()) },
+    footprints: LocalPage = { LocalFootprintsTab(modifier = Modifier.fillMaxSize()) },
+    settings: LocalPage = { LocalSettingsTab(modifier = Modifier.fillMaxSize()) },
 ) {
     var tab by rememberSaveable { mutableStateOf(LocalTab.Home) }
     val navigate: (LocalTab) -> Unit = { tab = it }
@@ -66,7 +74,7 @@ fun LocalAppShell(
     Column(Modifier.fillMaxSize().background(colors.surface).safeDrawingPadding()) {
         Box(Modifier.fillMaxWidth().weight(1f)) {
             when (tab) {
-                LocalTab.Home -> Overview(tab, navigate)
+                LocalTab.Home -> HomeOverview(navigate)
                 LocalTab.Places -> places(navigate)
                 LocalTab.Trips -> trips(navigate)
                 LocalTab.Footprints -> footprints(navigate)
@@ -104,41 +112,29 @@ private fun Page(title: String, content: @Composable ColumnScope.() -> Unit) {
 }
 
 @Composable
-private fun Overview(tab: LocalTab, navigate: (LocalTab) -> Unit) {
+private fun HomeOverview(navigate: (LocalTab) -> Unit) {
     val repository = koinInject<LocalHomeDashboardRepository>()
     var attempt by remember { mutableIntStateOf(0) }
     val flow = remember(repository, attempt) { repository.observeDashboard().dashboardStates() }
     val state by key(attempt) { flow.collectAsStateWithLifecycle(DashboardState.Loading) }
-    Page(tab.title) {
+    Page(LocalTab.Home.title) {
         when (val data = state) {
             DashboardState.Loading -> CircularProgressIndicator()
             DashboardState.Failed -> {
                 Text("暂时无法读取本地统计。")
                 TextButton(text = "重试", onClick = { attempt++ })
             }
-            is DashboardState.Content -> when (tab) {
-                LocalTab.Home -> {
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Metric("地点", data.locations, Modifier.weight(1f)) { navigate(LocalTab.Places) }
-                        Metric("已访", data.visited, Modifier.weight(1f)) { navigate(LocalTab.Places) }
-                        Metric("行程", data.trips, Modifier.weight(1f)) { navigate(LocalTab.Trips) }
-                    }
-                    FootprintCard(data) { navigate(LocalTab.Footprints) }
-                    var showMapHint by rememberSaveable { mutableStateOf(false) }
-                    TextButton(text = "地图", onClick = { showMapHint = !showMapHint })
-                    if (showMapHint) Text("地图即将开放，目前可在足迹中查看省市统计。")
-                    RecentTrips(data, navigate)
+            is DashboardState.Content -> {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Metric("地点", data.locations, Modifier.weight(1f)) { navigate(LocalTab.Places) }
+                    Metric("已访", data.visited, Modifier.weight(1f)) { navigate(LocalTab.Places) }
+                    Metric("行程", data.trips, Modifier.weight(1f)) { navigate(LocalTab.Trips) }
                 }
-                LocalTab.Places -> {
-                    Text("共 ${data.locations} 个地点，已访问 ${data.visited} 个")
-                    TextButton(text = "查看足迹", onClick = { navigate(LocalTab.Footprints) })
-                }
-                LocalTab.Trips -> {
-                    Text("共 ${data.trips} 段行程")
-                    RecentTrips(data, navigate, inTrips = true)
-                }
-                LocalTab.Footprints -> FootprintCard(data) { navigate(LocalTab.Places) }
-                LocalTab.Settings -> Unit
+                FootprintCard(data) { navigate(LocalTab.Footprints) }
+                var showMapHint by rememberSaveable { mutableStateOf(false) }
+                TextButton(text = "地图", onClick = { showMapHint = !showMapHint })
+                if (showMapHint) Text("地图即将开放，目前可在足迹中查看省市统计。")
+                RecentTrips(data, navigate)
             }
         }
     }
@@ -161,37 +157,15 @@ private fun FootprintCard(data: DashboardState.Content, onClick: () -> Unit) {
 }
 
 @Composable
-private fun RecentTrips(data: DashboardState.Content, navigate: (LocalTab) -> Unit, inTrips: Boolean = false) {
+private fun RecentTrips(data: DashboardState.Content, navigate: (LocalTab) -> Unit) {
     Text("近期行程", fontSize = 20.sp, fontWeight = FontWeight.Bold)
     Card(modifier = Modifier.fillMaxWidth(), insideMargin = PaddingValues(16.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (data.recent.isEmpty()) {
-                Text(if (inTrips) "还没有行程，先看看可以串联的地点。" else "还没有行程，去行程页了解如何开始。")
+                Text("还没有行程，去行程页了解如何开始。")
             }
             data.recent.forEach { Text(it) }
-            if (inTrips) {
-                TextButton(text = "查看地点", onClick = { navigate(LocalTab.Places) })
-            } else {
-                TextButton(text = "查看行程", onClick = { navigate(LocalTab.Trips) })
-            }
+            TextButton(text = "查看行程", onClick = { navigate(LocalTab.Trips) })
         }
-    }
-}
-
-@Composable
-private fun LocalSettings() {
-    val settings = koinInject<SettingsRepository>()
-    val mode by settings.getThemeMode().collectAsStateWithLifecycle()
-    val scope = rememberCoroutineScope()
-    Page(LocalTab.Settings.title) {
-        Text("外观", fontWeight = FontWeight.Bold)
-        listOf(ThemeMode.AUTO to "跟随系统", ThemeMode.LIGHT to "浅色", ThemeMode.DARK to "深色")
-            .forEach { (option, label) ->
-                TextButton(
-                    text = if (mode == option) "$label · 当前" else label,
-                    modifier = Modifier.fillMaxWidth(),
-                    onClick = { scope.launch { settings.setThemeMode(option) } },
-                )
-            }
     }
 }
