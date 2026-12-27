@@ -48,14 +48,17 @@ import com.desarrollodroide.adventurelog.core.domain.repository.SharingRepositor
 import com.desarrollodroide.adventurelog.core.domain.repository.ServerSession
 import com.desarrollodroide.adventurelog.core.data.NetworkServerSession
 
-val dataModule = module {
-    includes(commonModule, networkModule)
+val localSettingsModule = module {
     single<Settings> {
         platformSettings()
     }
     single<SettingsRepository> {
         SettingsRepositoryImpl(get())
     }
+}
+
+val dataModule = module {
+    includes(commonModule, networkModule, localSettingsModule)
     single<ServerSession> { NetworkServerSession(get()) }
     single<LoginRepository>{
         LoginRepositoryImpl(

@@ -33,12 +33,12 @@ include(":composeApp")
 
 include(":core:common")
 include(":core:data")
+include(":core:database")
 include(":core:domain")
 include(":core:model")
 include(":core:network")
 include(":core:testing")
 
-include(":feature:login")
 include(":feature:locations")
 include(":feature:calendar")
 include(":feature:collections")

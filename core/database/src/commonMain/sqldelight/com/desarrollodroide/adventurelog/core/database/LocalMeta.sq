@@ -1,0 +1,10 @@
+CREATE TABLE local_meta (
+    key TEXT NOT NULL PRIMARY KEY,
+    value TEXT NOT NULL
+);
+
+upsert:
+INSERT OR REPLACE INTO local_meta(key, value) VALUES (?, ?);
+
+selectByKey:
+SELECT value FROM local_meta WHERE key = ?;

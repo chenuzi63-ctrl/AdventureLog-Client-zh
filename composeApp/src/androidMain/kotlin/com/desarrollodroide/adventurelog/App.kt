@@ -1,27 +1,29 @@
 package com.desarrollodroide.adventurelog
 
+import android.database.sqlite.SQLiteException
 import androidx.compose.runtime.Composable
-import com.desarrollodroide.adventurelog.feature.ui.di.ProvideImageDependencies
-import com.desarrollodroide.adventurelog.feature.ui.di.SessionTokenManager
-import com.desarrollodroide.adventurelog.navigation.AdventureLogNavGraph
-import io.ktor.client.HttpClient
-import org.jetbrains.compose.ui.tooling.preview.Preview
-import org.koin.compose.KoinContext
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import com.desarrollodroide.adventurelog.core.database.AdventureLogLocalDatabase
+import com.desarrollodroide.adventurelog.feature.home.ui.screen.LocalStorageState
+import com.desarrollodroide.adventurelog.feature.home.ui.screen.MainShell
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.koin.compose.koinInject
-import org.koin.core.qualifier.named
 
 @Composable
-@Preview
 fun App() {
-    KoinContext {
-        val sessionTokenManager = koinInject<SessionTokenManager>()
-        val imageClient = koinInject<HttpClient>(named("imageClient"))
-
-        ProvideImageDependencies(
-            sessionTokenManager = sessionTokenManager,
-            imageClient = imageClient
-        ) {
-            AdventureLogNavGraph()
+    val database = koinInject<AdventureLogLocalDatabase>()
+    val storage by produceState(LocalStorageState.Opening, database) {
+        value = withContext(Dispatchers.IO) {
+            try {
+                // AndroidSqliteDriver opens and creates the schema on first access.
+                database.localMetaQueries.selectByKey("version").executeAsOneOrNull()
+                LocalStorageState.Ready
+            } catch (_: SQLiteException) {
+                LocalStorageState.Unavailable
+            }
         }
     }
+    MainShell(storage)
 }
