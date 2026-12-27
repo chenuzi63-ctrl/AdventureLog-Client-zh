@@ -4,11 +4,21 @@ import kotlinx.coroutines.runBlocking
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class LocalShareCardTest {
+
+    @Test
+    fun offscreenSizeAllowsTallPostersButRejectsIncompleteLayouts() {
+        checkShareCardSize(1080, 1080, 7200)
+        assertFailsWith<IllegalStateException> { checkShareCardSize(1080, 1, 1) }
+        assertFailsWith<IllegalStateException> { checkShareCardSize(960, 960, 0) }
+        assertFailsWith<IllegalStateException> { checkShareCardSize(0, 0, 1200) }
+        assertFailsWith<IllegalStateException> { checkShareCardSize(65536, 65536, 65536) }
+    }
 
     @Test
     fun `location card truncates long title and note and falls back when cover is missing`() {

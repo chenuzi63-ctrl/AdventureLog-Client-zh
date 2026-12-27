@@ -7,6 +7,7 @@ import com.desarrollodroide.adventurelog.core.data.local.ChinaStaticCatalogLoade
 import com.desarrollodroide.adventurelog.core.data.local.LocalChinaExtRepository
 import com.desarrollodroide.adventurelog.core.data.local.LocalFootprintService
 import com.desarrollodroide.adventurelog.core.data.local.LocalSpatialMatcher
+import com.desarrollodroide.adventurelog.core.data.local.ProvincePolygon
 import com.desarrollodroide.adventurelog.core.data.local.Wgs84Point
 import com.desarrollodroide.adventurelog.core.database.AdventureLogLocalDatabase
 import com.desarrollodroide.adventurelog.feature.world.viewmodel.LocalFootprintsViewModel
@@ -105,6 +106,41 @@ class ChinaFootprintMapAndPosterTest {
         // 未点亮省份不会覆盖当前选择
         viewModel.selectProvince("440000")
         assertNull(viewModel.uiState.value.selectedProvinceAdcode)
+    }
+
+    @Test
+    fun municipalitiesAndSpecialRegionsStayAboveLitProvincesInEitherInputOrder() {
+        val top = setOf("110000", "120000", "310000", "500000", "810000", "820000")
+        val lit = setOf("130000", "440000", "110000", "120000")
+        val polygons = catalogLoader.provinces
+        for (input in listOf(polygons, polygons.asReversed())) {
+            val codes = input.map { it.province.adcode }
+            val drawn = provinceDrawOrder(input, lit).map { it.province.adcode }
+            assertEquals(34, drawn.toSet().size)
+            assertEquals(
+                codes.filter { it !in lit && it !in top } +
+                    codes.filter { it in lit && it !in top } +
+                    codes.filter { it in top },
+                drawn,
+            )
+            assertTrue(drawn.lastIndexOf("130000") < drawn.indexOf("110000"))
+            assertTrue(drawn.lastIndexOf("130000") < drawn.indexOf("120000"))
+        }
+    }
+
+    @Test
+    fun overlappingProvinceTapPrefersTheVisibleMunicipality() {
+        val polygons = catalogLoader.provinces
+        val beijing = polygons.filter { it.province.adcode == "110000" }.maxBy { it.outer.size }
+        val hebei = polygons.first { it.province.adcode == "130000" }
+        // 用相同轮廓模拟完全重叠，避免测试依赖静态边界的简化程度。
+        val overlapping = listOf(beijing, ProvincePolygon(hebei.province, beijing.outer, beijing.holes))
+        val order = provinceDrawOrder(overlapping, setOf("110000", "130000"))
+        val bounds = computeChinaMapBounds(order)
+        val viewport = computeChinaMapViewport(bounds, 1000f, 760f, 24f)
+        val (x, y) = projectChinaPoint(Wgs84Point(lng = 116.4074, lat = 39.9042), bounds, viewport)
+        val hit = hitTestChinaProvince(x, y, order.asReversed(), bounds, 1000f, 760f, 24f)
+        assertEquals("110000", hit?.adcode)
     }
 
     @Test

@@ -10,20 +10,24 @@ package com.adventurelog.china.ui.share
 import android.app.Activity
 import android.content.ClipData
 import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.net.Uri
 import android.view.View
 import android.view.ViewGroup
+import android.widget.FrameLayout
 import android.widget.Toast
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionContext
 import androidx.compose.ui.platform.ComposeView
 import androidx.core.content.FileProvider
+import androidx.core.view.doOnPreDraw
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
@@ -162,49 +166,79 @@ suspend fun resolveLocalSharePlan(
     }
 }
 
+private tailrec fun Context.findShareActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findShareActivity()
+    else -> null
+}
+
+internal fun checkShareCardSize(expectedWidth: Int, width: Int, height: Int) {
+    check(width == expectedWidth && width > 0 && height > 0) { "分享卡布局尺寸无效：${width}x$height" }
+    check(width.toLong() * height <= Int.MAX_VALUE / 4) { "分享卡超出 ARGB_8888 位图尺寸限制" }
+}
+
+// 等待窗口完成本次遍历，再在主线程绘制软件位图。窗口停止刷新时也要能退出并清理。
+private suspend fun View.awaitShareFrame() {
+    val frame = CompletableDeferred<Unit>()
+    val listener = doOnPreDraw { post { frame.complete(Unit) } }
+    try {
+        check(withTimeoutOrNull(3_000L) { frame.await() } != null) { "分享卡首帧等待超时" }
+    } finally {
+        listener.removeListener()
+    }
+}
+
 object LocalShareCardExporter {
 
     /**
      * 在主线程离屏渲染 Compose 分享卡为 `ARGB_8888` [Bitmap]。
      * 调用方必须在 `try/finally` 中回收返回的 [Bitmap]（或直接调用 [shareCapturedBitmap]）。
      */
-    fun renderOffscreenBitmap(
-        host: ViewGroup,
-        composition: CompositionContext,
+    suspend fun renderOffscreenBitmap(
+        context: Context,
         widthPx: Int,
         content: @Composable () -> Unit,
     ): Bitmap {
         require(widthPx > 0) { "widthPx must be positive" }
-        val view = ComposeView(host.context).apply {
-            layoutParams = ViewGroup.LayoutParams(widthPx, ViewGroup.LayoutParams.WRAP_CONTENT)
-            setParentCompositionContext(composition)
-            setContent(content)
-        }
-        host.addView(view)
+        var pending: Bitmap? = null
         try {
-            view.draw(Canvas())
-            val widthSpec = View.MeasureSpec.makeMeasureSpec(widthPx, View.MeasureSpec.EXACTLY)
-            val heightSpec = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
-            view.measure(widthSpec, heightSpec)
-            val measuredHeight = view.measuredHeight
-            if (view.measuredWidth <= 0 || measuredHeight <= 0) {
-                throw IllegalStateException("分享卡离屏测量尺寸无效：${view.measuredWidth}x$measuredHeight")
-            }
-            view.layout(0, 0, view.measuredWidth, measuredHeight)
-            val bitmap = Bitmap.createBitmap(
-                view.measuredWidth,
-                measuredHeight,
-                Bitmap.Config.ARGB_8888,
-            )
-            try {
-                view.draw(Canvas(bitmap))
-                return bitmap
-            } catch (t: Throwable) {
-                if (!bitmap.isRecycled) bitmap.recycle()
-                throw t
-            }
+            return withContext(Dispatchers.Main.immediate) {
+                val activity = checkNotNull(context.findShareActivity()) { "找不到分享窗口" }
+                val root = activity.window.decorView as ViewGroup
+                check(!activity.isFinishing && !activity.isDestroyed && root.isAttachedToWindow)
+                val view = ComposeView(activity)
+                // 容器只占一个像素。子视图按导出宽度和内容高度布局，不受屏幕高度限制。
+                val container = object : FrameLayout(activity) {
+                    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+                        view.measure(
+                            MeasureSpec.makeMeasureSpec(widthPx, MeasureSpec.EXACTLY),
+                            MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED),
+                        )
+                        setMeasuredDimension(1, 1)
+                    }
+                }.apply {
+                    alpha = 0f
+                    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+                    addView(view)
+                }
+                try {
+                    root.addView(container, 1, 1)
+                    // 挂载后再启动组合，由 Activity 的视图树提供生命周期、状态及窗口重组器。
+                    view.setContent(content)
+                    view.awaitShareFrame()
+                    check(view.isAttachedToWindow && view.isLaidOut)
+                    checkShareCardSize(widthPx, view.width, view.height)
+                    val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+                    pending = bitmap
+                    view.draw(Canvas(bitmap))
+                    bitmap
+                } finally {
+                    root.removeView(container)
+                }
+            }.also { pending = null }
         } finally {
-            host.removeView(view)
+            // 绘制异常或切回调用线程时取消，位图尚未移交给分享方。
+            pending?.recycle()
         }
     }
 
@@ -220,8 +254,8 @@ object LocalShareCardExporter {
     ): File = withContext(ioDispatcher) {
         val softwareBitmap = bitmap.toSoftwareBitmapIfNeeded()
         val targetFile = shareCardCacheFile(cacheDir = cacheDir, fileName = fileName)
-        targetFile.parentFile?.mkdirs()
         try {
+            targetFile.parentFile?.mkdirs()
             FileOutputStream(targetFile).use { stream ->
                 if (!softwareBitmap.compress(Bitmap.CompressFormat.PNG, 100, stream)) {
                     throw IOException("分享卡 PNG 编码失败")

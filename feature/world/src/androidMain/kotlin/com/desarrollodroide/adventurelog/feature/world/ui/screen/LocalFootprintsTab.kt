@@ -4,6 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -29,6 +30,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -414,52 +416,69 @@ private fun FootprintOverviewCard(
                 }
             }
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Button(
-                    onClick = onAddClick,
-                    colors = ButtonDefaults.buttonColorsPrimary(),
-                    modifier = Modifier.weight(1f),
-                    insideMargin = PaddingValues(horizontal = 12.dp, vertical = 11.dp),
-                ) {
-                    Icon(
-                        imageVector = ChinaIcons.Add,
-                        contentDescription = null,
-                        tint = colors.onPrimary,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Spacer(Modifier.size(6.dp))
-                    Text(
-                        text = "新增离线打卡",
-                        style = MiuixTheme.textStyles.button,
-                        color = colors.onPrimary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val gap = 10.dp
+                val inset = 6.dp
+                val labelWidth = (maxWidth - gap) / 2 - inset * 2
+                val buttonStyle = MiuixTheme.textStyles.button
+                // 为四个汉字和字距预留空间。优先隐藏图标，再按剩余宽度限制字号。
+                val density = LocalDensity.current
+                val textWidth = with(density) { buttonStyle.fontSize.toDp() * 4.4f }
+                val showIcons = textWidth + 20.dp <= labelWidth
+                val labelStyle = if (textWidth > labelWidth) {
+                    buttonStyle.copy(fontSize = with(density) { (labelWidth / 4.4f).toSp() })
+                } else {
+                    buttonStyle
                 }
-                Button(
-                    onClick = onGeneratePosterClick,
-                    enabled = !isExportingPoster,
-                    colors = ButtonDefaults.buttonColors(),
-                    modifier = Modifier.weight(1f),
-                    insideMargin = PaddingValues(horizontal = 12.dp, vertical = 11.dp),
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(gap),
                 ) {
-                    Icon(
-                        imageVector = ChinaIcons.Layers,
-                        contentDescription = null,
-                        tint = colors.onSurfaceContainer,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Spacer(Modifier.size(6.dp))
-                    Text(
-                        text = if (isExportingPoster) "生成中…" else "生成足迹长图",
-                        style = MiuixTheme.textStyles.button,
-                        color = colors.onSurfaceContainer,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    Button(
+                        onClick = onAddClick,
+                        colors = ButtonDefaults.buttonColorsPrimary(),
+                        modifier = Modifier.weight(1f),
+                        insideMargin = PaddingValues(horizontal = inset, vertical = 11.dp),
+                    ) {
+                        if (showIcons) {
+                            Icon(
+                                imageVector = ChinaIcons.Add,
+                                contentDescription = null,
+                                tint = colors.onPrimary,
+                                modifier = Modifier.size(16.dp),
+                            )
+                            Spacer(Modifier.size(4.dp))
+                        }
+                        Text(
+                            text = "新增打卡",
+                            style = labelStyle,
+                            color = colors.onPrimary,
+                            maxLines = 1,
+                        )
+                    }
+                    Button(
+                        onClick = onGeneratePosterClick,
+                        enabled = !isExportingPoster,
+                        colors = ButtonDefaults.buttonColors(),
+                        modifier = Modifier.weight(1f),
+                        insideMargin = PaddingValues(horizontal = inset, vertical = 11.dp),
+                    ) {
+                        if (showIcons) {
+                            Icon(
+                                imageVector = ChinaIcons.Layers,
+                                contentDescription = null,
+                                tint = colors.onSurfaceContainer,
+                                modifier = Modifier.size(16.dp),
+                            )
+                            Spacer(Modifier.size(4.dp))
+                        }
+                        Text(
+                            text = if (isExportingPoster) "生成中" else "足迹长图",
+                            style = labelStyle,
+                            color = colors.onSurfaceContainer,
+                            maxLines = 1,
+                        )
+                    }
                 }
             }
         }
@@ -609,7 +628,7 @@ private fun EmptyFootprintsCard() {
                 color = colors.onSurfaceContainer,
             )
             Text(
-                text = "点击上方「新增离线打卡」，支持输入省/市/区县、6 位 adcode 或 WGS-84 经纬度离线点亮中国版图。",
+                text = "点击上方「新增打卡」，支持输入省/市/区县、6 位 adcode 或 WGS-84 经纬度离线点亮中国版图。",
                 style = MiuixTheme.textStyles.footnote1,
                 color = colors.onSurfaceVariantSummary,
             )
