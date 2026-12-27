@@ -1,16 +1,23 @@
 package com.desarrollodroide.adventurelog.feature.home.ui.screen
 
 import com.desarrollodroide.adventurelog.core.data.local.LocalCollectionRecord
+import com.desarrollodroide.adventurelog.core.data.local.LocalCurrentWeather
 import com.desarrollodroide.adventurelog.core.data.local.LocalFootprintStats
 import com.desarrollodroide.adventurelog.core.data.local.LocalHomeDashboardSnapshot
+import com.desarrollodroide.adventurelog.core.data.local.LocalWeatherForecast
+import com.desarrollodroide.adventurelog.core.data.local.LocalWeatherForecastDay
+import com.desarrollodroide.adventurelog.core.data.local.WeatherSource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 class LocalShellStateTest {
     @Test
@@ -55,5 +62,139 @@ class LocalShellStateTest {
     fun failedQueryDoesNotLookLikeAnEmptyDashboard() = runTest {
         val states = flow<LocalHomeDashboardSnapshot> { error("read") }.dashboardStates().toList()
         assertEquals(DashboardState.Failed, states.single())
+    }
+
+    @Test
+    fun resolveWeatherTargetFallsBackToBeijingReferenceWhenNoValidCoordinates() {
+        val emptyTarget = resolveHomeWeatherTarget(emptyList())
+        assertEquals(DEFAULT_WEATHER_LATITUDE, emptyTarget.latitude)
+        assertEquals(DEFAULT_WEATHER_LONGITUDE, emptyTarget.longitude)
+        assertEquals("北京", emptyTarget.label)
+        assertTrue(emptyTarget.isDefaultReference)
+        assertEquals("北京 · 默认参考", formatWeatherLocationHeader(emptyTarget))
+
+        val invalidOnly = resolveHomeWeatherTarget(
+            listOf(
+                LocalWeatherCoordinateCandidate("无坐标地点", null, null, null),
+                LocalWeatherCoordinateCandidate("非法坐标", Double.NaN, 120.0, null),
+                LocalWeatherCoordinateCandidate("越界坐标", 95.0, 120.0, null),
+            ),
+        )
+        assertTrue(invalidOnly.isDefaultReference)
+        assertEquals(DEFAULT_WEATHER_LATITUDE, invalidOnly.latitude)
+    }
+
+    @Test
+    fun resolveWeatherTargetPicksMostRecentValidLocalLocation() {
+        val target = resolveHomeWeatherTarget(
+            listOf(
+                LocalWeatherCoordinateCandidate("无坐标笔记", null, null, null),
+                LocalWeatherCoordinateCandidate("西湖", 30.2429, 120.1487, "330106"),
+                LocalWeatherCoordinateCandidate("外滩", 31.2397, 121.4905, "310101"),
+            ),
+        )
+        assertFalse(target.isDefaultReference)
+        assertEquals("西湖", target.label)
+        assertEquals(30.2429, target.latitude)
+        assertEquals(120.1487, target.longitude)
+        assertEquals("330106", target.adcode)
+        assertEquals("西湖 · 杭州市", formatWeatherLocationHeader(target, resolvedCity = "杭州市"))
+    }
+
+    @Test
+    fun weatherStateMachineEmitsLoadingThenSuccessWithTruncatedForecast() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val target = HomeWeatherTarget(30.2429, 120.1487, "330106", "西湖", isDefaultReference = false)
+        val current = LocalCurrentWeather(
+            temperatureC = 22.6,
+            conditionText = "晴",
+            humidityPercent = 55,
+            source = WeatherSource.OPEN_METEO,
+            fetchedAtEpochMs = 1_000L,
+        )
+        val forecast = LocalWeatherForecast(
+            days = listOf(
+                LocalWeatherForecastDay("2026-12-27", "晴", tempMinC = 10.0, tempMaxC = 22.0),
+                LocalWeatherForecastDay("2026-12-28", "多云", tempMinC = 11.0, tempMaxC = 20.0),
+                LocalWeatherForecastDay("2026-12-29", "小雨", tempMinC = 9.0, tempMaxC = 17.0),
+                LocalWeatherForecastDay("2026-12-30", "阴", tempMinC = 8.0, tempMaxC = 16.0),
+            ),
+            source = WeatherSource.OPEN_METEO,
+            fetchedAtEpochMs = 1_000L,
+        )
+
+        val states = flowOf(HomeWeatherRequest(triggerId = 0, forceRefresh = false)).homeWeatherStates(
+            ioDispatcher = dispatcher,
+            resolveTarget = { target },
+            fetchCurrent = { _, force ->
+                assertFalse(force)
+                Result.success(current)
+            },
+            fetchForecast = { _, _ -> Result.success(forecast) },
+        ).toList()
+
+        assertEquals(2, states.size)
+        assertEquals(HomeWeatherState.Loading, states[0])
+        val content = states[1] as HomeWeatherState.Content
+        assertEquals(target, content.target)
+        assertEquals(current, content.current)
+        assertEquals(3, content.forecastDays.size)
+        assertEquals("Open-Meteo 免配置", weatherSourceLabel(content.current.source))
+        assertEquals("高德增强", weatherSourceLabel(WeatherSource.AMAP))
+        assertEquals("23°C", formatTemperatureC(content.current.temperatureC))
+        assertEquals("12-27 · 晴 · 10° / 22°", formatForecastDaySummary(content.forecastDays.first()))
+    }
+
+    @Test
+    fun weatherStateMachineFallsBackToOfflineAndRecoversOnForceRefresh() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val target = resolveHomeWeatherTarget(emptyList())
+        val recovered = LocalCurrentWeather(
+            temperatureC = 6.0,
+            conditionText = "多云",
+            city = "北京市",
+            source = WeatherSource.AMAP,
+            fetchedAtEpochMs = 2_000L,
+        )
+        val observedForceFlags = mutableListOf<Boolean>()
+        var attempts = 0
+
+        val states = flowOf(
+            HomeWeatherRequest(triggerId = 0, forceRefresh = false),
+            HomeWeatherRequest(triggerId = 1, forceRefresh = true),
+        ).homeWeatherStates(
+            ioDispatcher = dispatcher,
+            resolveTarget = { target },
+            fetchCurrent = { _, force ->
+                observedForceFlags += force
+                if (++attempts == 1) Result.failure(IllegalStateException("airplane mode"))
+                else Result.success(recovered)
+            },
+            fetchForecast = { _, _ -> Result.failure(IllegalStateException("forecast unavailable")) },
+        ).toList()
+
+        assertEquals(listOf(false, true), observedForceFlags)
+        assertEquals(
+            listOf(
+                HomeWeatherState.Loading,
+                HomeWeatherState.Offline(target),
+                HomeWeatherState.Loading,
+                HomeWeatherState.Content(target = target, current = recovered, forecastDays = emptyList()),
+            ),
+            states,
+        )
+    }
+
+    @Test
+    fun weatherStateMachinePropagatesCancellation() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        assertFailsWith<CancellationException> {
+            flowOf(HomeWeatherRequest()).homeWeatherStates(
+                ioDispatcher = dispatcher,
+                resolveTarget = { throw CancellationException("cancelled") },
+                fetchCurrent = { _, _ -> error("unreachable") },
+                fetchForecast = { _, _ -> error("unreachable") },
+            ).toList()
+        }
     }
 }
