@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
+import com.adventurelog.china.ui.components.AmapKeyConfigSheet
 import com.adventurelog.china.ui.components.ChinaDatePickerSheet
 import com.adventurelog.china.ui.share.rememberLocalShareCardLauncher
 import com.desarrollodroide.adventurelog.core.data.LocalCategoryRepository
@@ -54,11 +55,12 @@ import com.desarrollodroide.adventurelog.core.data.LocalLocationRepository
 import com.desarrollodroide.adventurelog.core.data.LocalMediaAttachmentRepository
 import com.desarrollodroide.adventurelog.core.data.LocalMediaStorage
 import com.desarrollodroide.adventurelog.core.data.LocalVisitRepository
-import com.desarrollodroide.adventurelog.core.data.local.GeocodingSource
+import com.desarrollodroide.adventurelog.core.data.local.ChinaStaticCatalogLoader
+import com.desarrollodroide.adventurelog.core.data.local.LocalAmapConfigRepository
 import com.desarrollodroide.adventurelog.core.data.local.LocalFootprintService
 import com.desarrollodroide.adventurelog.core.data.local.LocalGeocodingRepository
-import com.desarrollodroide.adventurelog.core.data.local.LocalPoiResult
 import com.desarrollodroide.adventurelog.core.data.local.LocalReverseGeocodeResult
+import com.desarrollodroide.adventurelog.feature.locations.local.LocalAmapKeySheetState
 import com.desarrollodroide.adventurelog.feature.locations.local.LocalCategoryRecord
 import com.desarrollodroide.adventurelog.feature.locations.local.LocalMediaRecord
 import com.desarrollodroide.adventurelog.feature.locations.local.LocalPlaceDetail
@@ -66,6 +68,8 @@ import com.desarrollodroide.adventurelog.feature.locations.local.LocalPlaceEdito
 import com.desarrollodroide.adventurelog.feature.locations.local.LocalPlaceRecord
 import com.desarrollodroide.adventurelog.feature.locations.local.LocalPlacesUiState
 import com.desarrollodroide.adventurelog.feature.locations.local.LocalPlacesViewModel
+import com.desarrollodroide.adventurelog.feature.locations.local.LocalPoiCandidate
+import com.desarrollodroide.adventurelog.feature.locations.local.LocalPoiCandidateSource
 import com.desarrollodroide.adventurelog.feature.locations.local.LocalPoiSearchState
 import com.desarrollodroide.adventurelog.feature.locations.local.LocalVisitRecord
 import com.desarrollodroide.adventurelog.feature.locations.local.LocalVisitedFilter
@@ -80,6 +84,7 @@ import com.desarrollodroide.adventurelog.feature.ui.components.TopLevelBottomShe
 import com.desarrollodroide.adventurelog.feature.ui.components.TopLevelDialog
 import com.desarrollodroide.adventurelog.feature.ui.icons.ChinaIcons
 import kotlinx.coroutines.delay
+import org.koin.compose.getKoin
 import org.koin.compose.koinInject
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
@@ -111,6 +116,7 @@ fun LocalPlacesTab(
     val resolvedViewModel = viewModel ?: rememberLocalPlacesViewModel()
     val uiState by resolvedViewModel.uiState.collectAsStateWithLifecycle()
     val poiSearchState by resolvedViewModel.poiSearchState.collectAsStateWithLifecycle()
+    val amapKeySheetState by resolvedViewModel.amapKeySheetState.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
     var editorDraft by remember { mutableStateOf<LocalPlaceEditorDraft?>(null) }
@@ -174,9 +180,16 @@ fun LocalPlacesTab(
                     initialDraft = editorDraft!!,
                     categories = uiState.sortedCategories,
                     poiSearchState = poiSearchState,
+                    amapKeySheetState = amapKeySheetState,
                     onSearchPoi = resolvedViewModel::searchPoi,
                     onClearPoiSearch = resolvedViewModel::clearPoiSearch,
                     onReverseGeocode = resolvedViewModel::reverseGeocode,
+                    onOpenAmapKeyConfig = resolvedViewModel::openAmapKeyConfig,
+                    onDismissAmapKeyConfig = resolvedViewModel::dismissAmapKeyConfig,
+                    onTestAmapKey = resolvedViewModel::testAmapKey,
+                    onSaveAmapKey = resolvedViewModel::saveAmapKey,
+                    onClearAmapKey = resolvedViewModel::clearAmapKey,
+                    onAmapKeyDraftChanged = resolvedViewModel::clearAmapKeyValidation,
                     onBack = {
                         resolvedViewModel.clearPoiSearch()
                         editorDraft = null
@@ -315,13 +328,16 @@ fun LocalPlacesTab(
 
 @Composable
 private fun rememberLocalPlacesViewModel(): LocalPlacesViewModel {
+    val koin = getKoin()
     val locationRepository: LocalLocationRepository = koinInject()
     val categoryRepository: LocalCategoryRepository = koinInject()
     val visitRepository: LocalVisitRepository = koinInject()
     val mediaAttachmentRepository: LocalMediaAttachmentRepository = koinInject()
     val mediaStorage: LocalMediaStorage = koinInject()
-    val geocodingRepository: LocalGeocodingRepository = koinInject()
-    val footprintService: LocalFootprintService = koinInject()
+    val geocodingRepository: LocalGeocodingRepository? = remember(koin) { koin.getOrNull() }
+    val footprintService: LocalFootprintService? = remember(koin) { koin.getOrNull() }
+    val staticCatalogLoader: ChinaStaticCatalogLoader? = remember(koin) { koin.getOrNull() }
+    val amapConfigRepository: LocalAmapConfigRepository? = remember(koin) { koin.getOrNull() }
     return remember(
         locationRepository,
         categoryRepository,
@@ -330,6 +346,8 @@ private fun rememberLocalPlacesViewModel(): LocalPlacesViewModel {
         mediaStorage,
         geocodingRepository,
         footprintService,
+        staticCatalogLoader,
+        amapConfigRepository,
     ) {
         LocalPlacesViewModel(
             locationRepository = locationRepository,
@@ -339,6 +357,8 @@ private fun rememberLocalPlacesViewModel(): LocalPlacesViewModel {
             mediaStorage = mediaStorage,
             geocodingRepository = geocodingRepository,
             footprintService = footprintService,
+            staticCatalogLoader = staticCatalogLoader,
+            amapConfigRepository = amapConfigRepository,
         )
     }
 }
@@ -998,9 +1018,16 @@ private fun LocalPlaceEditorScreen(
     initialDraft: LocalPlaceEditorDraft,
     categories: List<LocalCategoryRecord>,
     poiSearchState: LocalPoiSearchState,
+    amapKeySheetState: LocalAmapKeySheetState,
     onSearchPoi: (String) -> Unit,
     onClearPoiSearch: () -> Unit,
     onReverseGeocode: (Double, Double, (LocalReverseGeocodeResult) -> Unit) -> Unit,
+    onOpenAmapKeyConfig: () -> Unit,
+    onDismissAmapKeyConfig: () -> Unit,
+    onTestAmapKey: (String) -> Unit,
+    onSaveAmapKey: (String, String?) -> Unit,
+    onClearAmapKey: () -> Unit,
+    onAmapKeyDraftChanged: () -> Unit,
     onBack: () -> Unit,
     onSave: (LocalPlaceEditorDraft) -> Unit,
 ) {
@@ -1206,6 +1233,7 @@ private fun LocalPlaceEditorScreen(
         searchState = poiSearchState,
         onQueryChange = { poiQuery = it },
         onSearch = { onSearchPoi(poiQuery) },
+        onConfigureAmapKey = onOpenAmapKeyConfig,
         onDismiss = {
             showPoiSheet = false
             onClearPoiSearch()
@@ -1223,6 +1251,21 @@ private fun LocalPlaceEditorScreen(
             onClearPoiSearch()
         },
     )
+
+    AmapKeyConfigSheet(
+        show = amapKeySheetState.show,
+        hasKey = amapKeySheetState.hasKey,
+        savedKey = amapKeySheetState.savedKey,
+        isTesting = amapKeySheetState.isTesting,
+        isSaving = amapKeySheetState.isSaving,
+        validationMessage = amapKeySheetState.validationMessage,
+        validationSuccess = amapKeySheetState.validationSuccess,
+        onTestKey = onTestAmapKey,
+        onSaveKey = { key -> onSaveAmapKey(key, poiQuery.trim().takeIf { it.isNotEmpty() }) },
+        onClearKey = onClearAmapKey,
+        onDismissRequest = onDismissAmapKeyConfig,
+        onDraftChanged = onAmapKeyDraftChanged,
+    )
 }
 
 @Composable
@@ -1232,8 +1275,9 @@ private fun PoiSearchBottomSheet(
     searchState: LocalPoiSearchState,
     onQueryChange: (String) -> Unit,
     onSearch: () -> Unit,
+    onConfigureAmapKey: () -> Unit,
     onDismiss: () -> Unit,
-    onSelectPoi: (LocalPoiResult) -> Unit,
+    onSelectPoi: (LocalPoiCandidate) -> Unit,
 ) {
     val colors = MiuixTheme.colorScheme
     TopLevelBottomSheet(
@@ -1290,71 +1334,131 @@ private fun PoiSearchBottomSheet(
                 ) {
                     CircularProgressIndicator()
                 }
-            } else if (searchState.errorMessage != null) {
-                Text(
-                    text = searchState.errorMessage,
-                    fontSize = 13.sp,
-                    color = colors.onSurfaceVariantSummary,
-                    modifier = Modifier.padding(vertical = 8.dp),
-                )
-            } else if (searchState.results.isNotEmpty()) {
-                LazyColumn(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = 360.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    items(
-                        items = searchState.results,
-                        key = { "${it.source.name}_${it.id ?: it.name}_${it.latitude}_${it.longitude}" },
-                    ) { poi ->
-                        Card(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { onSelectPoi(poi) },
+            } else {
+                searchState.errorMessage?.let { notice ->
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .squircleBackground(
+                                color = colors.surfaceContainerHigh,
+                                cornerRadius = 14.dp,
+                            )
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                    ) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            Column(
-                                modifier = Modifier.padding(12.dp),
-                                verticalArrangement = Arrangement.spacedBy(4.dp),
-                            ) {
+                            Text(
+                                text = notice,
+                                fontSize = 12.sp,
+                                color = colors.onSurfaceVariantSummary,
+                            )
+                            if (searchState.showAmapKeyGuide) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.End,
                                 ) {
-                                    Text(
-                                        text = poi.name,
-                                        fontSize = 15.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = colors.onSurface,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.weight(1f),
-                                    )
-                                    StatusTag(
-                                        text = if (poi.source == GeocodingSource.AMAP) "高德" else "OSM",
-                                        container = colors.surfaceContainerHigh,
-                                        tint = colors.onSurfaceVariantSummary,
+                                    ActionPillButton(
+                                        label = "配置高德 Key",
+                                        highlighted = true,
+                                        onClick = onConfigureAmapKey,
                                     )
                                 }
-                                Text(
-                                    text = poi.address?.takeIf { it.isNotBlank() } ?: poi.displayName,
-                                    fontSize = 12.sp,
-                                    color = colors.onSurfaceVariantSummary,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
                             }
                         }
                     }
                 }
-            } else {
-                Text(
-                    text = "默认使用 OSM 搜点，配置高德 Key 后自动启用国内增强并回填行政区划。",
-                    fontSize = 12.sp,
-                    color = colors.onSurfaceVariantSummary,
-                    modifier = Modifier.padding(vertical = 6.dp),
-                )
+
+                if (searchState.results.isNotEmpty()) {
+                    LazyColumn(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 360.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        items(
+                            items = searchState.results,
+                            key = { "${it.source.name}_${it.id ?: it.name}_${it.latitude}_${it.longitude}" },
+                        ) { poi ->
+                            val isLocalSource = poi.source == LocalPoiCandidateSource.LOCAL
+                            Card(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { onSelectPoi(poi) },
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(12.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Text(
+                                            text = poi.name,
+                                            fontSize = 15.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = colors.onSurface,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        StatusTag(
+                                            text = poi.source.badgeLabel,
+                                            container = if (isLocalSource) {
+                                                colors.primary.copy(alpha = 0.14f)
+                                            } else {
+                                                colors.surfaceContainerHigh
+                                            },
+                                            tint = if (isLocalSource) {
+                                                colors.primary
+                                            } else {
+                                                colors.onSurfaceVariantSummary
+                                            },
+                                        )
+                                    }
+                                    Text(
+                                        text = poi.address?.takeIf { it.isNotBlank() } ?: poi.displayName,
+                                        fontSize = 12.sp,
+                                        color = colors.onSurfaceVariantSummary,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                } else if (searchState.errorMessage == null) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(
+                            text = if (searchState.hasAmapKey) {
+                                "已启用高德国内 POI 联想与本地省市/景区目录兜底。"
+                            } else {
+                                "支持本地省市/景区目录离线兜底与 OSM 搜点；配置高德 Key 可解锁国内全量联想。"
+                            },
+                            fontSize = 12.sp,
+                            color = colors.onSurfaceVariantSummary,
+                            modifier = Modifier.weight(1f),
+                        )
+                        if (!searchState.hasAmapKey) {
+                            Spacer(modifier = Modifier.width(8.dp))
+                            ActionPillButton(
+                                label = "配置高德 Key",
+                                highlighted = false,
+                                onClick = onConfigureAmapKey,
+                            )
+                        }
+                    }
+                }
             }
         }
     }

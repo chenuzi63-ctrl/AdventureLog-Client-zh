@@ -8,6 +8,11 @@ import com.desarrollodroide.adventurelog.core.data.LocalLocationRepository
 import com.desarrollodroide.adventurelog.core.data.LocalMediaAttachmentRepository
 import com.desarrollodroide.adventurelog.core.data.LocalMediaStorage
 import com.desarrollodroide.adventurelog.core.data.LocalVisitRepository
+import com.desarrollodroide.adventurelog.core.data.local.ChinaRegionSeed
+import com.desarrollodroide.adventurelog.core.data.local.ChinaScenicSpot
+import com.desarrollodroide.adventurelog.core.data.local.ChinaStaticCatalogLoader
+import com.desarrollodroide.adventurelog.core.data.local.GeocodingSource
+import com.desarrollodroide.adventurelog.core.data.local.LocalAmapConfigRepository
 import com.desarrollodroide.adventurelog.core.data.local.LocalFootprintCheckinRecord
 import com.desarrollodroide.adventurelog.core.data.local.LocalFootprintService
 import com.desarrollodroide.adventurelog.core.data.local.LocalGeocodingRepository
@@ -21,6 +26,7 @@ import com.desarrollodroide.adventurelog.core.model.Location
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -30,20 +36,387 @@ import kotlinx.coroutines.withContext
 import java.io.InputStream
 import java.util.TimeZone
 import java.util.UUID
+import kotlin.math.abs
 
 private const val MAX_LOCAL_QUERY_LIMIT = 5_000L
 private const val MEDIA_OWNER_LOCATION = "location"
 private const val MEDIA_TYPE_IMAGE = "image"
 private const val FOOTPRINT_SOURCE_PLACE_VISITED = "place_visited"
+private const val MAX_POI_RESULTS_LIMIT = 15
+private const val COORD_DUPLICATE_EPSILON = 0.003
+
+const val OSM_TIMEOUT_LOCAL_FALLBACK_MESSAGE =
+    "默认海外源（OSM）在国内直连易超时；已启用本地省市/景区目录兜底，配置个人高德 Key 可解锁全量国内秒级联想"
+
+enum class LocalPoiCandidateSource(val badgeLabel: String) {
+    AMAP("高德"),
+    OSM("OSM"),
+    LOCAL("本地"),
+}
+
+data class LocalPoiCandidate(
+    val id: String? = null,
+    val name: String,
+    val address: String? = null,
+    val displayName: String,
+    val latitude: Double,
+    val longitude: Double,
+    val adcode: String? = null,
+    val source: LocalPoiCandidateSource,
+)
 
 data class LocalPoiSearchState(
     val query: String = "",
     val isSearching: Boolean = false,
-    val results: List<LocalPoiResult> = emptyList(),
+    val results: List<LocalPoiCandidate> = emptyList(),
     val errorMessage: String? = null,
     val hasSearched: Boolean = false,
     val isReverseGeocoding: Boolean = false,
+    val hasAmapKey: Boolean = false,
+    val usedLocalFallback: Boolean = false,
+    val showAmapKeyGuide: Boolean = false,
 )
+
+data class LocalAmapKeySheetState(
+    val show: Boolean = false,
+    val hasKey: Boolean = false,
+    val savedKey: String = "",
+    val isTesting: Boolean = false,
+    val isSaving: Boolean = false,
+    val validationMessage: String? = null,
+    val validationSuccess: Boolean? = null,
+)
+
+internal data class PoiSearchResolution(
+    val results: List<LocalPoiCandidate>,
+    val errorMessage: String?,
+    val usedLocalFallback: Boolean,
+    val showAmapKeyGuide: Boolean,
+)
+
+fun LocalPoiResult.toCandidate(): LocalPoiCandidate = LocalPoiCandidate(
+    id = id,
+    name = name,
+    address = address,
+    displayName = displayName,
+    latitude = latitude,
+    longitude = longitude,
+    adcode = adcode?.trim()?.takeIf(::isValidSixDigitAdcode),
+    source = when (source) {
+        GeocodingSource.AMAP -> LocalPoiCandidateSource.AMAP
+        GeocodingSource.OSM_NOMINATIM -> LocalPoiCandidateSource.OSM
+    },
+)
+
+/**
+ * Searches bundled China static catalog (provinces/cities + 5A/4A scenic spots) by fuzzy name,
+ * region hierarchy, or 6-digit adcode. All coordinates are already WGS-84.
+ */
+fun searchLocalStaticCatalog(
+    query: String,
+    regions: List<ChinaRegionSeed>,
+    scenicSpots: List<ChinaScenicSpot>,
+    limit: Int = 10,
+): List<LocalPoiCandidate> {
+    val trimmed = query.trim()
+    if (trimmed.isEmpty() || limit <= 0) return emptyList()
+
+    val normalizedQuery = normalizePoiToken(trimmed)
+    val tokens = trimmed.lowercase()
+        .split(Regex("[\\s,，、·/\\-]+"))
+        .map { it.trim() }
+        .filter { it.isNotEmpty() }
+
+    val regionByAdcode = regions.associateBy { it.adcode }
+    val scored = mutableListOf<Pair<Int, LocalPoiCandidate>>()
+
+    for (spot in scenicSpots) {
+        val provinceName = regionByAdcode[spot.provinceAdcode]?.name.orEmpty()
+        val cityName = spot.cityAdcode?.let { regionByAdcode[it]?.name }.orEmpty()
+        val effectiveAdcode = spot.cityAdcode?.takeIf(::isValidSixDigitAdcode)
+            ?: spot.provinceAdcode.takeIf(::isValidSixDigitAdcode)
+        val searchBlob = listOf(spot.name, spot.regionText, provinceName, cityName, spot.level, effectiveAdcode.orEmpty())
+            .filter { it.isNotBlank() }
+            .joinToString(" ")
+        val score = scoreCatalogEntry(
+            rawQuery = trimmed,
+            normalizedQuery = normalizedQuery,
+            tokens = tokens,
+            primaryName = spot.name,
+            shortName = stripCommonPlaceSuffix(spot.name),
+            adcode = effectiveAdcode,
+            fullSearchBlob = searchBlob,
+            isScenicSpot = true,
+        )
+        if (score > 0) {
+            val address = spot.regionText.trim().takeIf { it.isNotEmpty() }
+                ?: listOf(provinceName, cityName).filter { it.isNotBlank() }.distinct().joinToString(" · ")
+                    .ifBlank { spot.name }
+            val display = if (spot.level.isNotBlank()) {
+                "${spot.name}（${spot.level}）· $address"
+            } else {
+                "${spot.name} · $address"
+            }
+            scored += score to LocalPoiCandidate(
+                id = "local-scenic-${spot.code}",
+                name = spot.name,
+                address = address,
+                displayName = display,
+                latitude = spot.lat,
+                longitude = spot.lon,
+                adcode = effectiveAdcode,
+                source = LocalPoiCandidateSource.LOCAL,
+            )
+        }
+    }
+
+    for (region in regions) {
+        val parentName = region.parentAdcode?.let { regionByAdcode[it]?.name }.orEmpty()
+        val shortName = stripAdminRegionSuffix(region.name)
+        val validAdcode = region.adcode.takeIf(::isValidSixDigitAdcode)
+        val searchBlob = listOf(parentName, region.name, shortName, region.adcode)
+            .filter { it.isNotBlank() }
+            .joinToString(" ")
+        val score = scoreCatalogEntry(
+            rawQuery = trimmed,
+            normalizedQuery = normalizedQuery,
+            tokens = tokens,
+            primaryName = region.name,
+            shortName = shortName,
+            adcode = validAdcode,
+            fullSearchBlob = searchBlob,
+            isScenicSpot = false,
+        )
+        if (score > 0) {
+            val address = when {
+                parentName.isNotBlank() && parentName != region.name -> "$parentName · ${region.name}"
+                region.level.equals("province", ignoreCase = true) -> "中国 · ${region.name}"
+                else -> region.name
+            }
+            scored += score to LocalPoiCandidate(
+                id = "local-region-${region.adcode}",
+                name = region.name,
+                address = address,
+                displayName = address,
+                latitude = region.lat,
+                longitude = region.lon,
+                adcode = validAdcode,
+                source = LocalPoiCandidateSource.LOCAL,
+            )
+        }
+    }
+
+    return scored
+        .sortedWith(
+            compareByDescending<Pair<Int, LocalPoiCandidate>> { it.first }
+                .thenBy { it.second.name.length }
+                .thenBy { it.second.id.orEmpty() },
+        )
+        .map { it.second }
+        .take(limit)
+}
+
+/**
+ * Merges online POI candidates (prioritized first) with deduplicated local static catalog
+ * candidates up to [limit].
+ */
+fun mergePoiCandidates(
+    online: List<LocalPoiCandidate>,
+    local: List<LocalPoiCandidate>,
+    limit: Int = MAX_POI_RESULTS_LIMIT,
+): List<LocalPoiCandidate> {
+    if (limit <= 0) return emptyList()
+    val merged = mutableListOf<LocalPoiCandidate>()
+    fun isDuplicate(candidate: LocalPoiCandidate): Boolean {
+        val candidateNorm = normalizePoiToken(candidate.name)
+        return merged.any { existing ->
+            val existingNorm = normalizePoiToken(existing.name)
+            val sameName = candidateNorm.isNotEmpty() && candidateNorm == existingNorm
+            val closeCoords = abs(existing.latitude - candidate.latitude) < COORD_DUPLICATE_EPSILON &&
+                abs(existing.longitude - candidate.longitude) < COORD_DUPLICATE_EPSILON
+            val overlappingName = candidateNorm.isNotEmpty() && existingNorm.isNotEmpty() &&
+                (candidateNorm.contains(existingNorm) || existingNorm.contains(candidateNorm))
+            sameName || (closeCoords && overlappingName)
+        }
+    }
+    for (item in online) {
+        if (merged.size >= limit) break
+        if (!isDuplicate(item)) merged += item
+    }
+    for (item in local) {
+        if (merged.size >= limit) break
+        if (!isDuplicate(item)) merged += item
+    }
+    return merged
+}
+
+internal fun resolvePoiSearchOutcome(
+    onlineResult: Result<List<LocalPoiResult>>?,
+    localCandidates: List<LocalPoiCandidate>,
+    hasAmapKey: Boolean,
+    limit: Int = MAX_POI_RESULTS_LIMIT,
+): PoiSearchResolution {
+    if (onlineResult == null) {
+        return if (localCandidates.isNotEmpty()) {
+            PoiSearchResolution(
+                results = localCandidates.take(limit),
+                errorMessage = if (!hasAmapKey) {
+                    OSM_TIMEOUT_LOCAL_FALLBACK_MESSAGE
+                } else {
+                    "在线搜点服务暂不可用，已启用本地省市/景区目录兜底"
+                },
+                usedLocalFallback = true,
+                showAmapKeyGuide = !hasAmapKey,
+            )
+        } else {
+            PoiSearchResolution(
+                results = emptyList(),
+                errorMessage = if (!hasAmapKey) {
+                    OSM_TIMEOUT_LOCAL_FALLBACK_MESSAGE
+                } else {
+                    "搜点服务暂不可用，可继续手动填写保存"
+                },
+                usedLocalFallback = false,
+                showAmapKeyGuide = !hasAmapKey,
+            )
+        }
+    }
+
+    return onlineResult.fold(
+        onSuccess = { onlinePois ->
+            val onlineCandidates = onlinePois.map { it.toCandidate() }
+            val merged = mergePoiCandidates(online = onlineCandidates, local = localCandidates, limit = limit)
+            when {
+                onlineCandidates.isNotEmpty() -> PoiSearchResolution(
+                    results = merged,
+                    errorMessage = null,
+                    usedLocalFallback = false,
+                    showAmapKeyGuide = false,
+                )
+                localCandidates.isNotEmpty() -> PoiSearchResolution(
+                    results = merged,
+                    errorMessage = if (!hasAmapKey) {
+                        "在线源未命中结果，已启用本地省市/景区目录兜底；配置个人高德 Key 可解锁全量国内秒级联想"
+                    } else {
+                        "在线源未命中结果，已为你展示本地省市/景区目录候选"
+                    },
+                    usedLocalFallback = true,
+                    showAmapKeyGuide = !hasAmapKey,
+                )
+                else -> PoiSearchResolution(
+                    results = emptyList(),
+                    errorMessage = if (!hasAmapKey) {
+                        "未找到相关地点；可尝试更具体的关键词、手动填写，或配置个人高德 Key 解锁全量国内秒级联想"
+                    } else {
+                        "未找到相关地点，可尝试更具体的关键词或手动填写"
+                    },
+                    usedLocalFallback = false,
+                    showAmapKeyGuide = !hasAmapKey,
+                )
+            }
+        },
+        onFailure = {
+            if (!hasAmapKey) {
+                PoiSearchResolution(
+                    results = localCandidates.take(limit),
+                    errorMessage = OSM_TIMEOUT_LOCAL_FALLBACK_MESSAGE,
+                    usedLocalFallback = localCandidates.isNotEmpty(),
+                    showAmapKeyGuide = true,
+                )
+            } else if (localCandidates.isNotEmpty()) {
+                PoiSearchResolution(
+                    results = localCandidates.take(limit),
+                    errorMessage = "在线搜点请求失败，已启用本地省市/景区目录兜底",
+                    usedLocalFallback = true,
+                    showAmapKeyGuide = false,
+                )
+            } else {
+                PoiSearchResolution(
+                    results = emptyList(),
+                    errorMessage = "在线搜点失败且本地目录未命中，仍可手动填写保存",
+                    usedLocalFallback = false,
+                    showAmapKeyGuide = false,
+                )
+            }
+        },
+    )
+}
+
+private fun scoreCatalogEntry(
+    rawQuery: String,
+    normalizedQuery: String,
+    tokens: List<String>,
+    primaryName: String,
+    shortName: String,
+    adcode: String?,
+    fullSearchBlob: String,
+    isScenicSpot: Boolean,
+): Int {
+    val normName = normalizePoiToken(primaryName)
+    val normShort = normalizePoiToken(shortName)
+    val normBlob = fullSearchBlob.lowercase()
+    val scenicBonus = if (isScenicSpot) 15 else 0
+
+    if (adcode != null && adcode == rawQuery) return 960 + scenicBonus
+    if (normalizedQuery.isNotEmpty()) {
+        if (normName == normalizedQuery || normShort == normalizedQuery) return 1000 + scenicBonus
+        if (normName.startsWith(normalizedQuery) || normShort.startsWith(normalizedQuery)) return 860 + scenicBonus
+        if (normName.contains(normalizedQuery) || normShort.contains(normalizedQuery)) return 760 + scenicBonus
+    }
+    if (tokens.isNotEmpty() && tokens.all { normBlob.contains(it) }) {
+        val allInName = tokens.all { primaryName.lowercase().contains(it) }
+        return (if (allInName) 700 else 580) + scenicBonus
+    }
+    if (normalizedQuery.length >= 2 && isSubsequence(normalizedQuery, normName)) {
+        return 460 + scenicBonus
+    }
+    return 0
+}
+
+private fun normalizePoiToken(value: String): String = value
+    .trim()
+    .lowercase()
+    .replace(Regex("[\\s·・,，。()（）\\[\\]【】\\-_]+"), "")
+
+private fun stripAdminRegionSuffix(name: String): String {
+    val suffixes = listOf(
+        "维吾尔自治区",
+        "壮族自治区",
+        "回族自治区",
+        "特别行政区",
+        "自治区",
+        "省",
+        "市",
+    )
+    for (suffix in suffixes) {
+        if (name.length > suffix.length && name.endsWith(suffix)) {
+            return name.removeSuffix(suffix)
+        }
+    }
+    return name
+}
+
+private fun stripCommonPlaceSuffix(name: String): String {
+    val suffixes = listOf("风景名胜区", "旅游景区", "旅游区", "风景区", "景区")
+    for (suffix in suffixes) {
+        if (name.length > suffix.length && name.endsWith(suffix)) {
+            return name.removeSuffix(suffix)
+        }
+    }
+    return name
+}
+
+private fun isSubsequence(needle: String, haystack: String): Boolean {
+    if (needle.isEmpty()) return false
+    var i = 0
+    for (ch in haystack) {
+        if (ch == needle[i]) {
+            i++
+            if (i == needle.length) return true
+        }
+    }
+    return false
+}
 
 class LocalPlacesViewModel(
     private val locationRepository: LocalLocationRepository,
@@ -53,6 +426,8 @@ class LocalPlacesViewModel(
     private val mediaStorage: LocalMediaStorage,
     private val geocodingRepository: LocalGeocodingRepository? = null,
     private val footprintService: LocalFootprintService? = null,
+    private val staticCatalogLoader: ChinaStaticCatalogLoader? = null,
+    private val amapConfigRepository: LocalAmapConfigRepository? = null,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : ViewModel() {
 
@@ -62,8 +437,21 @@ class LocalPlacesViewModel(
     private val _poiSearchState = MutableStateFlow(LocalPoiSearchState())
     val poiSearchState: StateFlow<LocalPoiSearchState> = _poiSearchState.asStateFlow()
 
+    private val _amapKeySheetState = MutableStateFlow(LocalAmapKeySheetState())
+    val amapKeySheetState: StateFlow<LocalAmapKeySheetState> = _amapKeySheetState.asStateFlow()
+
+    private var poiSearchJob: Job? = null
+
     init {
         refresh()
+        amapConfigRepository?.let { repo ->
+            viewModelScope.launch {
+                repo.observeHasKey().collect { hasKey ->
+                    _poiSearchState.update { it.copy(hasAmapKey = hasKey) }
+                    _amapKeySheetState.update { it.copy(hasKey = hasKey) }
+                }
+            }
+        }
     }
 
     fun refresh() {
@@ -131,6 +519,7 @@ class LocalPlacesViewModel(
 
     fun searchPoi(query: String) {
         val trimmed = query.trim()
+        poiSearchJob?.cancel()
         if (trimmed.isEmpty()) {
             _poiSearchState.update {
                 it.copy(
@@ -139,58 +528,218 @@ class LocalPlacesViewModel(
                     results = emptyList(),
                     errorMessage = "请输入地点关键词",
                     hasSearched = false,
+                    usedLocalFallback = false,
+                    showAmapKeyGuide = false,
                 )
             }
             return
         }
-        val repo = geocodingRepository
-        if (repo == null) {
-            _poiSearchState.update {
-                it.copy(
-                    query = query,
-                    isSearching = false,
-                    results = emptyList(),
-                    errorMessage = "搜点服务暂不可用，可继续手动填写保存",
-                    hasSearched = true,
-                )
-            }
-            return
-        }
-        viewModelScope.launch {
+        poiSearchJob = viewModelScope.launch {
             _poiSearchState.update {
                 it.copy(
                     query = query,
                     isSearching = true,
                     errorMessage = null,
                     hasSearched = true,
+                    usedLocalFallback = false,
+                    showAmapKeyGuide = false,
                 )
             }
-            val result = repo.searchPoi(trimmed, limit = 10)
-            result.fold(
-                onSuccess = { pois ->
-                    _poiSearchState.update {
-                        it.copy(
-                            isSearching = false,
-                            results = pois,
-                            errorMessage = if (pois.isEmpty()) "未找到相关地点，可尝试更具体的关键词或手动填写" else null,
-                        )
-                    }
-                },
-                onFailure = {
-                    _poiSearchState.update {
-                        it.copy(
-                            isSearching = false,
-                            results = emptyList(),
-                            errorMessage = "搜点失败（可能处于离线状态），仍可手动填写保存",
-                        )
-                    }
-                },
+            val hasAmapKey = runCatching { amapConfigRepository?.getKey() != null }.getOrDefault(false)
+            val localCandidates = loadLocalStaticCandidates(trimmed)
+            val repo = geocodingRepository
+            val onlineResult = repo?.searchPoi(trimmed, limit = 10)
+            val resolution = resolvePoiSearchOutcome(
+                onlineResult = onlineResult,
+                localCandidates = localCandidates,
+                hasAmapKey = hasAmapKey,
+                limit = MAX_POI_RESULTS_LIMIT,
             )
+            _poiSearchState.update {
+                it.copy(
+                    isSearching = false,
+                    results = resolution.results,
+                    errorMessage = resolution.errorMessage,
+                    hasAmapKey = hasAmapKey,
+                    usedLocalFallback = resolution.usedLocalFallback,
+                    showAmapKeyGuide = resolution.showAmapKeyGuide,
+                )
+            }
         }
     }
 
     fun clearPoiSearch() {
-        _poiSearchState.value = LocalPoiSearchState()
+        poiSearchJob?.cancel()
+        _poiSearchState.update { current ->
+            LocalPoiSearchState(hasAmapKey = current.hasAmapKey)
+        }
+    }
+
+    fun openAmapKeyConfig() {
+        viewModelScope.launch {
+            val saved = runCatching { amapConfigRepository?.getKey().orEmpty() }.getOrDefault("")
+            _amapKeySheetState.update {
+                it.copy(
+                    show = true,
+                    hasKey = saved.isNotBlank(),
+                    savedKey = saved,
+                    isTesting = false,
+                    isSaving = false,
+                    validationMessage = null,
+                    validationSuccess = null,
+                )
+            }
+        }
+    }
+
+    fun dismissAmapKeyConfig() {
+        _amapKeySheetState.update { it.copy(show = false) }
+    }
+
+    fun clearAmapKeyValidation() {
+        _amapKeySheetState.update {
+            it.copy(validationMessage = null, validationSuccess = null)
+        }
+    }
+
+    fun testAmapKey(key: String) {
+        val repo = amapConfigRepository
+        if (repo == null) {
+            _amapKeySheetState.update {
+                it.copy(
+                    validationSuccess = false,
+                    validationMessage = "当前环境未启用高德 Key 配置仓储",
+                )
+            }
+            return
+        }
+        viewModelScope.launch {
+            _amapKeySheetState.update {
+                it.copy(isTesting = true, validationMessage = null, validationSuccess = null)
+            }
+            val result = repo.testKeyValidity(key)
+            _amapKeySheetState.update {
+                it.copy(
+                    isTesting = false,
+                    validationSuccess = result.isValid,
+                    validationMessage = if (result.isValid) {
+                        "高德 Key 验证通过，可用于国内 POI 与逆地理增强"
+                    } else {
+                        result.errorMessage ?: "高德 Key 验证失败"
+                    },
+                )
+            }
+        }
+    }
+
+    fun saveAmapKey(
+        key: String,
+        autoRetryQuery: String? = null,
+    ) {
+        val trimmed = key.trim()
+        if (trimmed.isEmpty()) {
+            _amapKeySheetState.update {
+                it.copy(
+                    validationSuccess = false,
+                    validationMessage = "高德 WebService Key 不能为空",
+                )
+            }
+            return
+        }
+        val repo = amapConfigRepository
+        if (repo == null) {
+            _amapKeySheetState.update {
+                it.copy(
+                    validationSuccess = false,
+                    validationMessage = "当前环境未启用高德 Key 配置仓储",
+                )
+            }
+            return
+        }
+        viewModelScope.launch {
+            _amapKeySheetState.update { it.copy(isSaving = true) }
+            runCatching { repo.saveKey(trimmed) }
+                .onSuccess {
+                    _amapKeySheetState.update {
+                        it.copy(
+                            show = false,
+                            hasKey = true,
+                            savedKey = trimmed,
+                            isSaving = false,
+                            validationMessage = null,
+                            validationSuccess = null,
+                        )
+                    }
+                    _poiSearchState.update { it.copy(hasAmapKey = true) }
+                    val effectiveQuery = (autoRetryQuery ?: _poiSearchState.value.query).trim()
+                    _uiState.update {
+                        it.copy(
+                            statusMessage = if (effectiveQuery.isNotEmpty()) {
+                                "已保存高德 Key，正在重新搜索「$effectiveQuery」"
+                            } else {
+                                "已保存高德 WebService Key"
+                            },
+                        )
+                    }
+                    if (effectiveQuery.isNotEmpty()) {
+                        searchPoi(effectiveQuery)
+                    }
+                }
+                .onFailure { error ->
+                    _amapKeySheetState.update {
+                        it.copy(
+                            isSaving = false,
+                            validationSuccess = false,
+                            validationMessage = error.message?.takeIf { msg -> msg.isNotBlank() } ?: "保存高德 Key 失败",
+                        )
+                    }
+                }
+        }
+    }
+
+    fun clearAmapKey() {
+        val repo = amapConfigRepository ?: return
+        viewModelScope.launch {
+            _amapKeySheetState.update { it.copy(isSaving = true) }
+            runCatching { repo.clearKey() }
+                .onSuccess {
+                    _amapKeySheetState.update {
+                        it.copy(
+                            show = false,
+                            hasKey = false,
+                            savedKey = "",
+                            isSaving = false,
+                            validationMessage = null,
+                            validationSuccess = null,
+                        )
+                    }
+                    _poiSearchState.update { it.copy(hasAmapKey = false) }
+                    _uiState.update { it.copy(statusMessage = "已清除高德 WebService Key") }
+                }
+                .onFailure { error ->
+                    _amapKeySheetState.update {
+                        it.copy(
+                            isSaving = false,
+                            validationSuccess = false,
+                            validationMessage = error.message?.takeIf { msg -> msg.isNotBlank() } ?: "清除高德 Key 失败",
+                        )
+                    }
+                }
+        }
+    }
+
+    private suspend fun loadLocalStaticCandidates(query: String): List<LocalPoiCandidate> {
+        val loader = staticCatalogLoader ?: return emptyList()
+        return withContext(ioDispatcher) {
+            runCatching {
+                searchLocalStaticCatalog(
+                    query = query,
+                    regions = loader.regions,
+                    scenicSpots = loader.scenicSpots,
+                    limit = 10,
+                )
+            }.getOrDefault(emptyList())
+        }
     }
 
     fun reverseGeocode(
