@@ -109,7 +109,12 @@ fun LocalTripsTab(modifier: Modifier = Modifier) {
             }
         }
     }
-    val records by remember(trips) { trips.observeCollections() }.collectAsState(initial = null)
+    var listRetry by remember { mutableIntStateOf(0) }
+    val recordsState by key(listRetry) {
+        remember(trips, listRetry) { safeTripLoadFlow { trips.observeCollections() } }
+            .collectAsState(initial = LocalTripLoadState.Loading)
+    }
+    val records = (recordsState as? LocalTripLoadState.Ready)?.value
     var archived by rememberSaveable { mutableStateOf(false) }
     var selected by rememberSaveable { mutableStateOf<String?>(null) }
     var editorOpen by rememberSaveable { mutableStateOf(false) }
@@ -162,34 +167,50 @@ fun LocalTripsTab(modifier: Modifier = Modifier) {
             .fillMaxSize()
             .background(MiuixTheme.colorScheme.surface),
     ) {
-        when {
-            records == null -> {
+        when (recordsState) {
+            LocalTripLoadState.Loading -> {
                 CollectionsLoadingBox(
                     message = "正在读取行程…",
                     modifier = Modifier.fillMaxSize(),
                 )
             }
 
-            current != null -> key(current.id) {
-                TripDetails(
-                    trip = current,
-                    trips = trips,
-                    submit = submit,
-                    back = { selected = null },
-                    edit = { openEditEditor(current) },
-                    share = { share(current) },
-                )
+            LocalTripLoadState.Failed -> {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(16.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    SectionErrorPanel(
+                        message = "暂时无法读取本地行程，请稍后重试。",
+                        onRetry = { listRetry += 1 },
+                    )
+                }
             }
 
-            else -> {
-                LocalTripsListView(
-                    allTrips = allTrips,
-                    archived = archived,
-                    onSelectArchived = { archived = it },
-                    onCreateTrip = ::openCreateEditor,
-                    onOpenDetail = { selected = it.id },
-                    onShareTrip = ::share,
-                )
+            is LocalTripLoadState.Ready -> when {
+                current != null -> key(current.id) {
+                    TripDetails(
+                        trip = current,
+                        trips = trips,
+                        submit = submit,
+                        back = { selected = null },
+                        edit = { openEditEditor(current) },
+                        share = { share(current) },
+                    )
+                }
+
+                else -> {
+                    LocalTripsListView(
+                        allTrips = allTrips,
+                        archived = archived,
+                        onSelectArchived = { archived = it },
+                        onCreateTrip = ::openCreateEditor,
+                        onOpenDetail = { selected = it.id },
+                        onShareTrip = ::share,
+                    )
+                }
             }
         }
     }
@@ -586,72 +607,135 @@ private fun TripDetails(
 @Composable
 private fun Places(id: String, trips: LocalCollectionRepository, submit: Submit) {
     val locations = koinInject<LocalLocationRepository>()
-    val linked by remember { trips.observeLocationsForCollection(id) }.collectAsState(initial = null)
+    var linkedRetry by remember(id) { mutableIntStateOf(0) }
+    val linkedState by key(id, linkedRetry) {
+        remember(trips, id, linkedRetry) { safeTripLoadFlow { trips.observeLocationsForCollection(id) } }
+            .collectAsState(initial = LocalTripLoadState.Loading)
+    }
+    val linked = (linkedState as? LocalTripLoadState.Ready)?.value
     var query by rememberSaveable { mutableStateOf("") }
     var limit by remember(query) { mutableIntStateOf(20) }
-    val candidates by produceState(initialValue = emptyList<Pair<String, String>>(), query, linked, limit) {
-        value = withContext(Dispatchers.IO) {
-            val ids = linked.orEmpty().map { it.id }.toSet()
-            // Include enough rows to skip every linked place and detect another page.
-            locations.search(query, limit = limit.toLong() + ids.size + 1)
-                .filterNot { it.id in ids }
-                .map { it.id to it.name }
+    var candidateRetry by remember(id) { mutableIntStateOf(0) }
+    val candidatesState by produceState<LocalTripLoadState<List<Pair<String, String>>>>(
+        initialValue = LocalTripLoadState.Loading,
+        query,
+        linked,
+        limit,
+        candidateRetry,
+    ) {
+        value = LocalTripLoadState.Loading
+        value = try {
+            val items = withContext(Dispatchers.IO) {
+                val ids = linked.orEmpty().map { it.id }.toSet()
+                // Include enough rows to skip every linked place and detect another page.
+                locations.search(query, limit = limit.toLong() + ids.size + 1)
+                    .filterNot { it.id in ids }
+                    .map { it.id to it.name }
+            }
+            LocalTripLoadState.Ready(items)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            LocalTripLoadState.Failed
         }
     }
-    val places = linked ?: return
-    fun move(index: Int, to: Int) {
-        val order = places.map { it.id }.toMutableList()
-        order.add(to, order.removeAt(index))
-        submit { trips.reorderLocations(id, order) }
-    }
-    Panel {
-        Heading("行程地点 · ${places.size}")
-        places.forEachIndexed { i, place ->
-            Text("${i + 1}. ${place.name}")
-            Actions {
-                if (i > 0) Action("上移") { move(i, i - 1) }
-                if (i < places.lastIndex) Action("下移") { move(i, i + 1) }
-                Action("移除") { submit { trips.removeLocation(id, place.id) } }
+    when (val state = linkedState) {
+        LocalTripLoadState.Loading -> {
+            Panel { Text("正在读取行程地点…", color = MiuixTheme.colorScheme.onSurfaceVariantSummary) }
+            return
+        }
+
+        LocalTripLoadState.Failed -> {
+            SectionErrorPanel("暂时无法读取行程地点，请稍后重试。") { linkedRetry += 1 }
+            return
+        }
+
+        is LocalTripLoadState.Ready -> {
+            val places = state.value
+            fun move(index: Int, to: Int) {
+                val order = places.map { it.id }.toMutableList()
+                order.add(to, order.removeAt(index))
+                submit { trips.reorderLocations(id, order) }
+            }
+            Panel {
+                Heading("行程地点 · ${places.size}")
+                places.forEachIndexed { i, place ->
+                    Text("${i + 1}. ${place.name}")
+                    Actions {
+                        if (i > 0) Action("上移") { move(i, i - 1) }
+                        if (i < places.lastIndex) Action("下移") { move(i, i + 1) }
+                        Action("移除") { submit { trips.removeLocation(id, place.id) } }
+                    }
+                }
             }
         }
     }
     Panel {
         Field("搜索本地地点", query) { query = it }
-        if (candidates.isEmpty()) Text("暂无可添加的地点")
-        candidates.take(limit).forEach { (placeId, name) ->
-            Action("添加 · $name") {
-                submit {
-                    val order = trips.listLocationLinks(id).maxOfOrNull { it.sortOrder } ?: -1L
-                    trips.addLocation(id, placeId, order + 1, now())
+        when (val state = candidatesState) {
+            LocalTripLoadState.Loading -> Text("正在搜索本地地点…", color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+            LocalTripLoadState.Failed -> {
+                Text("暂时无法读取候选地点，请重试。", color = MiuixTheme.colorScheme.error)
+                Action("重试", true) { candidateRetry += 1 }
+            }
+            is LocalTripLoadState.Ready -> {
+                val candidates = state.value
+                if (candidates.isEmpty()) Text("暂无可添加的地点")
+                candidates.take(limit).forEach { (placeId, name) ->
+                    Action("添加 · $name") {
+                        submit {
+                            val order = trips.listLocationLinks(id).maxOfOrNull { it.sortOrder } ?: -1L
+                            trips.addLocation(id, placeId, order + 1, now())
+                        }
+                    }
                 }
+                if (candidates.size > limit) Action("显示更多地点") { limit += 20 }
             }
         }
-        if (candidates.size > limit) Action("显示更多地点") { limit += 20 }
     }
 }
 
 @Composable
 private fun Days(trip: LocalCollectionRecord, submit: Submit) {
     val repo = koinInject<LocalItineraryRepository>()
-    val entries by remember { repo.observeItems(trip.id) }.collectAsState(emptyList())
-    var date by rememberSaveable { mutableStateOf((trip.startDate ?: now()).dateLabel()) }
-    Panel {
-        CollectionsDateTimePickerField(
-            label = "日程日期（选填，留空归入未定日期）",
-            value = date,
-            onValueChange = { date = it },
-        )
-        val day = date.takeIf { it.isNotBlank() }?.tripDate()
-        AddRow("日程内容", submit) { title ->
-            val order = entries.filter { it.dayDate == day }.maxOfOrNull { it.sortOrder } ?: -1L
-            repo.createItem(LocalItineraryItemRecord(newId(), trip.id, day, order + 1, "note", title = title))
-        }
+    var retry by remember(trip.id) { mutableIntStateOf(0) }
+    val entriesState by key(trip.id, retry) {
+        remember(repo, trip.id, retry) { safeTripLoadFlow { repo.observeItems(trip.id) } }
+            .collectAsState(initial = LocalTripLoadState.Loading)
     }
-    entries.groupBy { it.dayDate }.forEach { (day, rows) ->
-        Panel {
-            Heading(day?.dateLabel() ?: "未定日期")
-            rows.forEach { row ->
-                RemoveRow(row.title ?: row.itemType) { submit { repo.deleteItem(row.id) } }
+    var date by rememberSaveable { mutableStateOf((trip.startDate ?: now()).dateLabel()) }
+    when (val state = entriesState) {
+        LocalTripLoadState.Loading -> {
+            Panel { Text("正在读取行程日程…", color = MiuixTheme.colorScheme.onSurfaceVariantSummary) }
+            return
+        }
+
+        LocalTripLoadState.Failed -> {
+            SectionErrorPanel("暂时无法读取行程日程，请稍后重试。") { retry += 1 }
+            return
+        }
+
+        is LocalTripLoadState.Ready -> {
+            val entries = state.value
+            Panel {
+                CollectionsDateTimePickerField(
+                    label = "日程日期（选填，留空归入未定日期）",
+                    value = date,
+                    onValueChange = { date = it },
+                )
+                val day = date.takeIf { it.isNotBlank() }?.tripDate()
+                AddRow("日程内容", submit) { title ->
+                    val order = entries.filter { it.dayDate == day }.maxOfOrNull { it.sortOrder } ?: -1L
+                    repo.createItem(LocalItineraryItemRecord(newId(), trip.id, day, order + 1, "note", title = title))
+                }
+            }
+            entries.groupBy { it.dayDate }.forEach { (day, rows) ->
+                Panel {
+                    Heading(day?.dateLabel() ?: "未定日期")
+                    rows.forEach { row ->
+                        RemoveRow(row.title ?: row.itemType) { submit { repo.deleteItem(row.id) } }
+                    }
+                }
             }
         }
     }
@@ -660,8 +744,16 @@ private fun Days(trip: LocalCollectionRecord, submit: Submit) {
 @Composable
 private fun Travel(id: String, submit: Submit) {
     val repo = koinInject<LocalTravelRepository>()
-    val stays by remember { repo.observeLodging(id) }.collectAsState(emptyList())
-    val rides by remember { repo.observeTransports(id) }.collectAsState(emptyList())
+    var stayRetry by remember(id) { mutableIntStateOf(0) }
+    var rideRetry by remember(id) { mutableIntStateOf(0) }
+    val staysState by key(id, stayRetry) {
+        remember(repo, id, stayRetry) { safeTripLoadFlow { repo.observeLodging(id) } }
+            .collectAsState(initial = LocalTripLoadState.Loading)
+    }
+    val ridesState by key(id, rideRetry) {
+        remember(repo, id, rideRetry) { safeTripLoadFlow { repo.observeTransports(id) } }
+            .collectAsState(initial = LocalTripLoadState.Loading)
+    }
 
     var stayName by rememberSaveable { mutableStateOf("") }
     var stayCheckIn by rememberSaveable { mutableStateOf("") }
@@ -673,104 +765,122 @@ private fun Travel(id: String, submit: Submit) {
     var rideArrive by rememberSaveable { mutableStateOf("") }
     val rideDateError = validateTripDateRange(rideDepart, rideArrive)
 
-    Panel {
-        Heading("住宿")
-        Field("住宿名称", stayName) { stayName = it }
-        CollectionsDateTimePickerField(
-            label = "入住日期（选填）",
-            value = stayCheckIn,
-            onValueChange = { stayCheckIn = it },
-            latest = stayCheckOut.takeIf { it.isNotBlank() },
-        )
-        CollectionsDateTimePickerField(
-            label = "退房日期（选填）",
-            value = stayCheckOut,
-            onValueChange = { stayCheckOut = it },
-            earliest = stayCheckIn.takeIf { it.isNotBlank() },
-        )
-        if (stayDateError != null) {
-            Text(stayDateError, style = MiuixTheme.textStyles.footnote1, color = MiuixTheme.colorScheme.error)
-        }
-        TextButton(
-            text = "添加住宿",
-            enabled = stayName.isNotBlank() && stayDateError == null,
-            onClick = {
-                val title = stayName.trim()
-                val checkInMillis = stayCheckIn.takeIf { it.isNotBlank() }?.tripDate()
-                val checkOutMillis = stayCheckOut.takeIf { it.isNotBlank() }?.tripDate()
-                submit {
-                    repo.createLodging(
-                        LocalLodgingRecord(
-                            id = newId(),
-                            collectionId = id,
-                            name = title,
-                            type = "hotel",
-                            checkIn = checkInMillis,
-                            checkOut = checkOutMillis,
-                            createdAt = now(),
-                        ),
-                    )
-                    stayName = ""
-                    stayCheckIn = ""
-                    stayCheckOut = ""
+    when (val state = staysState) {
+        LocalTripLoadState.Failed -> SectionErrorPanel("暂时无法读取住宿记录，请稍后重试。") { stayRetry += 1 }
+        else -> {
+            val stays = (state as? LocalTripLoadState.Ready)?.value.orEmpty()
+            Panel {
+                Heading("住宿")
+                Field("住宿名称", stayName) { stayName = it }
+                CollectionsDateTimePickerField(
+                    label = "入住日期（选填）",
+                    value = stayCheckIn,
+                    onValueChange = { stayCheckIn = it },
+                    latest = stayCheckOut.takeIf { it.isNotBlank() },
+                )
+                CollectionsDateTimePickerField(
+                    label = "退房日期（选填）",
+                    value = stayCheckOut,
+                    onValueChange = { stayCheckOut = it },
+                    earliest = stayCheckIn.takeIf { it.isNotBlank() },
+                )
+                if (stayDateError != null) {
+                    Text(stayDateError, style = MiuixTheme.textStyles.footnote1, color = MiuixTheme.colorScheme.error)
                 }
-            },
-            colors = ButtonDefaults.textButtonColorsPrimary(),
-        )
-        stays.forEach { row ->
-            val dates = formatDateRangeLabel(row.checkIn, row.checkOut)
-            val label = if (dates != null) "${row.name} · $dates" else row.name
-            RemoveRow(label) { submit { repo.deleteLodging(row.id) } }
+                TextButton(
+                    text = "添加住宿",
+                    enabled = stayName.isNotBlank() && stayDateError == null,
+                    onClick = {
+                        val title = stayName.trim()
+                        val checkInMillis = stayCheckIn.takeIf { it.isNotBlank() }?.tripDate()
+                        val checkOutMillis = stayCheckOut.takeIf { it.isNotBlank() }?.tripDate()
+                        submit {
+                            repo.createLodging(
+                                LocalLodgingRecord(
+                                    id = newId(),
+                                    collectionId = id,
+                                    name = title,
+                                    type = "hotel",
+                                    checkIn = checkInMillis,
+                                    checkOut = checkOutMillis,
+                                    createdAt = now(),
+                                ),
+                            )
+                            stayName = ""
+                            stayCheckIn = ""
+                            stayCheckOut = ""
+                        }
+                    },
+                    colors = ButtonDefaults.textButtonColorsPrimary(),
+                )
+                if (state is LocalTripLoadState.Loading) {
+                    Text("正在读取住宿记录…", color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+                }
+                stays.forEach { row ->
+                    val dates = formatDateRangeLabel(row.checkIn, row.checkOut)
+                    val label = if (dates != null) "${row.name} · $dates" else row.name
+                    RemoveRow(label) { submit { repo.deleteLodging(row.id) } }
+                }
+            }
         }
     }
-    Panel {
-        Heading("交通")
-        Field("车次、航班或路线", rideName) { rideName = it }
-        CollectionsDateTimePickerField(
-            label = "出发日期（选填）",
-            value = rideDepart,
-            onValueChange = { rideDepart = it },
-            latest = rideArrive.takeIf { it.isNotBlank() },
-        )
-        CollectionsDateTimePickerField(
-            label = "到达日期（选填）",
-            value = rideArrive,
-            onValueChange = { rideArrive = it },
-            earliest = rideDepart.takeIf { it.isNotBlank() },
-        )
-        if (rideDateError != null) {
-            Text(rideDateError, style = MiuixTheme.textStyles.footnote1, color = MiuixTheme.colorScheme.error)
-        }
-        TextButton(
-            text = "添加交通",
-            enabled = rideName.isNotBlank() && rideDateError == null,
-            onClick = {
-                val title = rideName.trim()
-                val departMillis = rideDepart.takeIf { it.isNotBlank() }?.tripDate()
-                val arriveMillis = rideArrive.takeIf { it.isNotBlank() }?.tripDate()
-                submit {
-                    repo.createTransport(
-                        LocalTransportRecord(
-                            id = newId(),
-                            collectionId = id,
-                            type = "other",
-                            name = title,
-                            departureTime = departMillis,
-                            arrivalTime = arriveMillis,
-                            createdAt = now(),
-                        ),
-                    )
-                    rideName = ""
-                    rideDepart = ""
-                    rideArrive = ""
+    when (val state = ridesState) {
+        LocalTripLoadState.Failed -> SectionErrorPanel("暂时无法读取交通记录，请稍后重试。") { rideRetry += 1 }
+        else -> {
+            val rides = (state as? LocalTripLoadState.Ready)?.value.orEmpty()
+            Panel {
+                Heading("交通")
+                Field("车次、航班或路线", rideName) { rideName = it }
+                CollectionsDateTimePickerField(
+                    label = "出发日期（选填）",
+                    value = rideDepart,
+                    onValueChange = { rideDepart = it },
+                    latest = rideArrive.takeIf { it.isNotBlank() },
+                )
+                CollectionsDateTimePickerField(
+                    label = "到达日期（选填）",
+                    value = rideArrive,
+                    onValueChange = { rideArrive = it },
+                    earliest = rideDepart.takeIf { it.isNotBlank() },
+                )
+                if (rideDateError != null) {
+                    Text(rideDateError, style = MiuixTheme.textStyles.footnote1, color = MiuixTheme.colorScheme.error)
                 }
-            },
-            colors = ButtonDefaults.textButtonColorsPrimary(),
-        )
-        rides.forEach { row ->
-            val dates = formatDateRangeLabel(row.departureTime, row.arrivalTime)
-            val label = if (dates != null) "${row.name} · $dates" else row.name
-            RemoveRow(label) { submit { repo.deleteTransport(row.id) } }
+                TextButton(
+                    text = "添加交通",
+                    enabled = rideName.isNotBlank() && rideDateError == null,
+                    onClick = {
+                        val title = rideName.trim()
+                        val departMillis = rideDepart.takeIf { it.isNotBlank() }?.tripDate()
+                        val arriveMillis = rideArrive.takeIf { it.isNotBlank() }?.tripDate()
+                        submit {
+                            repo.createTransport(
+                                LocalTransportRecord(
+                                    id = newId(),
+                                    collectionId = id,
+                                    type = "other",
+                                    name = title,
+                                    departureTime = departMillis,
+                                    arrivalTime = arriveMillis,
+                                    createdAt = now(),
+                                ),
+                            )
+                            rideName = ""
+                            rideDepart = ""
+                            rideArrive = ""
+                        }
+                    },
+                    colors = ButtonDefaults.textButtonColorsPrimary(),
+                )
+                if (state is LocalTripLoadState.Loading) {
+                    Text("正在读取交通记录…", color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+                }
+                rides.forEach { row ->
+                    val dates = formatDateRangeLabel(row.departureTime, row.arrivalTime)
+                    val label = if (dates != null) "${row.name} · $dates" else row.name
+                    RemoveRow(label) { submit { repo.deleteTransport(row.id) } }
+                }
+            }
         }
     }
 }
@@ -778,12 +888,29 @@ private fun Travel(id: String, submit: Submit) {
 @Composable
 private fun Money(id: String, submit: Submit) {
     val repo = koinInject<LocalFinanceRepository>()
-    val data by remember {
-        combine(repo.observeBudgets(id), repo.observeExpenses(id)) { budgets, expenses ->
-            Triple(budgets, expenses, repo.getCollectionSpendSummary(id))
+    var retry by remember(id) { mutableIntStateOf(0) }
+    val dataState by key(id, retry) {
+        remember(repo, id, retry) {
+            safeTripLoadFlow {
+                combine(repo.observeBudgets(id), repo.observeExpenses(id)) { budgets, expenses ->
+                    Triple(budgets, expenses, repo.getCollectionSpendSummary(id))
+                }
+            }
+        }.collectAsState(initial = LocalTripLoadState.Loading)
+    }
+    val (budgets, expenses, summary) = when (val state = dataState) {
+        LocalTripLoadState.Loading -> {
+            Panel { Text("正在读取预算与支出汇总…", color = MiuixTheme.colorScheme.onSurfaceVariantSummary) }
+            return
         }
-    }.collectAsState(initial = null)
-    val (budgets, expenses, summary) = data ?: return
+
+        LocalTripLoadState.Failed -> {
+            SectionErrorPanel("暂时无法读取预算与支出汇总，请稍后重试。") { retry += 1 }
+            return
+        }
+
+        is LocalTripLoadState.Ready -> state.value
+    }
     val budget = budgets.firstOrNull()
     Panel {
         Heading("总预算 ¥${summary.totalBudgetMinor.yuan()}")
@@ -829,45 +956,99 @@ private fun Money(id: String, submit: Submit) {
 @Composable
 private fun Plans(id: String, submit: Submit) {
     val repo = koinInject<LocalPlanningRepository>()
-    val lists by remember { repo.observeChecklists(id) }.collectAsState(emptyList())
-    val notes by remember { repo.observeNotes(id) }.collectAsState(emptyList())
-    Panel {
-        Heading("清单")
-        AddRow("清单名称", submit) { repo.createChecklist(LocalChecklistRecord(newId(), id, it, createdAt = now())) }
+    var checklistsRetry by remember(id) { mutableIntStateOf(0) }
+    var notesRetry by remember(id) { mutableIntStateOf(0) }
+    val listsState by key(id, checklistsRetry) {
+        remember(repo, id, checklistsRetry) { safeTripLoadFlow { repo.observeChecklists(id) } }
+            .collectAsState(initial = LocalTripLoadState.Loading)
     }
-    lists.forEach { list ->
-        key(list.id) {
-            val rows by remember { repo.observeChecklistItems(list.id) }.collectAsState(emptyList())
+    val notesState by key(id, notesRetry) {
+        remember(repo, id, notesRetry) { safeTripLoadFlow { repo.observeNotes(id) } }
+            .collectAsState(initial = LocalTripLoadState.Loading)
+    }
+    when (val state = listsState) {
+        LocalTripLoadState.Failed -> SectionErrorPanel("暂时无法读取行程清单，请稍后重试。") { checklistsRetry += 1 }
+        else -> {
+            val lists = (state as? LocalTripLoadState.Ready)?.value.orEmpty()
             Panel {
-                RemoveRow("${list.name} · ${rows.progressLabel()}") { submit { repo.deleteChecklist(list.id) } }
-                rows.forEach { row ->
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(state = if (row.isChecked) ToggleableState.On else ToggleableState.Off, onClick = {
-                            submit { repo.setChecklistItemChecked(row.id, !row.isChecked) }
-                        })
-                        Text(row.name, modifier = Modifier.weight(1f).padding(start = 8.dp))
-                        Action("删除") { submit { repo.deleteChecklistItem(row.id) } }
-                    }
+                Heading("清单")
+                AddRow("清单名称", submit) { repo.createChecklist(LocalChecklistRecord(newId(), id, it, createdAt = now())) }
+                if (state is LocalTripLoadState.Loading) {
+                    Text("正在读取行程清单…", color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
                 }
-                AddRow("清单项", submit) {
-                    val order = (rows.maxOfOrNull { row -> row.sortOrder } ?: -1L) + 1
-                    repo.createChecklistItem(LocalChecklistItemRecord(newId(), list.id, it, sortOrder = order))
+            }
+            lists.forEach { list ->
+                key(list.id) {
+                    var itemsRetry by remember(list.id) { mutableIntStateOf(0) }
+                    val rowsState by key(list.id, itemsRetry) {
+                        remember(repo, list.id, itemsRetry) { safeTripLoadFlow { repo.observeChecklistItems(list.id) } }
+                            .collectAsState(initial = LocalTripLoadState.Loading)
+                    }
+                    when (val itemState = rowsState) {
+                        LocalTripLoadState.Failed -> {
+                            SectionErrorPanel("暂时无法读取「${list.name}」的清单项，请稍后重试。") { itemsRetry += 1 }
+                        }
+
+                        else -> {
+                            val rows = (itemState as? LocalTripLoadState.Ready)?.value.orEmpty()
+                            Panel {
+                                RemoveRow("${list.name} · ${rows.progressLabel()}") { submit { repo.deleteChecklist(list.id) } }
+                                if (itemState is LocalTripLoadState.Loading) {
+                                    Text("正在读取清单项…", color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+                                }
+                                rows.forEach { row ->
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Checkbox(state = if (row.isChecked) ToggleableState.On else ToggleableState.Off, onClick = {
+                                            submit { repo.setChecklistItemChecked(row.id, !row.isChecked) }
+                                        })
+                                        Text(row.name, modifier = Modifier.weight(1f).padding(start = 8.dp))
+                                        Action("删除") { submit { repo.deleteChecklistItem(row.id) } }
+                                    }
+                                }
+                                AddRow("清单项", submit) {
+                                    val order = (rows.maxOfOrNull { row -> row.sortOrder } ?: -1L) + 1
+                                    repo.createChecklistItem(LocalChecklistItemRecord(newId(), list.id, it, sortOrder = order))
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
     }
+    when (val state = notesState) {
+        LocalTripLoadState.Failed -> SectionErrorPanel("暂时无法读取行程笔记，请稍后重试。") { notesRetry += 1 }
+        else -> {
+            val notes = (state as? LocalTripLoadState.Ready)?.value.orEmpty()
+            Panel {
+                Heading("笔记")
+                var body by rememberSaveable { mutableStateOf("") }
+                TextField(value = body, onValueChange = { body = it }, label = "正文（选填）", modifier = Modifier.fillMaxWidth())
+                AddRow("笔记标题", submit) {
+                    repo.createNote(LocalNoteRecord(newId(), id, it, body.trim(), createdAt = now(), updatedAt = now()))
+                    body = ""
+                }
+                if (state is LocalTripLoadState.Loading) {
+                    Text("正在读取行程笔记…", color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+                }
+                notes.forEach { row ->
+                    RemoveRow(row.name) { submit { repo.deleteNote(row.id) } }
+                    row.content?.takeIf { it.isNotBlank() }?.let { Text(it) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SectionErrorPanel(message: String, onRetry: () -> Unit) {
     Panel {
-        Heading("笔记")
-        var body by rememberSaveable { mutableStateOf("") }
-        TextField(value = body, onValueChange = { body = it }, label = "正文（选填）", modifier = Modifier.fillMaxWidth())
-        AddRow("笔记标题", submit) {
-            repo.createNote(LocalNoteRecord(newId(), id, it, body.trim(), createdAt = now(), updatedAt = now()))
-            body = ""
-        }
-        notes.forEach { row ->
-            RemoveRow(row.name) { submit { repo.deleteNote(row.id) } }
-            row.content?.takeIf { it.isNotBlank() }?.let { Text(it) }
-        }
+        Text(
+            text = message,
+            style = MiuixTheme.textStyles.body2,
+            color = MiuixTheme.colorScheme.onSurface,
+        )
+        Action("重试", primary = true, click = onRetry)
     }
 }
 

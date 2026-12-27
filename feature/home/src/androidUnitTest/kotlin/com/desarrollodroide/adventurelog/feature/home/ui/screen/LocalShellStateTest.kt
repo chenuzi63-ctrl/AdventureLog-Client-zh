@@ -231,4 +231,36 @@ class LocalShellStateTest {
         assertEquals("旅程进行中 · 第 2 天", formatLocalTripCountdownPill(ongoingTrip, dec27Utc, zoneOffsetMillis = 0L))
         assertEquals("2026年12月26日 至 2026年12月29日", formatLocalTripDateRange(ongoingTrip.startDateMillis, ongoingTrip.endDateMillis, zoneOffsetMillis = 0L))
     }
+
+    @Test
+    fun nonFiniteTemperaturesDegradeSafelyWithoutCrashing() {
+        assertEquals("--°", formatTemperatureC(Double.NaN))
+        assertEquals("--°", formatTemperatureC(Double.POSITIVE_INFINITY))
+        assertEquals("--°", formatTemperatureC(Double.NEGATIVE_INFINITY))
+
+        assertEquals("--°", formatForecastTempRange(Double.NaN, Double.POSITIVE_INFINITY))
+        assertEquals("--°", formatForecastTempRange(null, null))
+        assertEquals("20°", formatForecastTempRange(Double.NaN, 19.6))
+        assertEquals("8°", formatForecastTempRange(8.2, Double.NEGATIVE_INFINITY))
+
+        val corruptedDay = LocalWeatherForecastDay(
+            date = "2026-12-28",
+            conditionText = "晴",
+            tempMinC = Double.NaN,
+            tempMaxC = Double.POSITIVE_INFINITY,
+        )
+        assertEquals("12-28 · 晴 · --°", formatForecastDaySummary(corruptedDay))
+    }
+
+    @Test
+    fun countdownUpdatesAcrossMidnightBoundary() {
+        val day = 86_400_000L
+        val beforeMidnight = 20_814L * day + (23 * 3600 + 59 * 60) * 1000L
+        val afterMidnight = 20_815L * day + 60_000L
+        val trip = LocalHomeTripSummary("t-ny", "跨年行", startDateMillis = 20_816L * day, endDateMillis = 20_818L * day)
+
+        assertEquals("下一趟行程 · 2天后出发", formatLocalTripCountdownPill(trip, beforeMidnight, zoneOffsetMillis = 0L))
+        assertEquals("下一趟行程 · 明天出发", formatLocalTripCountdownPill(trip, afterMidnight, zoneOffsetMillis = 0L))
+        assertEquals("明天出发", formatLocalTripStatusBadge(trip, afterMidnight, zoneOffsetMillis = 0L))
+    }
 }
