@@ -66,6 +66,7 @@ fun DestinationWeatherCard(
     model: WeatherCardUiModel,
     onRefresh: () -> Unit = {},
     modifier: Modifier = Modifier,
+    cornerAction: (@Composable () -> Unit)? = null,
 ) {
     val colorScheme = MiuixTheme.colorScheme
     val forecasts = model.forecasts.take(ForecastDays)
@@ -134,17 +135,23 @@ fun DestinationWeatherCard(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-                IconButton(
-                    onClick = onRefresh,
-                    minWidth = MinTouchTarget,
-                    minHeight = MinTouchTarget,
-                ) {
-                    Icon(
-                        imageVector = MiuixIcons.Refresh,
-                        contentDescription = "刷新天气",
-                        tint = colorScheme.onSurfaceVariantActions,
-                        modifier = Modifier.size(18.dp),
-                    )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (cornerAction != null) {
+                        cornerAction()
+                        Spacer(modifier = Modifier.width(2.dp))
+                    }
+                    IconButton(
+                        onClick = onRefresh,
+                        minWidth = MinTouchTarget,
+                        minHeight = MinTouchTarget,
+                    ) {
+                        Icon(
+                            imageVector = MiuixIcons.Refresh,
+                            contentDescription = "刷新天气",
+                            tint = colorScheme.onSurfaceVariantActions,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
                 }
             }
 

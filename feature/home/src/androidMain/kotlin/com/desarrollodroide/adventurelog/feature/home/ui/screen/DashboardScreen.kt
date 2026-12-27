@@ -43,6 +43,7 @@ import com.adventurelog.china.contract.NextTripCardUiModel
 import com.adventurelog.china.contract.TripBudgetSummaryUiModel
 import com.adventurelog.china.contract.WeatherCardUiModel
 import com.adventurelog.china.contract.WeatherForecastItem
+import com.adventurelog.china.ui.components.AmapEnhancePill
 import com.adventurelog.china.ui.components.DestinationWeatherCard
 import com.adventurelog.china.ui.components.FootprintSummaryCard
 import com.adventurelog.china.ui.components.NextTripDashboardCard
@@ -107,6 +108,8 @@ fun DashboardScreen(
     onSeeWorld: () -> Unit = { },
     onRefresh: () -> Unit = onRetry,
     onRefreshWeather: () -> Unit = { },
+    hasAmapKey: Boolean = true,
+    onConfigureAmapKey: (() -> Unit)? = null,
 ) {
     WithShellMiuixTheme {
         val colorScheme = MiuixTheme.colorScheme
@@ -172,6 +175,8 @@ fun DashboardScreen(
                         onAddCollection = onAddCollection,
                         onSeeWorld = onSeeWorld,
                         onRefreshWeather = onRefreshWeather,
+                        hasAmapKey = hasAmapKey,
+                        onConfigureAmapKey = onConfigureAmapKey,
                     )
                 }
             }
@@ -226,6 +231,8 @@ private fun DashboardContent(
     onAddCollection: () -> Unit,
     onSeeWorld: () -> Unit,
     onRefreshWeather: () -> Unit,
+    hasAmapKey: Boolean = true,
+    onConfigureAmapKey: (() -> Unit)? = null,
 ) {
     val dashboard = state.dashboard
     val nextTrip = dashboard.nextTrip
@@ -281,6 +288,11 @@ private fun DashboardContent(
                     weatherModel != null -> DestinationWeatherCard(
                         model = weatherModel,
                         onRefresh = onRefreshWeather,
+                        cornerAction = if (!hasAmapKey && onConfigureAmapKey != null) {
+                            { AmapEnhancePill(onClick = onConfigureAmapKey) }
+                        } else {
+                            null
+                        },
                     )
 
                     state.isWeatherLoading -> WeatherStatusCard("正在获取目的地天气…")

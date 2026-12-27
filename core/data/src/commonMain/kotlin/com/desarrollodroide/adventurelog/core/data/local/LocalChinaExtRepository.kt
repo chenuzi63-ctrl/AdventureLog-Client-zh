@@ -146,29 +146,36 @@ class LocalChinaExtRepository(
             record
         }
 
-    suspend fun updateCheckin(record: LocalFootprintCheckinRecord): Boolean =
+    suspend fun upsertCheckin(record: LocalFootprintCheckinRecord): LocalFootprintCheckinRecord =
         withContext(ioDispatcher) {
             database.transactionWithResult {
-                if (queries.selectFootprintCheckin(record.id).executeAsOneOrNull() == null) {
-                    false
-                } else {
-                    queries.updateFootprintCheckin(
-                        location_id = record.locationId,
-                        province_code = record.provinceCode,
-                        city_code = record.cityCode,
-                        district_code = record.districtCode,
-                        adcode = record.adcode,
-                        scenic_id = record.scenicId,
-                        rail_id = record.railId,
-                        highway_id = record.highwayId,
-                        checked_at = record.checkedAt,
-                        source = record.source,
-                        id = record.id,
-                    )
-                    true
-                }
+                if (!updateIfPresent(record)) queries.insertFootprintCheckin(record.toEntity())
+                record
             }
         }
+
+    suspend fun updateCheckin(record: LocalFootprintCheckinRecord): Boolean =
+        withContext(ioDispatcher) {
+            database.transactionWithResult { updateIfPresent(record) }
+        }
+
+    private fun updateIfPresent(record: LocalFootprintCheckinRecord): Boolean {
+        if (queries.selectFootprintCheckin(record.id).executeAsOneOrNull() == null) return false
+        queries.updateFootprintCheckin(
+            location_id = record.locationId,
+            province_code = record.provinceCode,
+            city_code = record.cityCode,
+            district_code = record.districtCode,
+            adcode = record.adcode,
+            scenic_id = record.scenicId,
+            rail_id = record.railId,
+            highway_id = record.highwayId,
+            checked_at = record.checkedAt,
+            source = record.source,
+            id = record.id,
+        )
+        return true
+    }
 
     suspend fun deleteCheckin(id: String) = withContext(ioDispatcher) {
         queries.deleteFootprintCheckin(id)

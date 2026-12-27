@@ -51,6 +51,10 @@ import com.desarrollodroide.adventurelog.feature.settings.ui.components.StorageS
 import com.desarrollodroide.adventurelog.feature.settings.ui.components.TermsOfUseScreen
 import com.desarrollodroide.adventurelog.feature.settings.ui.components.VisitedRegionsCard
 import com.desarrollodroide.adventurelog.feature.settings.ui.components.localizeSettingsMessage
+import com.adventurelog.china.ui.components.AmapKeyConfigSheet
+import com.adventurelog.china.ui.components.AmapKeyGuideCard
+import com.adventurelog.china.ui.components.AmapKeyGuideDialog
+import com.desarrollodroide.adventurelog.feature.settings.viewmodel.AmapKeyUiState
 import com.desarrollodroide.adventurelog.feature.settings.viewmodel.EmailsSectionState
 import com.desarrollodroide.adventurelog.feature.settings.viewmodel.ProfileForm
 import com.desarrollodroide.adventurelog.feature.settings.viewmodel.ProfileSectionState
@@ -100,6 +104,8 @@ fun SettingsScreen(
     val regionsMessage by viewModel.regionsMessage.collectAsStateWithLifecycle()
     val backupInProgress by viewModel.backupInProgress.collectAsStateWithLifecycle()
     val isChangingPassword by viewModel.isChangingPassword.collectAsStateWithLifecycle()
+    val hasAmapKey by viewModel.hasAmapKey.collectAsStateWithLifecycle()
+    val amapKeyState by viewModel.amapKeyState.collectAsStateWithLifecycle()
 
     SettingsContent(
         themeMode = themeMode,
@@ -129,6 +135,13 @@ fun SettingsScreen(
         onRegionsMessageShown = viewModel::clearRegionsMessage,
         onLogout = onLogout,
         messages = viewModel.messages,
+        hasAmapKey = hasAmapKey,
+        amapKeyState = amapKeyState,
+        onLoadAmapKey = viewModel::loadAmapKey,
+        onTestAmapKey = viewModel::testAmapKey,
+        onSaveAmapKey = viewModel::saveAmapKey,
+        onClearAmapKey = viewModel::clearAmapKey,
+        onResetAmapValidation = viewModel::resetAmapValidation,
     )
 }
 
@@ -161,6 +174,13 @@ fun SettingsContent(
     onRegionsMessageShown: () -> Unit = {},
     onLogout: () -> Unit,
     messages: Flow<String>,
+    hasAmapKey: Boolean = false,
+    amapKeyState: AmapKeyUiState = AmapKeyUiState(),
+    onLoadAmapKey: () -> Unit = {},
+    onTestAmapKey: (String) -> Unit = {},
+    onSaveAmapKey: (String, () -> Unit) -> Unit = { _, _ -> },
+    onClearAmapKey: (() -> Unit) -> Unit = {},
+    onResetAmapValidation: () -> Unit = {},
 ) {
     val onPhoneInShell = LocalShellActionHost.current != null
     val onWideInShell = LocalShellRailActionHost.current != null
@@ -177,6 +197,8 @@ fun SettingsContent(
     var editProfileError by remember { mutableStateOf<String?>(null) }
     var legalPage by remember { mutableStateOf<LegalPage?>(null) }
     var confirmLogout by remember { mutableStateOf(false) }
+    var amapSheetOpen by remember { mutableStateOf(false) }
+    var amapGuideOpen by remember { mutableStateOf(false) }
 
     LaunchedEffect(messages) {
         messages.collect { raw ->
@@ -236,6 +258,17 @@ fun SettingsContent(
                 }
             },
         ) { innerPadding ->
+            val amapGuide: @Composable () -> Unit = {
+                AmapKeyGuideCard(
+                    hasKey = hasAmapKey,
+                    onConfigureClick = {
+                        onLoadAmapKey()
+                        onResetAmapValidation()
+                        amapSheetOpen = true
+                    },
+                    onTutorialClick = { amapGuideOpen = true },
+                )
+            }
             val account: @Composable () -> Unit = {
                 SettingsAccountCard(
                     user = user,
@@ -328,6 +361,7 @@ fun SettingsContent(
                                 .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 48.dp),
                             verticalArrangement = Arrangement.spacedBy(18.dp),
                         ) {
+                            amapGuide()
                             account()
                             Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
                                 Column(
@@ -369,6 +403,7 @@ fun SettingsContent(
                             ),
                             verticalArrangement = Arrangement.spacedBy(16.dp),
                         ) {
+                            item(key = "amapGuide") { amapGuide() }
                             item(key = "account") { account() }
                             item(key = "appearance") { appearance() }
                             item(key = "preferences") { preferences() }
@@ -402,6 +437,35 @@ fun SettingsContent(
                         editProfileError = refusal
                     }
                 }
+            },
+        )
+
+        AmapKeyConfigSheet(
+            show = amapSheetOpen,
+            hasKey = hasAmapKey,
+            savedKey = amapKeyState.savedKey,
+            isTesting = amapKeyState.isTesting,
+            isSaving = amapKeyState.isSaving,
+            validationMessage = amapKeyState.validationMessage,
+            validationSuccess = amapKeyState.validationSuccess,
+            onTestKey = onTestAmapKey,
+            onSaveKey = { key ->
+                onSaveAmapKey(key) { amapSheetOpen = false }
+            },
+            onClearKey = {
+                onClearAmapKey { amapSheetOpen = false }
+            },
+            onDraftChanged = onResetAmapValidation,
+            onDismissRequest = { amapSheetOpen = false },
+        )
+
+        AmapKeyGuideDialog(
+            show = amapGuideOpen,
+            onDismissRequest = { amapGuideOpen = false },
+            onOpenConfig = {
+                onLoadAmapKey()
+                onResetAmapValidation()
+                amapSheetOpen = true
             },
         )
 

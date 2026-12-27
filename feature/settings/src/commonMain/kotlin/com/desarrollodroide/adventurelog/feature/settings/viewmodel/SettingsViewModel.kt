@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.desarrollodroide.adventurelog.core.common.Either
 import com.desarrollodroide.adventurelog.core.constants.ThemeMode
+import com.desarrollodroide.adventurelog.core.data.local.LocalAmapConfigRepository
 import com.desarrollodroide.adventurelog.core.domain.repository.AccountError
 import com.desarrollodroide.adventurelog.core.domain.repository.AccountRepository
 import com.desarrollodroide.adventurelog.core.domain.repository.SettingsRepository
@@ -13,6 +14,7 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -23,13 +25,133 @@ import kotlin.time.Clock
 import com.desarrollodroide.adventurelog.feature.settings.domain.BackupExporter
 import com.desarrollodroide.adventurelog.feature.settings.domain.BackupResult
 
+data class AmapKeyUiState(
+    val savedKey: String = "",
+    val isTesting: Boolean = false,
+    val isSaving: Boolean = false,
+    val validationMessage: String? = null,
+    val validationSuccess: Boolean? = null,
+)
+
 class SettingsViewModel(
     private val settingsRepository: SettingsRepository,
     private val userRepository: UserRepository,
     private val accountRepository: AccountRepository,
     private val refreshVisitedRegionsUseCase: RefreshVisitedRegionsUseCase,
-    private val backupExporter: BackupExporter
+    private val backupExporter: BackupExporter,
+    private val amapConfigRepository: LocalAmapConfigRepository? = null,
 ) : ViewModel() {
+
+    val hasAmapKey: StateFlow<Boolean> = (amapConfigRepository?.observeHasKey() ?: flowOf(false))
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    private val _amapKeyState = MutableStateFlow(AmapKeyUiState())
+    val amapKeyState: StateFlow<AmapKeyUiState> = _amapKeyState.asStateFlow()
+
+    fun loadAmapKey() {
+        val repo = amapConfigRepository ?: return
+        viewModelScope.launch {
+            val current = repo.getKey().orEmpty()
+            _amapKeyState.update { it.copy(savedKey = current) }
+        }
+    }
+
+    fun resetAmapValidation() {
+        _amapKeyState.update { it.copy(validationMessage = null, validationSuccess = null) }
+    }
+
+    fun testAmapKey(key: String) {
+        val repo = amapConfigRepository
+        if (repo == null) {
+            _amapKeyState.update {
+                it.copy(
+                    isTesting = false,
+                    validationSuccess = false,
+                    validationMessage = "当前环境未初始化高德配置服务，请稍后再试。",
+                )
+            }
+            return
+        }
+        if (_amapKeyState.value.isTesting) return
+        _amapKeyState.update {
+            it.copy(isTesting = true, validationMessage = null, validationSuccess = null)
+        }
+        viewModelScope.launch {
+            val result = repo.testKeyValidity(key)
+            _amapKeyState.update {
+                it.copy(
+                    isTesting = false,
+                    validationSuccess = result.isValid,
+                    validationMessage = if (result.isValid) {
+                        "校验通过，该高德 WebService Key 可正常使用。"
+                    } else {
+                        result.errorMessage ?: "高德 Key 校验失败，请确认使用的是「Web服务」Key。"
+                    },
+                )
+            }
+        }
+    }
+
+    fun saveAmapKey(key: String, onSaved: () -> Unit = {}) {
+        val repo = amapConfigRepository
+        if (repo == null) {
+            _amapKeyState.update {
+                it.copy(
+                    isSaving = false,
+                    validationSuccess = false,
+                    validationMessage = "当前环境未初始化高德配置服务，无法保存。",
+                )
+            }
+            return
+        }
+        val trimmed = key.trim()
+        if (trimmed.isEmpty()) {
+            _amapKeyState.update {
+                it.copy(validationSuccess = false, validationMessage = "高德 WebService Key 不能为空。")
+            }
+            return
+        }
+        if (_amapKeyState.value.isSaving) return
+        _amapKeyState.update { it.copy(isSaving = true) }
+        viewModelScope.launch {
+            repo.saveKey(trimmed)
+            _amapKeyState.update {
+                it.copy(
+                    savedKey = trimmed,
+                    isSaving = false,
+                    validationSuccess = true,
+                    validationMessage = "已保存高德 Key，已切换至高德增强模式。",
+                )
+            }
+            _messages.send("高德 Key 已保存。")
+            onSaved()
+        }
+    }
+
+    fun clearAmapKey(onCleared: () -> Unit = {}) {
+        val repo = amapConfigRepository
+        if (repo == null) {
+            _amapKeyState.update {
+                it.copy(
+                    validationSuccess = false,
+                    validationMessage = "当前环境未初始化高德配置服务。",
+                )
+            }
+            return
+        }
+        viewModelScope.launch {
+            repo.clearKey()
+            _amapKeyState.update {
+                it.copy(
+                    savedKey = "",
+                    validationMessage = null,
+                    validationSuccess = null,
+                )
+            }
+            _messages.send("已清除高德 Key，已恢复免配置默认模式。")
+            onCleared()
+        }
+    }
 
     private val _backupInProgress = MutableStateFlow(false)
     val backupInProgress: StateFlow<Boolean> = _backupInProgress.asStateFlow()
