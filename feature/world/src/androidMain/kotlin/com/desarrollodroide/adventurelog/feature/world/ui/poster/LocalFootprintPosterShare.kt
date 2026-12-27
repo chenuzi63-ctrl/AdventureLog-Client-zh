@@ -1,12 +1,8 @@
 package com.desarrollodroide.adventurelog.feature.world.ui.poster
 
-import android.app.Activity
 import android.content.Context
-import android.content.ContextWrapper
 import android.graphics.Bitmap
 import android.net.Uri
-import android.view.View
-import android.view.ViewGroup
 import android.widget.Toast
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -24,12 +20,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionContext
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCompositionContext
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -40,13 +34,13 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntSize
@@ -76,7 +70,6 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.HorizontalDivider
@@ -175,6 +168,19 @@ internal fun unprojectChinaPoint(
     return Wgs84Point(lng = lng, lat = lat)
 }
 
+private val foregroundAdcodes = setOf("110000", "120000", "310000", "500000", "810000", "820000")
+
+internal fun provinceDrawOrder(
+    polygons: List<ProvincePolygon>,
+    litAdcodes: Set<String>,
+): List<ProvincePolygon> = polygons.sortedBy { polygon ->
+    when (polygon.province.adcode) {
+        in foregroundAdcodes -> 2
+        in litAdcodes -> 1
+        else -> 0
+    }
+}
+
 internal fun hitTestChinaProvince(
     tapX: Float,
     tapY: Float,
@@ -222,25 +228,30 @@ fun ChinaProvinceMapCanvas(
 ) {
     val colors = MiuixTheme.colorScheme
     val bounds = remember(polygons) { computeChinaMapBounds(polygons) }
+    val drawOrder = remember(polygons, litProvinceAdcodes) {
+        provinceDrawOrder(polygons, litProvinceAdcodes)
+    }
     var canvasSize by remember { mutableStateOf(IntSize.Zero) }
     val latestLit by rememberUpdatedState(litProvinceAdcodes)
     val latestOnTap by rememberUpdatedState(onProvinceTap)
 
-    val litFill = colors.primary
+    // 先与底色合成，避免下层河北的点亮色透过未点亮的京津区域。
+    val litFill = colors.primary.copy(alpha = 0.82f).compositeOver(colors.background)
     val litSelectedFill = colors.primary
-    val unlitFill = colors.dividerLine.copy(alpha = 0.22f)
+    val unlitFill = colors.dividerLine.copy(alpha = 0.22f).compositeOver(colors.background)
     val unlitStroke = colors.dividerLine.copy(alpha = 0.85f)
     val litStroke = colors.onPrimary.copy(alpha = 0.85f)
     val selectedStroke = colors.onSurfaceContainer
 
     val tapModifier = if (interactive && onProvinceTap != null) {
-        Modifier.pointerInput(polygons, bounds, canvasSize) {
+        Modifier.pointerInput(drawOrder, bounds, canvasSize) {
             detectTapGestures { offset ->
                 val hit = hitTestChinaProvince(
                     tapX = offset.x,
                     tapY = offset.y,
-                    polygons = polygons,
+                    polygons = drawOrder.asReversed(),
                     bounds = bounds,
+                    paddingPx = 8.dp.toPx(),
                     widthPx = canvasSize.width.toFloat(),
                     heightPx = canvasSize.height.toFloat(),
                 )
@@ -292,28 +303,22 @@ fun ChinaProvinceMapCanvas(
             poly.holes.forEach { hole -> appendRing(hole, bounds, viewport) }
         }
 
-        // 先绘未点亮省份，再绘已点亮省份，最后绘选中省份以保证边界层次清晰。
-        polygons.forEach { poly ->
-            if (poly.province.adcode !in litProvinceAdcodes) {
-                val path = buildPolygonPath(poly)
-                drawPath(path = path, color = unlitFill, style = Fill)
-                drawPath(path = path, color = unlitStroke, style = unlitStrokeStyle)
-            }
-        }
-        polygons.forEach { poly ->
+        // 选中仅改变样式，不能把河北等省份移到直辖市上方。
+        drawOrder.forEach { poly ->
             val code = poly.province.adcode
-            if (code in litProvinceAdcodes && code != selectedProvinceAdcode) {
-                val path = buildPolygonPath(poly)
-                drawPath(path = path, color = litFill.copy(alpha = 0.82f), style = Fill)
-                drawPath(path = path, color = litStroke, style = litStrokeStyle)
-            }
-        }
-        if (selectedProvinceAdcode != null) {
-            polygons.forEach { poly ->
-                if (poly.province.adcode == selectedProvinceAdcode) {
-                    val path = buildPolygonPath(poly)
-                    drawPath(path = path, color = litSelectedFill, style = Fill)
-                    drawPath(path = path, color = selectedStroke, style = selectedStrokeStyle)
+            val path = buildPolygonPath(poly)
+            when {
+                code == selectedProvinceAdcode -> {
+                    drawPath(path, litSelectedFill, style = Fill)
+                    drawPath(path, selectedStroke, style = selectedStrokeStyle)
+                }
+                code in litProvinceAdcodes -> {
+                    drawPath(path, litFill, style = Fill)
+                    drawPath(path, litStroke, style = litStrokeStyle)
+                }
+                else -> {
+                    drawPath(path, unlitFill, style = Fill)
+                    drawPath(path, unlitStroke, style = unlitStrokeStyle)
                 }
             }
         }
@@ -911,8 +916,6 @@ internal suspend fun shareLocalFootprintPosterBitmap(
 @Stable
 class LocalFootprintPosterLauncher internal constructor(
     private val context: Context,
-    private val hostView: View,
-    private val composition: CompositionContext,
     private val scope: CoroutineScope,
     private val renderWidthPx: Int,
     private val colorsProvider: () -> Colors,
@@ -938,26 +941,21 @@ class LocalFootprintPosterLauncher internal constructor(
                     context = context,
                     data = posterData,
                     captureBitmap = {
-                        withContext(Dispatchers.Main.immediate) {
-                            val host = resolvePosterHostViewGroup(hostView, context)
-                                ?: throw IllegalStateException("找不到离屏渲染宿主视图")
-                            LocalShareCardExporter.renderOffscreenBitmap(
-                                host = host,
-                                composition = composition,
-                                widthPx = renderWidthPx,
-                            ) {
-                                MiuixTheme(colors = colors, textStyles = textStyles) {
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .background(colors.background)
-                                            .padding(18.dp),
-                                    ) {
-                                        LocalFootprintLongPoster(
-                                            data = posterData,
-                                            polygons = polygons,
-                                        )
-                                    }
+                        LocalShareCardExporter.renderOffscreenBitmap(
+                            context = context,
+                            widthPx = renderWidthPx,
+                        ) {
+                            MiuixTheme(colors = colors, textStyles = textStyles) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .background(colors.background)
+                                        .padding(18.dp),
+                                ) {
+                                    LocalFootprintLongPoster(
+                                        data = posterData,
+                                        polygons = polygons,
+                                    )
                                 }
                             }
                         }
@@ -980,9 +978,7 @@ fun rememberLocalFootprintPosterLauncher(
     onMessage: (String) -> Unit,
 ): LocalFootprintPosterLauncher {
     val context = LocalContext.current
-    val hostView = LocalView.current
     val density = LocalDensity.current
-    val composition = rememberCompositionContext()
     val scope = rememberCoroutineScope()
     val currentColors by rememberUpdatedState(MiuixTheme.colorScheme)
     val currentTextStyles by rememberUpdatedState(MiuixTheme.textStyles)
@@ -993,11 +989,9 @@ fun rememberLocalFootprintPosterLauncher(
             .coerceAtLeast(POSTER_MIN_WIDTH_PX)
     }
 
-    return remember(context, hostView, composition, scope, renderWidthPx) {
+    return remember(context, scope, renderWidthPx) {
         LocalFootprintPosterLauncher(
             context = context,
-            hostView = hostView,
-            composition = composition,
             scope = scope,
             renderWidthPx = renderWidthPx,
             colorsProvider = { currentColors },
@@ -1005,17 +999,6 @@ fun rememberLocalFootprintPosterLauncher(
             onMessageProvider = { currentOnMessage },
         )
     }
-}
-
-private fun resolvePosterHostViewGroup(view: View, context: Context): ViewGroup? {
-    (view.rootView as? ViewGroup)?.let { return it }
-    return context.findPosterActivity()?.window?.decorView as? ViewGroup
-}
-
-private tailrec fun Context.findPosterActivity(): Activity? = when (this) {
-    is Activity -> this
-    is ContextWrapper -> baseContext.findPosterActivity()
-    else -> null
 }
 
 private fun showPosterToast(context: Context, message: String) {

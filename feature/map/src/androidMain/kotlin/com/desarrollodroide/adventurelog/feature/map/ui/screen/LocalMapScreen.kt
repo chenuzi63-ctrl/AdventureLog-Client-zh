@@ -131,7 +131,13 @@ fun LocalMapScreen(onBack: () -> Unit) {
                 AppMap(camera, Modifier.fillMaxSize(), clusters = clusters, onMapClick = { selectedId = null })
             }
             if (pins != null && content.visible.isEmpty()) {
-                Card(modifier = Modifier.align(Alignment.TopCenter).padding(12.dp)) {
+                // 与 MapLibre 左上角比例尺使用相同的安全区起点。
+                Card(
+                    modifier = Modifier.align(Alignment.TopCenter)
+                        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
+                        .padding(horizontal = 12.dp)
+                        .padding(top = 56.dp),
+                ) {
                     Text(
                         if (pins.isNullOrEmpty()) "暂无可显示的地点，请先为地点添加经纬度。"
                         else "暂无" + filter.label + "的地点",

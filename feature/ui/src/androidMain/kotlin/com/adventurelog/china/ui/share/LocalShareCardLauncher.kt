@@ -1,21 +1,15 @@
 package com.adventurelog.china.ui.share
 
-import android.app.Activity
 import android.content.Context
-import android.content.ContextWrapper
-import android.view.View
-import android.view.ViewGroup
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionContext
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCompositionContext
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -24,7 +18,6 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import coil3.BitmapImage
 import coil3.ImageLoader
@@ -137,8 +130,6 @@ fun UltraSlimCollection.toTripShareCardData(): TripShareCardData {
 @Stable
 class LocalShareCardLauncher internal constructor(
     private val context: Context,
-    private val hostView: View,
-    private val composition: CompositionContext,
     private val scope: CoroutineScope,
     private val imageLoader: ImageLoader,
     private val renderWidthPx: Int,
@@ -163,26 +154,21 @@ class LocalShareCardLauncher internal constructor(
                 context = context,
                 data = cardData,
                 captureBitmap = {
-                    withContext(Dispatchers.Main.immediate) {
-                        val host = resolveHostViewGroup(hostView, context)
-                            ?: throw IllegalStateException("找不到离屏渲染宿主视图")
-                        LocalShareCardExporter.renderOffscreenBitmap(
-                            host = host,
-                            composition = composition,
-                            widthPx = renderWidthPx,
-                        ) {
-                            MiuixTheme(colors = colors, textStyles = textStyles) {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .background(colors.background)
-                                        .padding(20.dp),
-                                ) {
-                                    LocationShareCard(
-                                        data = cardData,
-                                        coverImageBitmap = coverBitmap,
-                                    )
-                                }
+                    LocalShareCardExporter.renderOffscreenBitmap(
+                        context = context,
+                        widthPx = renderWidthPx,
+                    ) {
+                        MiuixTheme(colors = colors, textStyles = textStyles) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .background(colors.background)
+                                    .padding(20.dp),
+                            ) {
+                                LocationShareCard(
+                                    data = cardData,
+                                    coverImageBitmap = coverBitmap,
+                                )
                             }
                         }
                     }
@@ -212,23 +198,18 @@ class LocalShareCardLauncher internal constructor(
                 context = context,
                 data = cardData,
                 captureBitmap = {
-                    withContext(Dispatchers.Main.immediate) {
-                        val host = resolveHostViewGroup(hostView, context)
-                            ?: throw IllegalStateException("找不到离屏渲染宿主视图")
-                        LocalShareCardExporter.renderOffscreenBitmap(
-                            host = host,
-                            composition = composition,
-                            widthPx = renderWidthPx,
-                        ) {
-                            MiuixTheme(colors = colors, textStyles = textStyles) {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .background(colors.background)
-                                        .padding(20.dp),
-                                ) {
-                                    TripShareCard(data = cardData)
-                                }
+                    LocalShareCardExporter.renderOffscreenBitmap(
+                        context = context,
+                        widthPx = renderWidthPx,
+                    ) {
+                        MiuixTheme(colors = colors, textStyles = textStyles) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .background(colors.background)
+                                    .padding(20.dp),
+                            ) {
+                                TripShareCard(data = cardData)
                             }
                         }
                     }
@@ -281,9 +262,7 @@ fun rememberLocalShareCardLauncher(
     onMessage: (String) -> Unit,
 ): LocalShareCardLauncher {
     val context = LocalContext.current
-    val hostView = LocalView.current
     val density = LocalDensity.current
-    val composition = rememberCompositionContext()
     val scope = rememberCoroutineScope()
     val imageLoader = LocalImageLoader.current
     val currentColors by rememberUpdatedState(MiuixTheme.colorScheme)
@@ -295,11 +274,9 @@ fun rememberLocalShareCardLauncher(
             .coerceAtLeast(SHARE_CARD_MIN_WIDTH_PX)
     }
 
-    return remember(context, hostView, composition, scope, imageLoader, renderWidthPx) {
+    return remember(context, scope, imageLoader, renderWidthPx) {
         LocalShareCardLauncher(
             context = context,
-            hostView = hostView,
-            composition = composition,
             scope = scope,
             imageLoader = imageLoader,
             renderWidthPx = renderWidthPx,
@@ -308,17 +285,6 @@ fun rememberLocalShareCardLauncher(
             onMessageProvider = { currentOnMessage },
         )
     }
-}
-
-private fun resolveHostViewGroup(view: View, context: Context): ViewGroup? {
-    (view.rootView as? ViewGroup)?.let { return it }
-    return context.findActivity()?.window?.decorView as? ViewGroup
-}
-
-private tailrec fun Context.findActivity(): Activity? = when (this) {
-    is Activity -> this
-    is ContextWrapper -> baseContext.findActivity()
-    else -> null
 }
 
 private fun computeInclusiveDayCount(startDate: String?, endDate: String?): Int? {
