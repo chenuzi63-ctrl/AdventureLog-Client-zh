@@ -157,26 +157,45 @@ jobs:
           fi
           APK="${apks[0]}"
           test -s composeApp/build/outputs/mapping/fdroidRelease/mapping.txt
-          APKSIGNER=$(find "$ANDROID_SDK_ROOT/build-tools" -name apksigner -type f | sort -V | tail -n 1)
-          expected=$(keytool -exportcert -keystore "$RUNNER_TEMP/release.jks" -storepass:env RELEASE_STORE_PASSWORD \
-            -alias "$RELEASE_KEY_ALIAS" | sha256sum | cut -d' ' -f1)
-          # v3 signers can be labelled by SDK range instead of "Signer #1".
-          # Match only signer certificates, never public keys or source stamps.
-          actual=$("$APKSIGNER" verify --print-certs "$APK" | awk '
-            /^Signer .* certificate SHA-256 digest:/ {
-              count++
-              sub(/^Signer .* certificate SHA-256 digest:[[:space:]]*/, "")
-              gsub(/:|\r/, "")
-              digest = tolower($0)
-            }
-            END { if (count == 1) print digest }
-          ')
-          if [[ ! "$actual" =~ ^[0-9a-f]{64}$ ]]; then
-            echo "::error::Expected exactly one APK signer certificate SHA-256 digest"
+          sdk_root="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
+          if [[ -z "$sdk_root" || ! -d "$sdk_root/build-tools" ]]; then
+            echo "::error::Android SDK build-tools directory not found"
             exit 1
           fi
-          if [[ "$actual" != "$expected" ]]; then
-            echo "::error::APK signer does not match the release keystore"
+          APKSIGNER=$(find "$sdk_root/build-tools" -mindepth 2 -maxdepth 2 -regextype posix-extended \
+            -type f -executable -regex '.*/[0-9]+[.][0-9]+[.][0-9]+/apksigner' | sort -V | tail -n 1)
+          if [[ -z "$APKSIGNER" ]] || ! version=$("$APKSIGNER" version); then
+            echo "::error::No working apksigner found in stable Android SDK Build Tools"
+            exit 1
+          fi
+          echo "Using $APKSIGNER (version $version)"
+          if ! expected=$(keytool -exportcert -keystore "$RUNNER_TEMP/release.jks" -storepass:env RELEASE_STORE_PASSWORD \
+            -alias "$RELEASE_KEY_ALIAS" | sha256sum | cut -d' ' -f1) || [[ ! "$expected" =~ ^[0-9a-f]{64}$ ]]; then
+            echo "::error::Cannot export the release alias certificate SHA-256"
+            exit 1
+          fi
+
+          verify_rc=0
+          certs=$("$APKSIGNER" verify --print-certs "$APK") || verify_rc=$?
+          # Build Tools 36 prints "Signer #1", 37 prints "V3.0 Signer:" (optionally with an SDK range).
+          # Reject unknown labels or malformed digests even when another line matches the release cert.
+          digests="$RUNNER_TEMP/apk-signer-digests.txt"
+          awk '
+            /^[[:space:]]*Source Stamp Signer/ { next }
+            / certificate SHA-256 digest:/ {
+              if (!/^[[:space:]]*(V[0-9]+([.][0-9]+)? )?Signer[ :]/) { print "unknown-label"; next }
+              sub(/^.* certificate SHA-256 digest:/, "")
+              gsub(/[:[:space:]]/, "")
+              print (length($0) == 64 && /^[[:xdigit:]]+$/) ? tolower($0) : "invalid-digest"
+            }
+          ' <<< "$certs" > "$digests"
+          sort -u "$digests" > "$digests.unique"
+          mapfile -t actual < "$digests.unique"
+          if (( verify_rc != 0 || ${#actual[@]} != 1 )) || [[ "${actual[0]}" != "$expected" ]]; then
+            echo "::error::Release APK signature check failed (verify exit=$verify_rc, stdout chars=${#certs}, lines=$(wc -l < "$digests"), unique=${#actual[@]}, expected SHA-256=${expected:0:12}...)"
+            awk '/^(unknown-label|invalid-digest)$/ { print "  " $0 }' "$digests.unique"
+            # Only public SHA-256 lines, never dump certificate subjects or keytool output.
+            awk '/^[[:alnum:] #():=,.-]+ certificate SHA-256 digest:[[:xdigit:][:space:]:]+$/ { print "  " $0 }' <<< "$certs"
             exit 1
           fi
           BYTES=$(stat -c%s "$APK")
