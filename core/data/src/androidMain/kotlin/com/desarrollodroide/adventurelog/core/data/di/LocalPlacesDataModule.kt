@@ -11,7 +11,7 @@ import org.koin.dsl.module
 
 val localPlacesDataModule = module {
     single { LocalMediaStorage(androidContext().filesDir) }
-    single { LocalCategoryRepository(get()).apply { initializeDefaults() } }
+    single { LocalCategoryRepository(get()) }
     single { LocalLocationRepository(get(), get()) }
     single { LocalVisitRepository(get(), get()) }
     single { LocalTrailRepository(get(), get()) }
