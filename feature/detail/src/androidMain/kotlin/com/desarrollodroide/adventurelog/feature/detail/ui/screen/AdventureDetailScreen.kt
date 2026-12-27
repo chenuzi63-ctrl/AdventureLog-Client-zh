@@ -69,8 +69,8 @@ import com.desarrollodroide.adventurelog.feature.detail.ui.components.longDate
 import com.desarrollodroide.adventurelog.feature.detail.ui.components.placeFacts
 import com.desarrollodroide.adventurelog.feature.detail.viewmodel.AdventureDetailViewModel
 import com.desarrollodroide.adventurelog.feature.detail.viewmodel.LocationState
+import com.adventurelog.china.ui.share.rememberLocalShareCardLauncher
 import com.desarrollodroide.adventurelog.feature.ui.components.FloatingBottomBarSnackbarHost
-import com.desarrollodroide.adventurelog.feature.ui.components.PrivateLocationShareDialog
 import com.desarrollodroide.adventurelog.feature.ui.components.HideShellChrome
 import com.desarrollodroide.adventurelog.feature.ui.components.OpenInMapsSheet
 import com.desarrollodroide.adventurelog.feature.ui.theme.ChinaMiuixTheme
@@ -121,7 +121,6 @@ fun AdventureDetailScreenRoute(
     val cannotOpen: () -> Unit = { scope.launch { snackbarHostState.showSnackbar(CANNOT_OPEN_LINK) } }
 
     var mapsSheetLocation by remember { mutableStateOf<Location?>(null) }
-    var privateShareTarget by remember { mutableStateOf<Location?>(null) }
     var showMapsSheet by remember { mutableStateOf(false) }
 
     LaunchedEffect(attachmentMessage) {
@@ -133,6 +132,9 @@ fun AdventureDetailScreenRoute(
 
     DetailThemeHost {
         val colors = MiuixTheme.colorScheme
+        val shareCardLauncher = rememberLocalShareCardLauncher(
+            onMessage = { message -> scope.launch { snackbarHostState.showSnackbar(message) } },
+        )
         when (val state = locationState) {
             is LocationState.Loading -> {
                 Box(
@@ -163,13 +165,8 @@ fun AdventureDetailScreenRoute(
                         onOpenLink = { url: String -> if (!uriHandler.tryOpenWebLink(url)) cannotOpen() },
                         openingAttachmentId = openingAttachmentId,
                         onOpenAttachment = viewModel::openAttachment,
-                        onShareLocation = {
-                            if (state.location.isPublic) {
-                                viewModel.shareLocation(state.location)
-                            } else {
-                                privateShareTarget = state.location
-                            }
-                        },
+                        onShareLocation = { shareCardLauncher.shareLocation(state.location) },
+                        isSharing = shareCardLauncher.isExporting,
                         onCollectionClick = onCollectionClick,
                         showBack = showBack,
                     )
@@ -186,21 +183,6 @@ fun AdventureDetailScreenRoute(
                             onCannotOpen = cannotOpen,
                         )
                     }
-
-                    PrivateLocationShareDialog(
-                        show = privateShareTarget != null,
-                        onShareWithoutQr = {
-                            val target = privateShareTarget
-                            privateShareTarget = null
-                            target?.let { viewModel.shareLocation(it, includeQr = false) }
-                        },
-                        onShareWithQr = {
-                            val target = privateShareTarget
-                            privateShareTarget = null
-                            target?.let { viewModel.shareLocation(it, includeQr = true) }
-                        },
-                        onDismiss = { privateShareTarget = null },
-                    )
 
                     FloatingBottomBarSnackbarHost(
                         state = snackbarHostState,
@@ -260,6 +242,7 @@ fun AdventureDetailScreen(
     openingAttachmentId: String? = null,
     onOpenAttachment: (Attachment) -> Unit = {},
     onShareLocation: () -> Unit = {},
+    isSharing: Boolean = false,
     onCollectionClick: (UltraSlimCollection) -> Unit = {},
     showBack: Boolean = true,
     modifier: Modifier = Modifier,
@@ -286,6 +269,7 @@ fun AdventureDetailScreen(
                         onShareClick = onShareLocation,
                         onEditClick = null,
                         showBack = showBack,
+                        isSharing = isSharing,
                     )
                 }
 
@@ -300,6 +284,7 @@ fun AdventureDetailScreen(
                             onBackClick = onBackClick,
                             onShareClick = onShareLocation,
                             showBack = showBack,
+                            isSharing = isSharing,
                             scrollOffset = { scrollState.value },
                         )
                     }

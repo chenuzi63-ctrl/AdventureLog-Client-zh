@@ -58,6 +58,7 @@ import com.desarrollodroide.adventurelog.feature.ui.icons.ChinaIcons
 import kotlinx.coroutines.delay
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
 import top.yukonga.miuix.kmp.basic.FloatingActionButton
 import top.yukonga.miuix.kmp.basic.FloatingToolbar
 import top.yukonga.miuix.kmp.basic.Icon
@@ -118,6 +119,7 @@ fun PlacePhotoHero(
     onShareClick: () -> Unit,
     showBack: Boolean,
     modifier: Modifier = Modifier,
+    isSharing: Boolean = false,
     scrollOffset: () -> Int = { 0 },
 ) {
     val photos = images.filter { it.image.isNotBlank() }
@@ -159,7 +161,7 @@ fun PlacePhotoHero(
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             if (showBack) HeroButton(ChinaIcons.Back, "返回", onBackClick) else Spacer(Modifier)
-            HeroButton(ChinaIcons.Share, "分享", onShareClick)
+            HeroButton(ChinaIcons.Share, "分享", onShareClick, loading = isSharing)
         }
         if (photos.size > 1) {
             Text(
@@ -179,21 +181,31 @@ fun PlacePhotoHero(
 }
 
 @Composable
-private fun HeroButton(icon: ImageVector, description: String, onClick: () -> Unit) {
+private fun HeroButton(
+    icon: ImageVector,
+    description: String,
+    onClick: () -> Unit,
+    loading: Boolean = false,
+) {
     val colors = MiuixTheme.colorScheme
     IconButton(
         onClick = onClick,
+        enabled = !loading,
         backgroundColor = colors.surface.copy(alpha = 0.88f),
         cornerRadius = 24.dp,
         minWidth = 46.dp,
         minHeight = 46.dp,
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = description,
-            tint = colors.onSurface,
-            modifier = Modifier.size(22.dp),
-        )
+        if (loading) {
+            CircularProgressIndicator(size = 20.dp)
+        } else {
+            Icon(
+                imageVector = icon,
+                contentDescription = description,
+                tint = colors.onSurface,
+                modifier = Modifier.size(22.dp),
+            )
+        }
     }
 }
 

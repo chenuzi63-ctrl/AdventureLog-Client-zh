@@ -32,7 +32,6 @@ import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
 import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.File
 import top.yukonga.miuix.kmp.icon.extended.FileDownloads
 import top.yukonga.miuix.kmp.squircle.squircleBackground
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -49,9 +48,7 @@ fun CollectionActionsSheet(
     onOpen: () -> Unit,
     onEdit: () -> Unit,
     onShare: () -> Unit,
-    onShareWithPeople: () -> Unit,
     onArchive: () -> Unit,
-    onDownloadPdf: () -> Unit,
     onExportZip: () -> Unit,
     onDuplicate: () -> Unit,
     onDelete: () -> Unit,
@@ -62,14 +59,12 @@ fun CollectionActionsSheet(
         add(SheetAction(ChinaIcons.Info, "打开行程", onOpen))
         if (isOwner) {
             add(SheetAction(ChinaIcons.Edit, "编辑行程", onEdit))
-            add(SheetAction(ChinaIcons.Community, "分享给旅伴", onShareWithPeople))
         }
-        add(SheetAction(ChinaIcons.Share, "对外分享", onShare))
+        add(SheetAction(ChinaIcons.Share, "分享卡片", onShare))
     }
     val copies = buildList {
-        if (isOwner) add(SheetAction(ChinaIcons.Copy, "复制", onDuplicate))
-        add(SheetAction(MiuixIcons.File, "导出 PDF", onDownloadPdf))
         if (isOwner) {
+            add(SheetAction(ChinaIcons.Copy, "复制", onDuplicate))
             add(SheetAction(MiuixIcons.FileDownloads, "导出 ZIP", onExportZip))
             add(
                 SheetAction(
@@ -109,7 +104,9 @@ fun CollectionActionsSheet(
             }
 
             ActionGroup(reach)
-            ActionGroup(copies)
+            if (copies.isNotEmpty()) {
+                ActionGroup(copies)
+            }
             if (isOwner) {
                 ActionGroup(listOf(SheetAction(ChinaIcons.Delete, "删除", onDelete, destructive = true)))
             }
