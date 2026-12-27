@@ -1,6 +1,7 @@
 package com.desarrollodroide.adventurelog.feature.locations.local
 
 import kotlin.test.Test
+import kotlinx.datetime.TimeZone
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
@@ -240,5 +241,50 @@ class LocalPlacesStateTest {
         val invalidAdcode = afterRev.copy(adcode = "abc").validate()
         assertTrue(invalidAdcode.isValid)
         assertNull(invalidAdcode.input?.adcode)
+    }
+
+    @Test
+    fun formatAndParseIsoDateRespectTimeZoneForBeijingEarlyMorning() {
+        val utcZone = TimeZone.UTC
+        val beijingZone = TimeZone.of("Asia/Shanghai")
+        val april30UtcStart = assertNotNull(parseIsoDateToEpochMillis("2026-04-30", utcZone))
+        val beijingEarlyMorningMillis = april30UtcStart + (16L * 3600L + 30L * 60L) * 1000L
+
+        assertEquals("2026-04-30", formatEpochMillisAsIsoDate(beijingEarlyMorningMillis, utcZone))
+        assertEquals("2026-05-01", formatEpochMillisAsIsoDate(beijingEarlyMorningMillis, beijingZone))
+
+        val may1BeijingStart = assertNotNull(parseIsoDateToEpochMillis("2026-05-01", beijingZone))
+        assertEquals("2026-05-01", formatEpochMillisAsIsoDate(may1BeijingStart, beijingZone))
+        assertEquals("2026-04-30", formatEpochMillisAsIsoDate(may1BeijingStart, utcZone))
+    }
+
+    @Test
+    fun validateRejectsNonFiniteCoordinatesAndManualEditClearsAdcode() {
+        val nanLat = LocalPlaceEditorDraft(name = "测试", latitudeText = "NaN", longitudeText = "120.0").validate()
+        assertFalse(nanLat.isValid)
+        assertNotNull(nanLat.latitudeError)
+
+        val infLng = LocalPlaceEditorDraft(name = "测试", latitudeText = "30.0", longitudeText = "Infinity").validate()
+        assertFalse(infLng.isValid)
+        assertNotNull(infLng.longitudeError)
+
+        val nanRating = LocalPlaceEditorDraft(name = "测试", ratingText = "NaN").validate()
+        assertFalse(nanRating.isValid)
+        assertNotNull(nanRating.ratingError)
+
+        val draftWithAdcode = LocalPlaceEditorDraft(
+            name = "西湖",
+            latitudeText = "30.25",
+            longitudeText = "120.14",
+            adcode = "330106",
+        )
+        val editedLat = draftWithAdcode.withManualLatitude("30.26")
+        assertNull(editedLat.adcode)
+        assertFalse(editedLat.matchesCoordinates(30.25, 120.14))
+        assertTrue(editedLat.matchesCoordinates(30.26, 120.14))
+
+        val editedLng = draftWithAdcode.withManualLongitude("120.15")
+        assertNull(editedLng.adcode)
+        assertTrue(editedLng.matchesCoordinates(30.25, 120.15))
     }
 }

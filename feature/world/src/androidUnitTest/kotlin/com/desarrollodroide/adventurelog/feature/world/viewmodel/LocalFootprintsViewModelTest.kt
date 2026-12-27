@@ -20,6 +20,9 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
+import com.desarrollodroide.adventurelog.core.data.local.LocalFootprintCheckinRecord
+import kotlin.test.assertFalse
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.setMain
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -65,6 +68,7 @@ class LocalFootprintsViewModelTest {
             chinaExtRepository = repository,
             catalogLoader = catalogLoader,
             ioDispatcher = testDispatcher,
+            computeDispatcher = testDispatcher,
             nowProvider = { nextTime += 1000L; nextTime },
             idGenerator = { seq += 1; "checkin-$seq" },
         )
@@ -120,5 +124,85 @@ class LocalFootprintsViewModelTest {
         advanceUntilIdle()
         assertEquals(beforeDelete - 1, viewModel.uiState.value.stats.totalCheckins)
         assertEquals(0, viewModel.uiState.value.stats.districtCount)
+    }
+
+    @Test
+    fun invalidSixDigitAdcodeProvincePrefixIsRejectedAndValid34ProvincesAccepted() = runTest(testDispatcher) {
+        val viewModel = LocalFootprintsViewModel(
+            footprintService = footprintService,
+            chinaExtRepository = repository,
+            catalogLoader = catalogLoader,
+            ioDispatcher = testDispatcher,
+            computeDispatcher = testDispatcher,
+        )
+        advanceUntilIdle()
+
+        assertEquals(34, LocalFootprintsViewModel.VALID_PROVINCE_PREFIXES.size)
+        assertFalse(LocalFootprintsViewModel.isValidChinaAdcode("000000"))
+        assertFalse(LocalFootprintsViewModel.isValidChinaAdcode("999999"))
+        assertFalse(LocalFootprintsViewModel.isValidChinaAdcode("190101"))
+        assertTrue(LocalFootprintsViewModel.isValidChinaAdcode("510107"))
+        assertTrue(LocalFootprintsViewModel.isValidChinaAdcode("710000"))
+        assertTrue(LocalFootprintsViewModel.isValidChinaAdcode("810000"))
+        assertTrue(LocalFootprintsViewModel.isValidChinaAdcode("820000"))
+
+        var invalidSucceeded = false
+        viewModel.addRegionCheckin("990101") { invalidSucceeded = true }
+        advanceUntilIdle()
+
+        assertFalse(invalidSucceeded)
+        assertNotNull(viewModel.uiState.value.formError)
+        assertEquals(0, viewModel.uiState.value.stats.totalCheckins)
+
+        var validSucceeded = false
+        viewModel.addRegionCheckin("141028") { validSucceeded = true }
+        advanceUntilIdle()
+
+        assertTrue(validSucceeded)
+        assertNull(viewModel.uiState.value.formError)
+        assertEquals(1, viewModel.uiState.value.stats.totalCheckins)
+    }
+
+    @Test
+    fun observeCheckinsErrorSupportsExplicitRetryResubscription() = runTest(testDispatcher) {
+        var attempts = 0
+        val record = LocalFootprintCheckinRecord(
+            id = "retry-1",
+            adcode = "110101",
+            provinceCode = "110000",
+            cityCode = "110100",
+            districtCode = "110101",
+            checkedAt = 1_700_000_000_000L,
+            source = "manual_region",
+        )
+        val viewModel = LocalFootprintsViewModel(
+            footprintService = footprintService,
+            chinaExtRepository = repository,
+            catalogLoader = catalogLoader,
+            ioDispatcher = testDispatcher,
+            computeDispatcher = testDispatcher,
+            observeCheckinsFlow = {
+                flow {
+                    attempts += 1
+                    if (attempts == 1) {
+                        throw IllegalStateException("模拟数据库短暂异常")
+                    }
+                    emit(listOf(record))
+                }
+            },
+        )
+        advanceUntilIdle()
+
+        assertEquals(1, attempts)
+        assertEquals("模拟数据库短暂异常", viewModel.uiState.value.observeError)
+        assertEquals(0, viewModel.uiState.value.stats.totalCheckins)
+
+        viewModel.retryObserveCheckins()
+        advanceUntilIdle()
+
+        assertEquals(2, attempts)
+        assertNull(viewModel.uiState.value.observeError)
+        assertEquals(1, viewModel.uiState.value.stats.totalCheckins)
+        assertEquals(1, viewModel.uiState.value.stats.provinceCount)
     }
 }

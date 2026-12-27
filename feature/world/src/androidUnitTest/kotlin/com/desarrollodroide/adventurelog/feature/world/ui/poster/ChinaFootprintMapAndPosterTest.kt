@@ -71,6 +71,7 @@ class ChinaFootprintMapAndPosterTest {
             chinaExtRepository = repository,
             catalogLoader = catalogLoader,
             ioDispatcher = testDispatcher,
+            computeDispatcher = testDispatcher,
             nowProvider = { nextTime += 1000L; nextTime },
             idGenerator = { seq += 1; "fp-$seq" },
         )
@@ -193,6 +194,7 @@ class ChinaFootprintMapAndPosterTest {
             chinaExtRepository = repository,
             catalogLoader = catalogLoader,
             ioDispatcher = testDispatcher,
+            computeDispatcher = testDispatcher,
             nowProvider = { nextTime += 60_000L; nextTime },
             idGenerator = { seq += 1; "poster-$seq" },
         )

@@ -31,6 +31,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -57,6 +58,7 @@ import com.desarrollodroide.adventurelog.core.data.LocalMediaStorage
 import com.desarrollodroide.adventurelog.core.data.LocalVisitRepository
 import com.desarrollodroide.adventurelog.core.data.local.ChinaStaticCatalogLoader
 import com.desarrollodroide.adventurelog.core.data.local.LocalAmapConfigRepository
+import com.desarrollodroide.adventurelog.core.data.local.LocalChinaExtRepository
 import com.desarrollodroide.adventurelog.core.data.local.LocalFootprintService
 import com.desarrollodroide.adventurelog.core.data.local.LocalGeocodingRepository
 import com.desarrollodroide.adventurelog.core.data.local.LocalReverseGeocodeResult
@@ -76,8 +78,11 @@ import com.desarrollodroide.adventurelog.feature.locations.local.LocalVisitedFil
 import com.desarrollodroide.adventurelog.feature.locations.local.applyPoiSelection
 import com.desarrollodroide.adventurelog.feature.locations.local.applyReverseGeocode
 import com.desarrollodroide.adventurelog.feature.locations.local.formatEpochMillisAsIsoDate
+import com.desarrollodroide.adventurelog.feature.locations.local.matchesCoordinates
 import com.desarrollodroide.adventurelog.feature.locations.local.toEditorDraft
 import com.desarrollodroide.adventurelog.feature.locations.local.validate
+import com.desarrollodroide.adventurelog.feature.locations.local.withManualLatitude
+import com.desarrollodroide.adventurelog.feature.locations.local.withManualLongitude
 import com.desarrollodroide.adventurelog.feature.locations.ui.components.LocationsFilterPill
 import com.desarrollodroide.adventurelog.feature.locations.ui.components.LocationsTextField
 import com.desarrollodroide.adventurelog.feature.ui.components.TopLevelBottomSheet
@@ -96,6 +101,7 @@ import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.squircle.squircleBackground
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.util.Locale
+import java.util.UUID
 
 private val DestructiveRed = Color(0xFFD32F2F)
 private val FavoriteGold = Color(0xFFE69B00)
@@ -123,7 +129,8 @@ fun LocalPlacesTab(
     var deleteCandidate by remember { mutableStateOf<LocalPlaceRecord?>(null) }
     var visitDialogPlaceId by remember { mutableStateOf<String?>(null) }
     var bannerMessage by remember { mutableStateOf<String?>(null) }
-    var pendingPhotoPlaceId by remember { mutableStateOf<String?>(null) }
+    var pendingPhotoPlaceId by rememberSaveable { mutableStateOf<String?>(null) }
+    val appContext = remember(context) { context.applicationContext }
 
     val shareCardLauncher = rememberLocalShareCardLauncher(
         onMessage = { message -> bannerMessage = message },
@@ -135,16 +142,16 @@ fun LocalPlacesTab(
         val targetPlaceId = pendingPhotoPlaceId
         pendingPhotoPlaceId = null
         if (uri != null && targetPlaceId != null) {
-            val mimeType = context.contentResolver.getType(uri)
-            val ext = MimeTypeMap.getSingleton()
-                .getExtensionFromMimeType(mimeType)
-                ?.takeIf { it.isNotBlank() }
-                ?: "jpg"
             resolvedViewModel.importLocalPhoto(
                 locationId = targetPlaceId,
-                openStream = { context.contentResolver.openInputStream(uri) },
-                mimeType = mimeType,
-                extension = ext,
+                openStream = { appContext.contentResolver.openInputStream(uri) },
+                resolveMimeType = { appContext.contentResolver.getType(uri) },
+                resolveExtension = { mime ->
+                    MimeTypeMap.getSingleton()
+                        .getExtensionFromMimeType(mime)
+                        ?.takeIf { it.isNotBlank() }
+                        ?: "jpg"
+                },
             )
         }
     }
@@ -164,7 +171,11 @@ fun LocalPlacesTab(
 
     BackHandler(enabled = editorDraft != null || uiState.selectedDetail != null) {
         when {
-            editorDraft != null -> editorDraft = null
+            editorDraft != null -> {
+                resolvedViewModel.clearError()
+                resolvedViewModel.clearPoiSearch()
+                editorDraft = null
+            }
             uiState.selectedDetail != null -> resolvedViewModel.closeDetail()
         }
     }
@@ -181,8 +192,12 @@ fun LocalPlacesTab(
                     categories = uiState.sortedCategories,
                     poiSearchState = poiSearchState,
                     amapKeySheetState = amapKeySheetState,
+                    isSaving = uiState.isSaving,
+                    errorMessage = uiState.errorMessage,
+                    onDismissError = resolvedViewModel::clearError,
                     onSearchPoi = resolvedViewModel::searchPoi,
                     onClearPoiSearch = resolvedViewModel::clearPoiSearch,
+                    onInvalidateReverseGeocode = { resolvedViewModel.invalidateReverseGeocode() },
                     onReverseGeocode = resolvedViewModel::reverseGeocode,
                     onOpenAmapKeyConfig = resolvedViewModel::openAmapKeyConfig,
                     onDismissAmapKeyConfig = resolvedViewModel::dismissAmapKeyConfig,
@@ -191,6 +206,7 @@ fun LocalPlacesTab(
                     onClearAmapKey = resolvedViewModel::clearAmapKey,
                     onAmapKeyDraftChanged = resolvedViewModel::clearAmapKeyValidation,
                     onBack = {
+                        resolvedViewModel.clearError()
                         resolvedViewModel.clearPoiSearch()
                         editorDraft = null
                     },
@@ -208,9 +224,14 @@ fun LocalPlacesTab(
                 LocalPlaceDetailView(
                     detail = detail,
                     isSharing = shareCardLauncher.isExporting,
+                    errorMessage = uiState.errorMessage,
                     bottomContentPadding = bottomContentPadding,
+                    onDismissError = resolvedViewModel::clearError,
                     onBack = { resolvedViewModel.closeDetail() },
-                    onEdit = { editorDraft = detail.place.toEditorDraft() },
+                    onEdit = {
+                        resolvedViewModel.clearError()
+                        editorDraft = detail.place.toEditorDraft()
+                    },
                     onDelete = { deleteCandidate = detail.place },
                     onShare = {
                         resolvedViewModel.prepareShareLocation(detail.place.id) { shareable ->
@@ -243,8 +264,11 @@ fun LocalPlacesTab(
                     bottomContentPadding = bottomContentPadding,
                     onNavigateBack = onNavigateBack,
                     onAddClick = {
+                        resolvedViewModel.clearError()
                         editorDraft = LocalPlaceEditorDraft(
+                            id = UUID.randomUUID().toString(),
                             categoryId = uiState.sortedCategories.firstOrNull()?.id,
+                            isNew = true,
                         )
                     },
                     onKeywordChange = resolvedViewModel::updateKeyword,
@@ -254,7 +278,10 @@ fun LocalPlacesTab(
                     onClearFilters = resolvedViewModel::clearFilters,
                     onRetry = resolvedViewModel::refresh,
                     onOpenDetail = resolvedViewModel::openDetail,
-                    onEditPlace = { place -> editorDraft = place.toEditorDraft() },
+                    onEditPlace = { place ->
+                        resolvedViewModel.clearError()
+                        editorDraft = place.toEditorDraft()
+                    },
                     onToggleFavorite = resolvedViewModel::toggleFavorite,
                     onToggleVisited = resolvedViewModel::toggleVisited,
                     onSharePlace = { place ->
@@ -338,6 +365,7 @@ private fun rememberLocalPlacesViewModel(): LocalPlacesViewModel {
     val footprintService: LocalFootprintService? = remember(koin) { koin.getOrNull() }
     val staticCatalogLoader: ChinaStaticCatalogLoader? = remember(koin) { koin.getOrNull() }
     val amapConfigRepository: LocalAmapConfigRepository? = remember(koin) { koin.getOrNull() }
+    val chinaExtRepository: LocalChinaExtRepository? = remember(koin) { koin.getOrNull() }
     return remember(
         locationRepository,
         categoryRepository,
@@ -348,6 +376,7 @@ private fun rememberLocalPlacesViewModel(): LocalPlacesViewModel {
         footprintService,
         staticCatalogLoader,
         amapConfigRepository,
+        chinaExtRepository,
     ) {
         LocalPlacesViewModel(
             locationRepository = locationRepository,
@@ -359,6 +388,7 @@ private fun rememberLocalPlacesViewModel(): LocalPlacesViewModel {
             footprintService = footprintService,
             staticCatalogLoader = staticCatalogLoader,
             amapConfigRepository = amapConfigRepository,
+            chinaExtRepository = chinaExtRepository,
         )
     }
 }
@@ -739,7 +769,9 @@ private fun LocalPlaceCard(
 private fun LocalPlaceDetailView(
     detail: LocalPlaceDetail,
     isSharing: Boolean,
+    errorMessage: String?,
     bottomContentPadding: Dp,
+    onDismissError: () -> Unit,
     onBack: () -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
@@ -792,6 +824,27 @@ private fun LocalPlaceDetailView(
                 }
                 IconButton(onClick = onDelete) {
                     Icon(ChinaIcons.Delete, contentDescription = "删除地点", tint = DestructiveRed)
+                }
+            }
+        }
+
+        errorMessage?.let { error ->
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        text = error,
+                        color = DestructiveRed,
+                        fontSize = 13.sp,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    TextButton(text = "关闭", onClick = onDismissError)
                 }
             }
         }
@@ -1019,9 +1072,13 @@ private fun LocalPlaceEditorScreen(
     categories: List<LocalCategoryRecord>,
     poiSearchState: LocalPoiSearchState,
     amapKeySheetState: LocalAmapKeySheetState,
+    isSaving: Boolean,
+    errorMessage: String?,
+    onDismissError: () -> Unit,
     onSearchPoi: (String) -> Unit,
     onClearPoiSearch: () -> Unit,
-    onReverseGeocode: (Double, Double, (LocalReverseGeocodeResult) -> Unit) -> Unit,
+    onInvalidateReverseGeocode: () -> Unit,
+    onReverseGeocode: (Double, Double, (Double, Double) -> Boolean, (LocalReverseGeocodeResult) -> Unit) -> Unit,
     onOpenAmapKeyConfig: () -> Unit,
     onDismissAmapKeyConfig: () -> Unit,
     onTestAmapKey: (String) -> Unit,
@@ -1035,10 +1092,11 @@ private fun LocalPlaceEditorScreen(
     var attemptedSubmit by remember(initialDraft) { mutableStateOf(false) }
     var showPoiSheet by remember(initialDraft) { mutableStateOf(false) }
     var poiQuery by remember(initialDraft) { mutableStateOf(initialDraft.name) }
+    var reverseGeocodeGeneration by remember(initialDraft) { mutableStateOf(0L) }
     val validation = remember(draft) { draft.validate() }
     val colors = MiuixTheme.colorScheme
-    val parsedLat = draft.latitudeText.trim().toDoubleOrNull()?.takeIf { it in -90.0..90.0 }
-    val parsedLng = draft.longitudeText.trim().toDoubleOrNull()?.takeIf { it in -180.0..180.0 }
+    val parsedLat = draft.latitudeText.trim().toDoubleOrNull()?.takeIf { it.isFinite() && it in -90.0..90.0 }
+    val parsedLng = draft.longitudeText.trim().toDoubleOrNull()?.takeIf { it.isFinite() && it in -180.0..180.0 }
     val canReverseGeocode = parsedLat != null && parsedLng != null && !poiSearchState.isReverseGeocoding
 
     Column(
@@ -1058,22 +1116,45 @@ private fun LocalPlaceEditorScreen(
                     Icon(ChinaIcons.Back, contentDescription = "取消")
                 }
                 Text(
-                    text = if (draft.id == null) "新增地点" else "编辑地点",
+                    text = if (draft.isNew) "新增地点" else "编辑地点",
                     fontSize = 20.sp,
                     fontWeight = FontWeight.Bold,
                     color = colors.onSurface,
                 )
             }
             ActionPillButton(
-                label = "保存",
-                highlighted = true,
+                label = if (isSaving) "保存中…" else "保存",
+                highlighted = !isSaving,
+                enabled = !isSaving,
                 onClick = {
+                    if (isSaving) return@ActionPillButton
                     attemptedSubmit = true
                     if (validation.isValid) {
                         onSave(draft)
                     }
                 },
             )
+        }
+
+        errorMessage?.let { error ->
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        text = error,
+                        color = DestructiveRed,
+                        fontSize = 13.sp,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    TextButton(text = "关闭", onClick = onDismissError)
+                }
+            }
         }
 
         Card(modifier = Modifier.fillMaxWidth()) {
@@ -1141,7 +1222,13 @@ private fun LocalPlaceEditorScreen(
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     LocationsTextField(
                         value = draft.latitudeText,
-                        onValueChange = { draft = draft.copy(latitudeText = it) },
+                        onValueChange = {
+                            if (it != draft.latitudeText) {
+                                draft = draft.withManualLatitude(it)
+                                reverseGeocodeGeneration += 1L
+                                onInvalidateReverseGeocode()
+                            }
+                        },
                         label = "纬度",
                         modifier = Modifier.weight(1f),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
@@ -1150,7 +1237,13 @@ private fun LocalPlaceEditorScreen(
                     )
                     LocationsTextField(
                         value = draft.longitudeText,
-                        onValueChange = { draft = draft.copy(longitudeText = it) },
+                        onValueChange = {
+                            if (it != draft.longitudeText) {
+                                draft = draft.withManualLongitude(it)
+                                reverseGeocodeGeneration += 1L
+                                onInvalidateReverseGeocode()
+                            }
+                        },
                         label = "经度",
                         modifier = Modifier.weight(1f),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
@@ -1178,14 +1271,29 @@ private fun LocalPlaceEditorScreen(
                     ActionPillButton(
                         label = if (poiSearchState.isReverseGeocoding) "解析中…" else "解析地址",
                         highlighted = canReverseGeocode,
+                        enabled = canReverseGeocode,
                         onClick = {
                             if (canReverseGeocode && parsedLat != null && parsedLng != null) {
-                                onReverseGeocode(parsedLat, parsedLng) { resolved ->
-                                    draft = applyReverseGeocode(
-                                        draft = draft,
-                                        displayName = resolved.displayName,
-                                        adcode = resolved.adcode,
-                                    )
+                                val snapshotGeneration = reverseGeocodeGeneration
+                                val snapshotLat = parsedLat
+                                val snapshotLng = parsedLng
+                                onReverseGeocode(
+                                    snapshotLat,
+                                    snapshotLng,
+                                    { lat, lng ->
+                                        reverseGeocodeGeneration == snapshotGeneration &&
+                                            draft.matchesCoordinates(lat, lng)
+                                    },
+                                ) { resolved ->
+                                    if (reverseGeocodeGeneration == snapshotGeneration &&
+                                        draft.matchesCoordinates(snapshotLat, snapshotLng)
+                                    ) {
+                                        draft = applyReverseGeocode(
+                                            draft = draft,
+                                            displayName = resolved.displayName,
+                                            adcode = resolved.adcode,
+                                        )
+                                    }
                                 }
                             }
                         },
@@ -1239,6 +1347,8 @@ private fun LocalPlaceEditorScreen(
             onClearPoiSearch()
         },
         onSelectPoi = { poi ->
+            reverseGeocodeGeneration += 1L
+            onInvalidateReverseGeocode()
             draft = applyPoiSelection(
                 draft = draft,
                 name = poi.name,
@@ -1317,15 +1427,13 @@ private fun PoiSearchBottomSheet(
                     modifier = Modifier.weight(1f),
                 )
                 ActionPillButton(
-                    label = if (searchState.isSearching) "搜索中" else "搜索",
-                    highlighted = !searchState.isSearching,
-                    onClick = {
-                        if (!searchState.isSearching) onSearch()
-                    },
+                    label = if (searchState.isSearching) "联网中" else "搜索",
+                    highlighted = true,
+                    onClick = onSearch,
                 )
             }
 
-            if (searchState.isSearching) {
+            if (searchState.isSearching && searchState.results.isEmpty()) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1335,6 +1443,26 @@ private fun PoiSearchBottomSheet(
                     CircularProgressIndicator()
                 }
             } else {
+                if (searchState.isSearching && searchState.results.isNotEmpty()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .squircleBackground(
+                                color = colors.surfaceContainerHigh,
+                                cornerRadius = 12.dp,
+                            )
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        CircularProgressIndicator(size = 16.dp, strokeWidth = 2.dp)
+                        Text(
+                            text = "已秒出本地目录结果，正在联网补充更多地点…",
+                            fontSize = 12.sp,
+                            color = colors.onSurfaceVariantSummary,
+                        )
+                    }
+                }
                 searchState.errorMessage?.let { notice ->
                     Box(
                         modifier = Modifier
@@ -1591,24 +1719,34 @@ private fun StatusTag(text: String, container: Color, tint: Color) {
 private fun ActionPillButton(
     label: String,
     highlighted: Boolean,
+    enabled: Boolean = true,
     onClick: () -> Unit,
 ) {
     val colors = MiuixTheme.colorScheme
+    val backgroundColor = when {
+        !enabled -> colors.surfaceContainerHigh.copy(alpha = 0.6f)
+        highlighted -> colors.primary
+        else -> colors.surfaceContainerHigh
+    }
+    val textColor = when {
+        !enabled -> colors.onSurfaceVariantSummary.copy(alpha = 0.6f)
+        highlighted -> colors.onPrimary
+        else -> colors.onSurface
+    }
     Box(
         modifier = Modifier
             .squircleBackground(
-                color = if (highlighted) colors.primary else colors.surfaceContainerHigh,
+                color = backgroundColor,
                 cornerRadius = 12.dp,
             )
-            .clickable(onClick = onClick)
+            .clickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 7.dp),
-        contentAlignment = Alignment.Center,
     ) {
         Text(
             text = label,
             fontSize = 13.sp,
             fontWeight = FontWeight.Medium,
-            color = if (highlighted) colors.onPrimary else colors.onSurface,
+            color = textColor,
         )
     }
 }
