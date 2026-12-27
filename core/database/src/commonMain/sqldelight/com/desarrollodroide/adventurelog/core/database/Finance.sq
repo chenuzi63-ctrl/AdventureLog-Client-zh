@@ -69,3 +69,19 @@ DELETE FROM expenses WHERE id = ?;
 
 listExpenses:
 SELECT * FROM expenses WHERE collection_id = ? ORDER BY spent_at DESC;
+
+listExpensesForBudget:
+SELECT * FROM expenses WHERE budget_id = ? AND collection_id = ? ORDER BY spent_at DESC;
+
+sumExpensesForCollection:
+SELECT COALESCE(SUM(amount), 0) AS total_spent FROM expenses WHERE collection_id = ?;
+
+sumExpensesForBudget:
+SELECT COALESCE(SUM(amount), 0) AS total_spent FROM expenses WHERE budget_id = ? AND collection_id = ?;
+
+sumExpensesByCategoryForCollection:
+SELECT category, COALESCE(SUM(amount), 0) AS total_spent
+FROM expenses
+WHERE collection_id = ?
+GROUP BY category
+ORDER BY total_spent DESC, category ASC;

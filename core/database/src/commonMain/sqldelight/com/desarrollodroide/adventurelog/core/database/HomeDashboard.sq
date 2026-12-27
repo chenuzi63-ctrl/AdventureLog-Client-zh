@@ -1,0 +1,17 @@
+selectDashboardCounts:
+SELECT
+    (SELECT COUNT(*) FROM locations) AS total_locations,
+    (SELECT COUNT(*) FROM locations WHERE is_visited = 1) AS visited_locations,
+    (SELECT COUNT(*) FROM collections) AS total_collections,
+    (SELECT COUNT(*) FROM collections WHERE is_archived = 0) AS active_collections,
+    (SELECT COUNT(*) FROM collections WHERE is_archived = 1) AS archived_collections,
+    (SELECT COUNT(*) FROM footprint_checkins) AS total_checkins,
+    (SELECT COUNT(DISTINCT province_code) FROM footprint_checkins WHERE province_code IS NOT NULL AND length(province_code) > 0) AS distinct_provinces,
+    (SELECT COUNT(DISTINCT city_code) FROM footprint_checkins WHERE city_code IS NOT NULL AND length(city_code) > 0) AS distinct_cities,
+    (SELECT COUNT(DISTINCT district_code) FROM footprint_checkins WHERE district_code IS NOT NULL AND length(district_code) > 0) AS distinct_districts,
+    (SELECT COUNT(DISTINCT scenic_id) FROM footprint_checkins WHERE scenic_id IS NOT NULL AND length(scenic_id) > 0) AS distinct_scenic_spots,
+    (SELECT COUNT(DISTINCT rail_id) FROM footprint_checkins WHERE rail_id IS NOT NULL AND length(rail_id) > 0) AS distinct_rail_lines,
+    (SELECT COUNT(DISTINCT highway_id) FROM footprint_checkins WHERE highway_id IS NOT NULL AND length(highway_id) > 0) AS distinct_highways;
+
+listRecentCollections:
+SELECT * FROM collections ORDER BY updated_at DESC, id ASC LIMIT ?;
