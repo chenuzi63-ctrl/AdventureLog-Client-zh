@@ -1,0 +1,1193 @@
+package com.desarrollodroide.adventurelog.feature.locations.ui.local
+
+import android.webkit.MimeTypeMap
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil3.compose.AsyncImage
+import com.adventurelog.china.ui.share.rememberLocalShareCardLauncher
+import com.desarrollodroide.adventurelog.core.data.LocalCategoryRepository
+import com.desarrollodroide.adventurelog.core.data.LocalLocationRepository
+import com.desarrollodroide.adventurelog.core.data.LocalMediaAttachmentRepository
+import com.desarrollodroide.adventurelog.core.data.LocalMediaStorage
+import com.desarrollodroide.adventurelog.core.data.LocalVisitRepository
+import com.desarrollodroide.adventurelog.feature.locations.local.LocalCategoryRecord
+import com.desarrollodroide.adventurelog.feature.locations.local.LocalMediaRecord
+import com.desarrollodroide.adventurelog.feature.locations.local.LocalPlaceDetail
+import com.desarrollodroide.adventurelog.feature.locations.local.LocalPlaceEditorDraft
+import com.desarrollodroide.adventurelog.feature.locations.local.LocalPlaceRecord
+import com.desarrollodroide.adventurelog.feature.locations.local.LocalPlacesUiState
+import com.desarrollodroide.adventurelog.feature.locations.local.LocalPlacesViewModel
+import com.desarrollodroide.adventurelog.feature.locations.local.LocalVisitRecord
+import com.desarrollodroide.adventurelog.feature.locations.local.LocalVisitedFilter
+import com.desarrollodroide.adventurelog.feature.locations.local.formatEpochMillisAsIsoDate
+import com.desarrollodroide.adventurelog.feature.locations.local.toEditorDraft
+import com.desarrollodroide.adventurelog.feature.locations.local.validate
+import com.desarrollodroide.adventurelog.feature.locations.ui.components.LocationsFilterPill
+import com.desarrollodroide.adventurelog.feature.locations.ui.components.LocationsTextField
+import com.desarrollodroide.adventurelog.feature.ui.components.TopLevelDialog
+import com.desarrollodroide.adventurelog.feature.ui.icons.ChinaIcons
+import kotlinx.coroutines.delay
+import org.koin.compose.koinInject
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
+import top.yukonga.miuix.kmp.basic.HorizontalDivider
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.squircle.squircleBackground
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import java.util.Locale
+
+private val DestructiveRed = Color(0xFFD32F2F)
+private val FavoriteGold = Color(0xFFE69B00)
+private val VisitedGreen = Color(0xFF2E7D32)
+
+/**
+ * 纯本地地点主入口（Miuix 0.9.4）：
+ * 直接对接本地 SQLite 仓储与私有目录媒体存储，零云端/网络依赖，
+ * 支持列表实时订阅、搜索筛选、完整增删改、到访记录、本地照片与统一纯图文分享卡。
+ */
+@Composable
+fun LocalPlacesTab(
+    modifier: Modifier = Modifier,
+    onNavigateBack: (() -> Unit)? = null,
+    viewModel: LocalPlacesViewModel? = null,
+) {
+    val resolvedViewModel = viewModel ?: rememberLocalPlacesViewModel()
+    val uiState by resolvedViewModel.uiState.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+
+    var editorDraft by remember { mutableStateOf<LocalPlaceEditorDraft?>(null) }
+    var deleteCandidate by remember { mutableStateOf<LocalPlaceRecord?>(null) }
+    var visitDialogPlaceId by remember { mutableStateOf<String?>(null) }
+    var bannerMessage by remember { mutableStateOf<String?>(null) }
+    var pendingPhotoPlaceId by remember { mutableStateOf<String?>(null) }
+
+    val shareCardLauncher = rememberLocalShareCardLauncher(
+        onMessage = { message -> bannerMessage = message },
+    )
+
+    val photoPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent(),
+    ) { uri ->
+        val targetPlaceId = pendingPhotoPlaceId
+        pendingPhotoPlaceId = null
+        if (uri != null && targetPlaceId != null) {
+            val mimeType = context.contentResolver.getType(uri)
+            val ext = MimeTypeMap.getSingleton()
+                .getExtensionFromMimeType(mimeType)
+                ?.takeIf { it.isNotBlank() }
+                ?: "jpg"
+            resolvedViewModel.importLocalPhoto(
+                locationId = targetPlaceId,
+                openStream = { context.contentResolver.openInputStream(uri) },
+                mimeType = mimeType,
+                extension = ext,
+            )
+        }
+    }
+
+    LaunchedEffect(uiState.statusMessage) {
+        val msg = uiState.statusMessage ?: return@LaunchedEffect
+        bannerMessage = msg
+        resolvedViewModel.consumeStatusMessage()
+    }
+
+    LaunchedEffect(bannerMessage) {
+        if (bannerMessage != null) {
+            delay(2_800L)
+            bannerMessage = null
+        }
+    }
+
+    BackHandler(enabled = editorDraft != null || uiState.selectedDetail != null) {
+        when {
+            editorDraft != null -> editorDraft = null
+            uiState.selectedDetail != null -> resolvedViewModel.closeDetail()
+        }
+    }
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(MiuixTheme.colorScheme.surface),
+    ) {
+        when {
+            editorDraft != null -> {
+                LocalPlaceEditorScreen(
+                    initialDraft = editorDraft!!,
+                    categories = uiState.categories,
+                    onBack = { editorDraft = null },
+                    onSave = { updatedDraft ->
+                        resolvedViewModel.savePlace(updatedDraft) {
+                            editorDraft = null
+                        }
+                    },
+                )
+            }
+
+            uiState.selectedDetail != null -> {
+                val detail = uiState.selectedDetail!!
+                LocalPlaceDetailView(
+                    detail = detail,
+                    isSharing = shareCardLauncher.isExporting,
+                    onBack = { resolvedViewModel.closeDetail() },
+                    onEdit = { editorDraft = detail.place.toEditorDraft() },
+                    onDelete = { deleteCandidate = detail.place },
+                    onShare = {
+                        resolvedViewModel.prepareShareLocation(detail.place.id) { shareable ->
+                            shareCardLauncher.shareLocation(shareable)
+                        }
+                    },
+                    onToggleFavorite = { resolvedViewModel.toggleFavorite(detail.place.id) },
+                    onToggleVisited = { resolvedViewModel.toggleVisited(detail.place.id) },
+                    onAddVisit = { visitDialogPlaceId = detail.place.id },
+                    onDeleteVisit = { visitId ->
+                        resolvedViewModel.deleteVisit(detail.place.id, visitId)
+                    },
+                    onAddPhoto = {
+                        pendingPhotoPlaceId = detail.place.id
+                        photoPickerLauncher.launch("image/*")
+                    },
+                    onSetPrimaryPhoto = { mediaId ->
+                        resolvedViewModel.setPrimaryMedia(detail.place.id, mediaId)
+                    },
+                    onDeletePhoto = { mediaId ->
+                        resolvedViewModel.deleteMedia(detail.place.id, mediaId)
+                    },
+                )
+            }
+
+            else -> {
+                LocalPlacesListView(
+                    uiState = uiState,
+                    isSharing = shareCardLauncher.isExporting,
+                    onNavigateBack = onNavigateBack,
+                    onAddClick = {
+                        editorDraft = LocalPlaceEditorDraft(
+                            categoryId = uiState.categories.firstOrNull()?.id,
+                        )
+                    },
+                    onKeywordChange = resolvedViewModel::updateKeyword,
+                    onSelectCategory = resolvedViewModel::selectCategory,
+                    onSelectVisitedFilter = resolvedViewModel::selectVisitedFilter,
+                    onToggleFavoritesOnly = resolvedViewModel::toggleFavoritesOnly,
+                    onClearFilters = resolvedViewModel::clearFilters,
+                    onRetry = resolvedViewModel::refresh,
+                    onOpenDetail = resolvedViewModel::openDetail,
+                    onEditPlace = { place -> editorDraft = place.toEditorDraft() },
+                    onToggleFavorite = resolvedViewModel::toggleFavorite,
+                    onToggleVisited = resolvedViewModel::toggleVisited,
+                    onSharePlace = { place ->
+                        resolvedViewModel.prepareShareLocation(place.id) { shareable ->
+                            shareCardLauncher.shareLocation(shareable)
+                        }
+                    },
+                )
+            }
+        }
+
+        bannerMessage?.let { message ->
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(horizontal = 16.dp, vertical = 14.dp)
+                    .squircleBackground(
+                        color = MiuixTheme.colorScheme.onSurface,
+                        cornerRadius = 14.dp,
+                    )
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+            ) {
+                Text(
+                    text = message,
+                    color = MiuixTheme.colorScheme.surface,
+                    fontSize = 13.sp,
+                )
+            }
+        }
+    }
+
+    deleteCandidate?.let { target ->
+        TopLevelDialog(
+            show = true,
+            title = "删除地点",
+            summary = "确定删除「${target.name}」吗？该地点的到访记录及私有目录中的本地照片将一并清理。",
+            onDismissRequest = { deleteCandidate = null },
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                TextButton(
+                    text = "取消",
+                    onClick = { deleteCandidate = null },
+                    modifier = Modifier.weight(1f),
+                )
+                TextButton(
+                    text = "删除",
+                    onClick = {
+                        val id = target.id
+                        deleteCandidate = null
+                        resolvedViewModel.deletePlace(id)
+                    },
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+    }
+
+    visitDialogPlaceId?.let { placeId ->
+        AddLocalVisitDialog(
+            onDismiss = { visitDialogPlaceId = null },
+            onConfirm = { dateIso, notes ->
+                visitDialogPlaceId = null
+                resolvedViewModel.addVisit(placeId, dateIso, notes)
+            },
+        )
+    }
+}
+
+@Composable
+private fun rememberLocalPlacesViewModel(): LocalPlacesViewModel {
+    val locationRepository: LocalLocationRepository = koinInject()
+    val categoryRepository: LocalCategoryRepository = koinInject()
+    val visitRepository: LocalVisitRepository = koinInject()
+    val mediaAttachmentRepository: LocalMediaAttachmentRepository = koinInject()
+    val mediaStorage: LocalMediaStorage = koinInject()
+    return remember(
+        locationRepository,
+        categoryRepository,
+        visitRepository,
+        mediaAttachmentRepository,
+        mediaStorage,
+    ) {
+        LocalPlacesViewModel(
+            locationRepository = locationRepository,
+            categoryRepository = categoryRepository,
+            visitRepository = visitRepository,
+            mediaAttachmentRepository = mediaAttachmentRepository,
+            mediaStorage = mediaStorage,
+        )
+    }
+}
+
+@Composable
+private fun LocalPlacesListView(
+    uiState: LocalPlacesUiState,
+    isSharing: Boolean,
+    onNavigateBack: (() -> Unit)?,
+    onAddClick: () -> Unit,
+    onKeywordChange: (String) -> Unit,
+    onSelectCategory: (String?) -> Unit,
+    onSelectVisitedFilter: (LocalVisitedFilter) -> Unit,
+    onToggleFavoritesOnly: () -> Unit,
+    onClearFilters: () -> Unit,
+    onRetry: () -> Unit,
+    onOpenDetail: (String) -> Unit,
+    onEditPlace: (LocalPlaceRecord) -> Unit,
+    onToggleFavorite: (String) -> Unit,
+    onToggleVisited: (String) -> Unit,
+    onSharePlace: (LocalPlaceRecord) -> Unit,
+) {
+    val colors = MiuixTheme.colorScheme
+    val filtered = uiState.filteredPlaces
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        item(key = "header") {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    if (onNavigateBack != null) {
+                        IconButton(onClick = onNavigateBack) {
+                            Icon(ChinaIcons.Back, contentDescription = "返回")
+                        }
+                    }
+                    Column {
+                        Text(
+                            text = "地点",
+                            fontSize = 28.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = colors.onSurface,
+                        )
+                        Text(
+                            text = "共 ${uiState.places.size} 处 · 已访 ${uiState.visitedCount} · 收藏 ${uiState.favoriteCount}",
+                            fontSize = 13.sp,
+                            color = colors.onSurfaceVariantSummary,
+                        )
+                    }
+                }
+                ActionPillButton(
+                    label = "新增地点",
+                    highlighted = true,
+                    onClick = onAddClick,
+                )
+            }
+        }
+
+        item(key = "search") {
+            LocationsTextField(
+                value = uiState.filter.keyword,
+                onValueChange = onKeywordChange,
+                label = "搜索名称、地址或备注",
+                leadingIcon = ChinaIcons.Search,
+                useLabelAsPlaceholder = true,
+                trailingIcon = if (uiState.filter.keyword.isNotEmpty()) {
+                    {
+                        IconButton(onClick = { onKeywordChange("") }) {
+                            Icon(ChinaIcons.Clear, contentDescription = "清空搜索")
+                        }
+                    }
+                } else {
+                    null
+                },
+            )
+        }
+
+        item(key = "status_filters") {
+            LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                items(LocalVisitedFilter.entries, key = { it.name }) { option ->
+                    LocationsFilterPill(
+                        label = option.label,
+                        selected = uiState.filter.visitedFilter == option,
+                        onClick = { onSelectVisitedFilter(option) },
+                    )
+                }
+                item(key = "favorites_only") {
+                    LocationsFilterPill(
+                        label = "仅看收藏",
+                        selected = uiState.filter.favoritesOnly,
+                        leadingIcon = if (uiState.filter.favoritesOnly) ChinaIcons.FavoritesFill else ChinaIcons.Favorites,
+                        onClick = onToggleFavoritesOnly,
+                    )
+                }
+            }
+        }
+
+        if (uiState.categories.isNotEmpty()) {
+            item(key = "category_filters") {
+                LazyRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    item(key = "cat_all") {
+                        LocationsFilterPill(
+                            label = "全部分类",
+                            selected = uiState.filter.categoryId == null,
+                            onClick = { onSelectCategory(null) },
+                        )
+                    }
+                    items(uiState.categories, key = { it.id }) { category ->
+                        LocationsFilterPill(
+                            label = category.displayName,
+                            selected = uiState.filter.categoryId == category.id,
+                            onClick = {
+                                onSelectCategory(if (uiState.filter.categoryId == category.id) null else category.id)
+                            },
+                        )
+                    }
+                }
+            }
+        }
+
+        uiState.errorMessage?.let { error ->
+            item(key = "error") {
+                Card(modifier = Modifier.fillMaxWidth()) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Text(error, color = DestructiveRed, fontSize = 14.sp)
+                        TextButton(text = "重试", onClick = onRetry)
+                    }
+                }
+            }
+        }
+
+        if (uiState.isLoading && uiState.places.isEmpty()) {
+            item(key = "loading") {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 48.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    CircularProgressIndicator()
+                }
+            }
+        } else if (filtered.isEmpty()) {
+            item(key = "empty") {
+                Card(modifier = Modifier.fillMaxWidth()) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Icon(
+                            imageVector = ChinaIcons.Location,
+                            contentDescription = null,
+                            tint = colors.onSurfaceVariantSummary,
+                            modifier = Modifier.size(36.dp),
+                        )
+                        Text(
+                            text = if (uiState.filter.isActive) "没有符合筛选条件的地点" else "还没有本地地点记录",
+                            fontWeight = FontWeight.SemiBold,
+                            color = colors.onSurface,
+                        )
+                        Text(
+                            text = if (uiState.filter.isActive) {
+                                "试试调整关键词或筛选条件"
+                            } else {
+                                "完全离线保存你的足迹、评分、照片与到访日记"
+                            },
+                            fontSize = 13.sp,
+                            color = colors.onSurfaceVariantSummary,
+                        )
+                        if (uiState.filter.isActive) {
+                            TextButton(text = "清空筛选", onClick = onClearFilters)
+                        } else {
+                            TextButton(text = "新增第一个地点", onClick = onAddClick)
+                        }
+                    }
+                }
+            }
+        } else {
+            items(filtered, key = { it.id }) { place ->
+                LocalPlaceCard(
+                    place = place,
+                    category = uiState.categoryById(place.categoryId),
+                    coverUri = uiState.coverUris[place.id],
+                    isSharing = isSharing,
+                    onClick = { onOpenDetail(place.id) },
+                    onEdit = { onEditPlace(place) },
+                    onToggleFavorite = { onToggleFavorite(place.id) },
+                    onToggleVisited = { onToggleVisited(place.id) },
+                    onShare = { onSharePlace(place) },
+                )
+            }
+        }
+
+        item(key = "bottom_spacer") {
+            Spacer(modifier = Modifier.height(16.dp))
+        }
+    }
+}
+
+@Composable
+private fun LocalPlaceCard(
+    place: LocalPlaceRecord,
+    category: LocalCategoryRecord?,
+    coverUri: String?,
+    isSharing: Boolean,
+    onClick: () -> Unit,
+    onEdit: () -> Unit,
+    onToggleFavorite: () -> Unit,
+    onToggleVisited: () -> Unit,
+    onShare: () -> Unit,
+) {
+    val colors = MiuixTheme.colorScheme
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick),
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(64.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(colors.surfaceContainerHigh),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (coverUri != null) {
+                        AsyncImage(
+                            model = coverUri,
+                            contentDescription = place.name,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    } else {
+                        Icon(
+                            imageVector = ChinaIcons.Location,
+                            contentDescription = null,
+                            tint = colors.primary,
+                            modifier = Modifier.size(26.dp),
+                        )
+                    }
+                }
+
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Text(
+                            text = place.name,
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = colors.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false),
+                        )
+                        category?.let {
+                            StatusTag(
+                                text = it.displayName,
+                                container = colors.surfaceContainerHigh,
+                                tint = colors.onSurface,
+                            )
+                        }
+                    }
+
+                    place.address?.takeIf { it.isNotBlank() }?.let { addr ->
+                        Text(
+                            text = addr,
+                            fontSize = 13.sp,
+                            color = colors.onSurfaceVariantSummary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        StatusTag(
+                            text = if (place.isVisited) "已到访" else "未到访",
+                            container = if (place.isVisited) VisitedGreen.copy(alpha = 0.14f) else colors.surfaceContainerHigh,
+                            tint = if (place.isVisited) VisitedGreen else colors.onSurfaceVariantSummary,
+                        )
+                        place.rating?.let { r ->
+                            Text(
+                                text = "★ ${String.format(Locale.US, "%.1f", r)}",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = FavoriteGold,
+                            )
+                        }
+                    }
+                }
+            }
+
+            place.description?.takeIf { it.isNotBlank() }?.let { note ->
+                Text(
+                    text = note,
+                    fontSize = 13.sp,
+                    color = colors.onSurfaceVariantSummary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+
+            HorizontalDivider()
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    ActionPillButton(
+                        label = if (place.isVisited) "已到访" else "标记已访",
+                        highlighted = place.isVisited,
+                        onClick = onToggleVisited,
+                    )
+                    IconButton(onClick = onToggleFavorite) {
+                        Icon(
+                            imageVector = if (place.isFavorite) ChinaIcons.FavoritesFill else ChinaIcons.Favorites,
+                            contentDescription = if (place.isFavorite) "取消收藏" else "收藏",
+                            tint = if (place.isFavorite) FavoriteGold else colors.onSurfaceVariantSummary,
+                        )
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    IconButton(onClick = onEdit) {
+                        Icon(ChinaIcons.Edit, contentDescription = "编辑", tint = colors.onSurface)
+                    }
+                    IconButton(onClick = onShare, enabled = !isSharing) {
+                        Icon(ChinaIcons.Share, contentDescription = "分享图文卡片", tint = colors.primary)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LocalPlaceDetailView(
+    detail: LocalPlaceDetail,
+    isSharing: Boolean,
+    onBack: () -> Unit,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit,
+    onShare: () -> Unit,
+    onToggleFavorite: () -> Unit,
+    onToggleVisited: () -> Unit,
+    onAddVisit: () -> Unit,
+    onDeleteVisit: (String) -> Unit,
+    onAddPhoto: () -> Unit,
+    onSetPrimaryPhoto: (String) -> Unit,
+    onDeletePhoto: (String) -> Unit,
+) {
+    val colors = MiuixTheme.colorScheme
+    val place = detail.place
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.weight(1f),
+            ) {
+                IconButton(onClick = onBack) {
+                    Icon(ChinaIcons.Back, contentDescription = "返回列表")
+                }
+                Text(
+                    text = place.name,
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = colors.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Row {
+                IconButton(onClick = onShare, enabled = !isSharing) {
+                    Icon(ChinaIcons.Share, contentDescription = "分享图文卡片", tint = colors.primary)
+                }
+                IconButton(onClick = onEdit) {
+                    Icon(ChinaIcons.Edit, contentDescription = "编辑地点", tint = colors.onSurface)
+                }
+                IconButton(onClick = onDelete) {
+                    Icon(ChinaIcons.Delete, contentDescription = "删除地点", tint = DestructiveRed)
+                }
+            }
+        }
+
+        val primaryCover = detail.media.firstOrNull { it.isPrimary }?.resolvedUri
+            ?: detail.media.firstOrNull()?.resolvedUri
+        if (primaryCover != null) {
+            AsyncImage(
+                model = primaryCover,
+                contentDescription = place.name,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(200.dp)
+                    .clip(RoundedCornerShape(18.dp)),
+            )
+        }
+
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    detail.category?.let {
+                        StatusTag(it.displayName, colors.surfaceContainerHigh, colors.onSurface)
+                    }
+                    place.rating?.let { r ->
+                        StatusTag(
+                            "★ ${String.format(Locale.US, "%.1f", r)}",
+                            FavoriteGold.copy(alpha = 0.14f),
+                            FavoriteGold,
+                        )
+                    }
+                    Spacer(modifier = Modifier.weight(1f))
+                    ActionPillButton(
+                        label = if (place.isVisited) "已到访" else "未到访",
+                        highlighted = place.isVisited,
+                        onClick = onToggleVisited,
+                    )
+                    IconButton(onClick = onToggleFavorite) {
+                        Icon(
+                            imageVector = if (place.isFavorite) ChinaIcons.FavoritesFill else ChinaIcons.Favorites,
+                            contentDescription = "收藏切换",
+                            tint = if (place.isFavorite) FavoriteGold else colors.onSurfaceVariantSummary,
+                        )
+                    }
+                }
+
+                place.address?.takeIf { it.isNotBlank() }?.let { addr ->
+                    DetailMetaRow(label = "地址", value = addr)
+                }
+                if (place.latitude != null && place.longitude != null) {
+                    DetailMetaRow(
+                        label = "经纬度",
+                        value = "${String.format(Locale.US, "%.5f", place.latitude)}, ${String.format(Locale.US, "%.5f", place.longitude)}",
+                    )
+                }
+                place.description?.takeIf { it.isNotBlank() }?.let { note ->
+                    HorizontalDivider()
+                    Text(text = note, fontSize = 14.sp, color = colors.onSurface)
+                }
+            }
+        }
+
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("本地照片 (${detail.media.size})", fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+                    ActionPillButton(label = "添加照片", highlighted = true, onClick = onAddPhoto)
+                }
+
+                if (detail.media.isEmpty()) {
+                    Text(
+                        text = "暂无照片，添加后将保存在应用私有目录，删除地点时自动清理。",
+                        fontSize = 13.sp,
+                        color = colors.onSurfaceVariantSummary,
+                    )
+                } else {
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        items(detail.media, key = { it.id }) { media ->
+                            LocalMediaThumbnailCard(
+                                media = media,
+                                onSetPrimary = { onSetPrimaryPhoto(media.id) },
+                                onDelete = { onDeletePhoto(media.id) },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("到访记录 (${detail.visits.size})", fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+                    ActionPillButton(label = "添加记录", highlighted = true, onClick = onAddVisit)
+                }
+
+                if (detail.visits.isEmpty()) {
+                    Text("还没有到访记录", fontSize = 13.sp, color = colors.onSurfaceVariantSummary)
+                } else {
+                    detail.visits.forEachIndexed { index, visit ->
+                        if (index > 0) HorizontalDivider()
+                        LocalVisitRow(visit = visit, onDelete = { onDeleteVisit(visit.id) })
+                    }
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+    }
+}
+
+@Composable
+private fun LocalMediaThumbnailCard(
+    media: LocalMediaRecord,
+    onSetPrimary: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    val colors = MiuixTheme.colorScheme
+    Column(
+        modifier = Modifier
+            .width(124.dp)
+            .squircleBackground(colors.surfaceContainerHigh, 14.dp)
+            .padding(8.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(84.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(colors.surface),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (media.resolvedUri != null) {
+                AsyncImage(
+                    model = media.resolvedUri,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            } else {
+                Icon(ChinaIcons.Photos, contentDescription = null, tint = colors.onSurfaceVariantSummary)
+            }
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = if (media.isPrimary) "封面" else "设为封面",
+                fontSize = 11.sp,
+                fontWeight = if (media.isPrimary) FontWeight.Bold else FontWeight.Normal,
+                color = if (media.isPrimary) colors.primary else colors.onSurfaceVariantSummary,
+                modifier = Modifier.clickable(enabled = !media.isPrimary, onClick = onSetPrimary),
+            )
+            Text(
+                text = "删除",
+                fontSize = 11.sp,
+                color = DestructiveRed,
+                modifier = Modifier.clickable(onClick = onDelete),
+            )
+        }
+    }
+}
+
+@Composable
+private fun LocalVisitRow(
+    visit: LocalVisitRecord,
+    onDelete: () -> Unit,
+) {
+    val colors = MiuixTheme.colorScheme
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Text(
+                text = visit.startDateMillis?.let(::formatEpochMillisAsIsoDate) ?: "未指定日期",
+                fontWeight = FontWeight.Medium,
+                fontSize = 14.sp,
+                color = colors.onSurface,
+            )
+            visit.notes?.takeIf { it.isNotBlank() }?.let { notes ->
+                Text(
+                    text = notes,
+                    fontSize = 13.sp,
+                    color = colors.onSurfaceVariantSummary,
+                )
+            }
+        }
+        IconButton(onClick = onDelete) {
+            Icon(ChinaIcons.Delete, contentDescription = "删除到访记录", tint = DestructiveRed)
+        }
+    }
+}
+
+@Composable
+private fun LocalPlaceEditorScreen(
+    initialDraft: LocalPlaceEditorDraft,
+    categories: List<LocalCategoryRecord>,
+    onBack: () -> Unit,
+    onSave: (LocalPlaceEditorDraft) -> Unit,
+) {
+    var draft by remember(initialDraft) { mutableStateOf(initialDraft) }
+    var attemptedSubmit by remember(initialDraft) { mutableStateOf(false) }
+    val validation = remember(draft) { draft.validate() }
+    val colors = MiuixTheme.colorScheme
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onBack) {
+                    Icon(ChinaIcons.Back, contentDescription = "取消")
+                }
+                Text(
+                    text = if (draft.id == null) "新增地点" else "编辑地点",
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = colors.onSurface,
+                )
+            }
+            ActionPillButton(
+                label = "保存",
+                highlighted = true,
+                onClick = {
+                    attemptedSubmit = true
+                    if (validation.isValid) {
+                        onSave(draft)
+                    }
+                },
+            )
+        }
+
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                LocationsTextField(
+                    value = draft.name,
+                    onValueChange = { draft = draft.copy(name = it) },
+                    label = "地点名称 *",
+                    isError = attemptedSubmit && validation.nameError != null,
+                    errorMessage = validation.nameError.orEmpty(),
+                )
+
+                if (categories.isNotEmpty()) {
+                    Text("分类", fontSize = 13.sp, color = colors.onSurfaceVariantSummary)
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(categories, key = { it.id }) { cat ->
+                            LocationsFilterPill(
+                                label = cat.displayName,
+                                selected = draft.categoryId == cat.id,
+                                onClick = { draft = draft.copy(categoryId = cat.id) },
+                            )
+                        }
+                    }
+                }
+
+                LocationsTextField(
+                    value = draft.address,
+                    onValueChange = { draft = draft.copy(address = it) },
+                    label = "地址",
+                )
+
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    LocationsTextField(
+                        value = draft.latitudeText,
+                        onValueChange = { draft = draft.copy(latitudeText = it) },
+                        label = "纬度",
+                        modifier = Modifier.weight(1f),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        isError = attemptedSubmit && validation.latitudeError != null,
+                        errorMessage = validation.latitudeError.orEmpty(),
+                    )
+                    LocationsTextField(
+                        value = draft.longitudeText,
+                        onValueChange = { draft = draft.copy(longitudeText = it) },
+                        label = "经度",
+                        modifier = Modifier.weight(1f),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        isError = attemptedSubmit && validation.longitudeError != null,
+                        errorMessage = validation.longitudeError.orEmpty(),
+                    )
+                }
+
+                LocationsTextField(
+                    value = draft.ratingText,
+                    onValueChange = { draft = draft.copy(ratingText = it) },
+                    label = "评分 (0 - 5)",
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    isError = attemptedSubmit && validation.ratingError != null,
+                    errorMessage = validation.ratingError.orEmpty(),
+                )
+
+                LocationsTextField(
+                    value = draft.description,
+                    onValueChange = { draft = draft.copy(description = it) },
+                    label = "备注",
+                    singleLine = false,
+                    minLines = 3,
+                    maxLines = 6,
+                )
+
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    LocationsFilterPill(
+                        label = if (draft.isVisited) "已到访" else "未到访",
+                        selected = draft.isVisited,
+                        onClick = { draft = draft.copy(isVisited = !draft.isVisited) },
+                    )
+                    LocationsFilterPill(
+                        label = if (draft.isFavorite) "已收藏" else "收藏",
+                        selected = draft.isFavorite,
+                        leadingIcon = if (draft.isFavorite) ChinaIcons.FavoritesFill else ChinaIcons.Favorites,
+                        onClick = { draft = draft.copy(isFavorite = !draft.isFavorite) },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AddLocalVisitDialog(
+    onDismiss: () -> Unit,
+    onConfirm: (dateIso: String, notes: String) -> Unit,
+) {
+    var dateText by remember { mutableStateOf(formatEpochMillisAsIsoDate(System.currentTimeMillis())) }
+    var notesText by remember { mutableStateOf("") }
+
+    TopLevelDialog(
+        show = true,
+        title = "添加到访记录",
+        onDismissRequest = onDismiss,
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            LocationsTextField(
+                value = dateText,
+                onValueChange = { dateText = it },
+                label = "到访日期 (YYYY-MM-DD)",
+            )
+            LocationsTextField(
+                value = notesText,
+                onValueChange = { notesText = it },
+                label = "到访备注（选填）",
+                singleLine = false,
+                minLines = 2,
+                maxLines = 4,
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                TextButton(text = "取消", onClick = onDismiss, modifier = Modifier.weight(1f))
+                TextButton(
+                    text = "添加",
+                    onClick = { onConfirm(dateText.trim(), notesText.trim()) },
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun DetailMetaRow(label: String, value: String) {
+    val colors = MiuixTheme.colorScheme
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(
+            text = label,
+            fontSize = 13.sp,
+            color = colors.onSurfaceVariantSummary,
+            modifier = Modifier.width(56.dp),
+        )
+        Text(
+            text = value,
+            fontSize = 14.sp,
+            color = colors.onSurface,
+            modifier = Modifier.weight(1f),
+        )
+    }
+}
+
+@Composable
+private fun StatusTag(text: String, container: Color, tint: Color) {
+    Box(
+        modifier = Modifier
+            .squircleBackground(color = container, cornerRadius = 8.dp)
+            .padding(horizontal = 8.dp, vertical = 3.dp),
+    ) {
+        Text(text = text, fontSize = 11.sp, fontWeight = FontWeight.Medium, color = tint)
+    }
+}
+
+@Composable
+private fun ActionPillButton(
+    label: String,
+    highlighted: Boolean,
+    onClick: () -> Unit,
+) {
+    val colors = MiuixTheme.colorScheme
+    Box(
+        modifier = Modifier
+            .squircleBackground(
+                color = if (highlighted) colors.primary else colors.surfaceContainerHigh,
+                cornerRadius = 12.dp,
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 7.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = label,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Medium,
+            color = if (highlighted) colors.onPrimary else colors.onSurface,
+        )
+    }
+}
