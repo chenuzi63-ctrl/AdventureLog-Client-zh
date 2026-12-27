@@ -15,6 +15,15 @@ kotlin {
             implementation(libs.multiplatform.paging.common)
         }
 
+        androidMain.dependencies {
+            api(projects.core.database)
+        }
+
+        androidUnitTest.dependencies {
+            implementation(libs.sqldelight.sqlite.driver)
+            implementation(libs.junit)
+        }
+
         commonTest.dependencies {
             implementation(projects.core.testing)
             implementation(libs.kotlin.test)
