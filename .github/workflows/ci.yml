@@ -160,7 +160,21 @@ jobs:
           APKSIGNER=$(find "$ANDROID_SDK_ROOT/build-tools" -name apksigner -type f | sort -V | tail -n 1)
           expected=$(keytool -exportcert -keystore "$RUNNER_TEMP/release.jks" -storepass:env RELEASE_STORE_PASSWORD \
             -alias "$RELEASE_KEY_ALIAS" | sha256sum | cut -d' ' -f1)
-          actual=$("$APKSIGNER" verify --print-certs "$APK" | awk '/^Signer #[0-9]+ certificate SHA-256 digest:/ { print $NF }')
+          # v3 signers can be labelled by SDK range instead of "Signer #1".
+          # Match only signer certificates, never public keys or source stamps.
+          actual=$("$APKSIGNER" verify --print-certs "$APK" | awk '
+            /^Signer .* certificate SHA-256 digest:/ {
+              count++
+              sub(/^Signer .* certificate SHA-256 digest:[[:space:]]*/, "")
+              gsub(/:|\r/, "")
+              digest = tolower($0)
+            }
+            END { if (count == 1) print digest }
+          ')
+          if [[ ! "$actual" =~ ^[0-9a-f]{64}$ ]]; then
+            echo "::error::Expected exactly one APK signer certificate SHA-256 digest"
+            exit 1
+          fi
           if [[ "$actual" != "$expected" ]]; then
             echo "::error::APK signer does not match the release keystore"
             exit 1
