@@ -15,6 +15,7 @@ kotlin {
         commonMain.dependencies {
             api(projects.core.common)
             implementation(projects.core.model)
+            implementation(projects.core.data)
             api(projects.core.domain)
             implementation(projects.feature.ui)
             implementation(libs.koin.core.viewmodel)
@@ -23,6 +24,7 @@ kotlin {
         }
         androidMain.dependencies {
             implementation(libs.androidx.core.ktx)
+            implementation(libs.koin.compose)
             implementation(libs.koin.composeVM)
             implementation(libs.navigation.compose)
             implementation(libs.androidx.lifecycle.viewmodelCompose)
@@ -35,6 +37,13 @@ kotlin {
 
 kotlin {
     sourceSets {
+        androidUnitTest.dependencies {
+            implementation(projects.core.database)
+            implementation(libs.sqldelight.sqlite.driver)
+            implementation(libs.kotlin.test)
+            implementation(libs.kotlinx.coroutines.test)
+            implementation(libs.junit)
+        }
         androidInstrumentedTest.dependencies {
             implementation(compose.uiTest)
             implementation(libs.androidx.test.runner)
