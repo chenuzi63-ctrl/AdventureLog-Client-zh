@@ -1,7 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Android 11 and older. Shared preferences hold the session token that keeps the account signed
-     in (and, before 2026-09-15, the password in plain text): a backup of them is a way into the
-     account from any device the backup is restored to. The app signs in again after a restore. -->
 <full-backup-content>
     <exclude domain="sharedpref" path="." />
+    <exclude domain="sharedpref" path="amap_private.xml" />
+    <exclude domain="database" path="." />
+    <exclude domain="file" path="media" />
+    <exclude domain="file" path="media.bak" />
+    <exclude domain="file" path="restore-work" />
+    <exclude domain="file" path="restore_pending.json" />
+    <exclude domain="file" path="restore_pending.tmp" />
 </full-backup-content>

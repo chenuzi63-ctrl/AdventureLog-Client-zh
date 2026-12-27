@@ -29,6 +29,23 @@ class LocalWeatherGeocodingTest {
         AdventureLogLocalDatabase.Schema.create(this)
     }
     private val db = AdventureLogLocalDatabase(driver)
+    private val store = object : AmapKeyStore {
+        private var value: String? = null
+        override fun read() = value
+        override fun write(value: String?) { this.value = value }
+    }
+
+    @Test
+    fun legacyKeyMigratesAndNetworkFailuresAreRedacted() = runTest(dispatcher) {
+        val key = LocalAmapConfigRepository.AMAP_WEB_SERVICE_KEY
+        db.localMetaQueries.upsert(key, "legacy")
+        val repo = LocalAmapConfigRepository(store, HttpClient(MockEngine { error(it.url.toString()) }), dispatcher)
+        repo.migrateLegacyKey(db)
+        assertEquals("legacy", repo.getKey())
+        assertNull(db.localMetaQueries.selectByKey(key).executeAsOneOrNull())
+        assertEquals("网络请求失败，请检查网络连接", repo.testKeyValidity("legacy").errorMessage)
+    }
+
     private val dispatcher = StandardTestDispatcher()
 
     private class MemoryStore : OfflineSnapshotStore {
@@ -67,7 +84,7 @@ class LocalWeatherGeocodingTest {
                 )
             }
         }
-        val repo = LocalAmapConfigRepository(db, HttpClient(mockEngine), dispatcher)
+        val repo = LocalAmapConfigRepository(store, HttpClient(mockEngine), dispatcher)
 
         assertNull(repo.getKey())
         assertFalse(repo.observeHasKey().first())
@@ -159,7 +176,7 @@ class LocalWeatherGeocodingTest {
             }
         }
         val client = HttpClient(engine)
-        val config = LocalAmapConfigRepository(db, client, dispatcher)
+        val config = LocalAmapConfigRepository(store, client, dispatcher)
         var now = 1_000_000L
         val cache = OfflineSnapshotCache(MemoryStore(), clock = { now }, ioDispatcher = dispatcher)
         val weather = LocalWeatherRepository(client, config, cache, dispatcher, clock = { now })
@@ -218,7 +235,7 @@ class LocalWeatherGeocodingTest {
             }
         }
         val client = HttpClient(engine)
-        val config = LocalAmapConfigRepository(db, client, dispatcher)
+        val config = LocalAmapConfigRepository(store, client, dispatcher)
         var now = 10_000_000L
         val cache = OfflineSnapshotCache(MemoryStore(), clock = { now }, ioDispatcher = dispatcher)
         val weather = LocalWeatherRepository(client, config, cache, dispatcher, clock = { now })
@@ -313,7 +330,7 @@ class LocalWeatherGeocodingTest {
         }
 
         val client = HttpClient(engine)
-        val config = LocalAmapConfigRepository(db, client, dispatcher)
+        val config = LocalAmapConfigRepository(store, client, dispatcher)
         var now = 50_000_000L
         val cache = OfflineSnapshotCache(MemoryStore(), clock = { now }, ioDispatcher = dispatcher)
         val geocoding = LocalGeocodingRepository(client, config, cache, dispatcher, clock = { now })
