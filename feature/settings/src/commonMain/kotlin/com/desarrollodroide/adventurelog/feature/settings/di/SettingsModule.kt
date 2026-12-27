@@ -18,7 +18,8 @@ val settingsModule = module {
             userRepository = get(),
             accountRepository = get(),
             refreshVisitedRegionsUseCase = get(),
-            backupExporter = get()
+            backupExporter = get(),
+            amapConfigRepository = getOrNull(),
         )
     }
     viewModelOf(::UsersViewModel)

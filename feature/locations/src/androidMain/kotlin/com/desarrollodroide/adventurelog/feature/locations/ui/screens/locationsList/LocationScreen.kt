@@ -49,6 +49,7 @@ import com.desarrollodroide.adventurelog.feature.locations.localizedCategoryDisp
 import com.desarrollodroide.adventurelog.feature.locations.model.LocationSortField
 import com.desarrollodroide.adventurelog.feature.locations.model.VisitedFilter
 import com.desarrollodroide.adventurelog.feature.locations.ui.components.LocationListCard
+import com.adventurelog.china.ui.components.AmapEnhancePill
 import com.adventurelog.china.ui.components.ManageCollectionsSheet
 import com.desarrollodroide.adventurelog.feature.locations.ui.components.LocationPhotoCard
 import com.desarrollodroide.adventurelog.feature.locations.ui.components.LocationsErrorCard
@@ -94,6 +95,8 @@ fun LocationListScreen(
      * place has to drop it: the pane kept a place that no longer existed (measured).
      */
     onPlaceDeleted: (String) -> Unit = { },
+    hasAmapKey: Boolean = true,
+    onConfigureAmapKey: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     viewModel: LocationsViewModel = koinViewModel(),
 ) {
@@ -255,6 +258,8 @@ fun LocationListScreen(
                 viewModel.refresh()
                 pagingItems.refresh()
             },
+            hasAmapKey = hasAmapKey,
+            onConfigureAmapKey = onConfigureAmapKey,
             overlays = {
                 LocationsFilterBottomSheet(
                     show = showFilters,
@@ -368,6 +373,8 @@ private fun AdventureListContent(
     onShowSort: () -> Unit = onShowFilters,
     countryGroups: LocationsViewModel.CountryGroupsState? = null,
     onShowCategories: () -> Unit = onShowFilters,
+    hasAmapKey: Boolean = true,
+    onConfigureAmapKey: (() -> Unit)? = null,
     overlays: @Composable () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
@@ -380,22 +387,36 @@ private fun AdventureListContent(
         modifier = modifier,
         topBar = {
             Column(modifier = Modifier.fillMaxWidth()) {
-                libraryCounts?.let { counts ->
-                    Text(
-                        text = buildString {
-                            append(counts.locationCount)
-                            append(" 个地点")
-                            if (counts.visitedCountryCount > 0) {
-                                append(" · ")
-                                append(counts.visitedCountryCount)
-                                append(" 个已访国家")
+                val showAmapEntry = !hasAmapKey && onConfigureAmapKey != null
+                if (libraryCounts != null || showAmapEntry) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 20.dp, end = 16.dp, top = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(modifier = Modifier.weight(1f)) {
+                            libraryCounts?.let { counts ->
+                                Text(
+                                    text = buildString {
+                                        append(counts.locationCount)
+                                        append(" 个地点")
+                                        if (counts.visitedCountryCount > 0) {
+                                            append(" · ")
+                                            append(counts.visitedCountryCount)
+                                            append(" 个已访国家")
+                                        }
+                                    },
+                                    style = MiuixTheme.textStyles.footnote1,
+                                    fontWeight = FontWeight.Medium,
+                                    color = colors.onSurfaceVariantSummary,
+                                )
                             }
-                        },
-                        style = MiuixTheme.textStyles.footnote1,
-                        fontWeight = FontWeight.Medium,
-                        color = colors.onSurfaceVariantSummary,
-                        modifier = Modifier.padding(start = 20.dp, top = 4.dp),
-                    )
+                        }
+                        if (showAmapEntry) {
+                            AmapEnhancePill(onClick = onConfigureAmapKey)
+                        }
+                    }
                 }
 
                 val sortChanged = sortField != LocationSortField.UPDATED_AT || sortDirection != SortDirection.DESCENDING

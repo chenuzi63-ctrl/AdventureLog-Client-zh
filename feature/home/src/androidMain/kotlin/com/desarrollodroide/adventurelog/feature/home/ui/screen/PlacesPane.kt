@@ -80,6 +80,8 @@ fun PlacesPane(
     /** Opens the form on its dates, for the place page's "Visit". */
     onAddVisit: ((Location) -> Unit)? = null,
     onCollectionClick: (UltraSlimCollection) -> Unit,
+    hasAmapKey: Boolean = true,
+    onConfigureAmapKey: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val backStack = rememberNavBackStack(placesNavConfiguration, PlacesList)
@@ -134,7 +136,9 @@ fun PlacesPane(
                                 backStack.clear()
                                 backStack.addAll(kept)
                             }
-                        }
+                        },
+                        hasAmapKey = hasAmapKey,
+                        onConfigureAmapKey = onConfigureAmapKey,
                     )
                 }
 

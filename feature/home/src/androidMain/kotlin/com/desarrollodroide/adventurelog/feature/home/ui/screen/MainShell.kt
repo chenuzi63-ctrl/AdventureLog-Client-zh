@@ -1,5 +1,7 @@
 package com.desarrollodroide.adventurelog.feature.home.ui.screen
 
+import com.adventurelog.china.ui.components.AmapKeyConfigSheet
+import com.desarrollodroide.adventurelog.core.data.local.LocalAmapConfigRepository
 import com.desarrollodroide.adventurelog.core.domain.repository.SettingsRepository
 import com.desarrollodroide.adventurelog.core.domain.usecase.InitializeSessionUseCase
 import com.desarrollodroide.adventurelog.feature.home.ui.components.LocalShellMiuixThemeConfig
@@ -9,6 +11,8 @@ import com.desarrollodroide.adventurelog.feature.ui.components.LvjiBrandIcon
 import com.desarrollodroide.adventurelog.feature.ui.components.ShellAction
 import com.desarrollodroide.adventurelog.feature.ui.components.LocalShellRailActionHost
 import com.desarrollodroide.adventurelog.feature.ui.icons.ChinaIcons
+import kotlinx.coroutines.flow.flowOf
+import org.koin.compose.getKoin
 import org.koin.compose.koinInject
 import top.yukonga.miuix.kmp.basic.FloatingActionButton as MiuixFloatingActionButton
 import top.yukonga.miuix.kmp.basic.Icon as MiuixIcon
@@ -172,6 +176,11 @@ fun MainShellRoute(
     val settingsRepository: SettingsRepository = koinInject()
     val themeMode by settingsRepository.getThemeMode().collectAsStateWithLifecycle()
     val useDynamicColors by settingsRepository.getUseDynamicColors().collectAsStateWithLifecycle()
+    val koin = getKoin()
+    val amapConfigRepository = remember(koin) { koin.getOrNull<LocalAmapConfigRepository>() }
+    val hasAmapKey by remember(amapConfigRepository) {
+        amapConfigRepository?.observeHasKey() ?: flowOf(false)
+    }.collectAsStateWithLifecycle(initialValue = false)
 
     val imageLoader = LocalImageLoader.current
     LaunchedEffect(signedOut) {
@@ -204,6 +213,24 @@ fun MainShellRoute(
         onStopOrDispose { job?.cancel() }
     }
 
+    val amapScope = rememberCoroutineScope()
+    var amapSheetOpen by remember { mutableStateOf(false) }
+    var amapSavedKey by remember { mutableStateOf("") }
+    var amapTesting by remember { mutableStateOf(false) }
+    var amapSaving by remember { mutableStateOf(false) }
+    var amapValidationMessage by remember { mutableStateOf<String?>(null) }
+    var amapValidationSuccess by remember { mutableStateOf<Boolean?>(null) }
+    val openAmapKeySheet: () -> Unit = {
+        amapValidationMessage = null
+        amapValidationSuccess = null
+        amapSheetOpen = true
+        amapConfigRepository?.let { repo ->
+            amapScope.launch {
+                amapSavedKey = repo.getKey().orEmpty()
+            }
+        }
+    }
+
     CompositionLocalProvider(
         LocalShellMiuixThemeConfig provides ShellMiuixThemeConfig(
             themeMode = themeMode,
@@ -222,8 +249,77 @@ fun MainShellRoute(
             onHomeStarted = viewModel::loadDashboard,
             onRefreshDashboard = viewModel::refreshDashboard,
             onRefreshWeather = viewModel::refreshWeather,
-            onLogout = viewModel::logout
+            onLogout = viewModel::logout,
+            hasAmapKey = hasAmapKey,
+            onConfigureAmapKey = openAmapKeySheet,
         )
+
+        WithShellMiuixTheme {
+            AmapKeyConfigSheet(
+                show = amapSheetOpen,
+                hasKey = hasAmapKey,
+                savedKey = amapSavedKey,
+                isTesting = amapTesting,
+                isSaving = amapSaving,
+                validationMessage = amapValidationMessage,
+                validationSuccess = amapValidationSuccess,
+                onTestKey = { candidate ->
+                    val repo = amapConfigRepository
+                    if (repo == null) {
+                        amapValidationSuccess = false
+                        amapValidationMessage = "当前环境未初始化高德配置服务，请稍后再试。"
+                    } else if (!amapTesting) {
+                        amapTesting = true
+                        amapValidationMessage = null
+                        amapValidationSuccess = null
+                        amapScope.launch {
+                            val result = repo.testKeyValidity(candidate)
+                            amapTesting = false
+                            amapValidationSuccess = result.isValid
+                            amapValidationMessage = if (result.isValid) {
+                                "校验通过，该高德 WebService Key 可正常使用。"
+                            } else {
+                                result.errorMessage ?: "高德 Key 校验失败，请确认使用的是「Web服务」Key。"
+                            }
+                        }
+                    }
+                },
+                onSaveKey = { candidate ->
+                    val repo = amapConfigRepository
+                    if (repo == null) {
+                        amapValidationSuccess = false
+                        amapValidationMessage = "当前环境未初始化高德配置服务，无法保存。"
+                    } else if (candidate.trim().isNotEmpty() && !amapSaving) {
+                        amapSaving = true
+                        amapScope.launch {
+                            repo.saveKey(candidate.trim())
+                            amapSavedKey = candidate.trim()
+                            amapSaving = false
+                            amapValidationSuccess = true
+                            amapValidationMessage = "已保存高德 Key，已切换至高德增强模式。"
+                            amapSheetOpen = false
+                        }
+                    }
+                },
+                onClearKey = {
+                    val repo = amapConfigRepository
+                    if (repo != null) {
+                        amapScope.launch {
+                            repo.clearKey()
+                            amapSavedKey = ""
+                            amapValidationMessage = null
+                            amapValidationSuccess = null
+                            amapSheetOpen = false
+                        }
+                    }
+                },
+                onDraftChanged = {
+                    amapValidationMessage = null
+                    amapValidationSuccess = null
+                },
+                onDismissRequest = { amapSheetOpen = false },
+            )
+        }
     }
 }
 
@@ -259,7 +355,9 @@ fun HomeScreenContent(
     onHomeStarted: () -> Unit = onRetryDashboard,
     onRefreshDashboard: () -> Unit = {},
     onRefreshWeather: () -> Unit = {},
-    onLogout: () -> Unit = {}
+    onLogout: () -> Unit = {},
+    hasAmapKey: Boolean = true,
+    onConfigureAmapKey: (() -> Unit)? = null,
 ) {
     val scope = rememberCoroutineScope()
     val navController = rememberNavController()
@@ -735,6 +833,8 @@ fun HomeScreenContent(
                                     onRetry = onRetryDashboard,
                                     onRefresh = onRefreshDashboard,
                                     onRefreshWeather = onRefreshWeather,
+                                    hasAmapKey = hasAmapKey,
+                                    onConfigureAmapKey = onConfigureAmapKey,
                                     firstName = userDetails?.firstName,
                                     onSeeWorld = { navigateTo(CurrentScreen.TRAVEL) },
                                     onOpenEvent = { target ->
@@ -800,7 +900,9 @@ fun HomeScreenContent(
                                             collectionName = collection.name
                                         )
                                     )
-                                }
+                                },
+                                hasAmapKey = hasAmapKey,
+                                onConfigureAmapKey = onConfigureAmapKey,
                             )
                         }
 
