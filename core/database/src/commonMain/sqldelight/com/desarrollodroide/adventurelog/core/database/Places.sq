@@ -1,0 +1,167 @@
+CREATE TABLE categories (
+    id TEXT NOT NULL PRIMARY KEY,
+    name TEXT NOT NULL,
+    display_name TEXT NOT NULL,
+    icon TEXT NOT NULL,
+    is_builtin INTEGER NOT NULL DEFAULT 0 CHECK (is_builtin IN (0, 1)),
+    created_at INTEGER NOT NULL
+);
+
+insertCategory:
+INSERT INTO categories VALUES ?;
+
+selectCategory:
+SELECT * FROM categories WHERE id = ?;
+
+updateCategory:
+UPDATE categories SET
+    name = ?,
+    display_name = ?,
+    icon = ?,
+    is_builtin = ?
+WHERE id = ?;
+
+deleteCategory:
+DELETE FROM categories WHERE id = ?;
+
+listCategories:
+SELECT * FROM categories ORDER BY display_name;
+
+CREATE TABLE locations (
+    id TEXT NOT NULL PRIMARY KEY,
+    name TEXT NOT NULL,
+    description TEXT,
+    category_id TEXT REFERENCES categories(id) ON DELETE SET NULL,
+    latitude REAL,
+    longitude REAL,
+    address TEXT,
+    country_code TEXT,
+    region_code TEXT,
+    adcode TEXT,
+    rating REAL,
+    is_visited INTEGER NOT NULL DEFAULT 0 CHECK (is_visited IN (0, 1)),
+    is_favorite INTEGER NOT NULL DEFAULT 0 CHECK (is_favorite IN (0, 1)),
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+);
+CREATE INDEX locations_by_category ON locations (category_id);
+CREATE INDEX locations_by_updated ON locations (updated_at DESC);
+
+insertLocation:
+INSERT INTO locations VALUES ?;
+
+selectLocation:
+SELECT * FROM locations WHERE id = ?;
+
+updateLocation:
+UPDATE locations SET
+    name = ?,
+    description = ?,
+    category_id = ?,
+    latitude = ?,
+    longitude = ?,
+    address = ?,
+    country_code = ?,
+    region_code = ?,
+    adcode = ?,
+    rating = ?,
+    is_visited = ?,
+    is_favorite = ?,
+    updated_at = ?
+WHERE id = ?;
+
+deleteLocation:
+DELETE FROM locations WHERE id = ?;
+
+listLocations:
+SELECT * FROM locations ORDER BY updated_at DESC;
+
+CREATE TABLE visits (
+    id TEXT NOT NULL PRIMARY KEY,
+    location_id TEXT NOT NULL REFERENCES locations(id) ON DELETE CASCADE,
+    start_date INTEGER,
+    end_date INTEGER,
+    timezone TEXT,
+    notes TEXT,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+);
+CREATE INDEX visits_by_location_id ON visits (location_id, start_date DESC);
+
+insertVisit:
+INSERT INTO visits VALUES ?;
+
+selectVisit:
+SELECT * FROM visits WHERE id = ?;
+
+updateVisit:
+UPDATE visits SET
+    location_id = ?,
+    start_date = ?,
+    end_date = ?,
+    timezone = ?,
+    notes = ?,
+    updated_at = ?
+WHERE id = ?;
+
+deleteVisit:
+DELETE FROM visits WHERE id = ?;
+
+listVisits:
+SELECT * FROM visits WHERE location_id = ? ORDER BY start_date DESC;
+
+CREATE TABLE trails (
+    id TEXT NOT NULL PRIMARY KEY,
+    location_id TEXT NOT NULL REFERENCES locations(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    description TEXT,
+    distance_meters REAL,
+    elevation_gain REAL,
+    gpx_rel_path TEXT CHECK (
+        length(gpx_rel_path) > 0 AND gpx_rel_path NOT LIKE '/%' AND instr(gpx_rel_path, ':') = 0
+        AND instr(gpx_rel_path, '\') = 0 AND ('/' || gpx_rel_path || '/') NOT LIKE '%/../%'
+    ),
+    created_at INTEGER NOT NULL
+);
+CREATE INDEX trails_by_location_id ON trails (location_id, created_at);
+
+insertTrail:
+INSERT INTO trails VALUES ?;
+
+selectTrail:
+SELECT * FROM trails WHERE id = ?;
+
+updateTrail:
+UPDATE trails SET
+    location_id = ?,
+    name = ?,
+    description = ?,
+    distance_meters = ?,
+    elevation_gain = ?,
+    gpx_rel_path = ?
+WHERE id = ?;
+
+deleteTrail:
+DELETE FROM trails WHERE id = ?;
+
+listTrails:
+SELECT * FROM trails WHERE location_id = ? ORDER BY created_at;
+
+insertDefaultCategory:
+INSERT OR IGNORE INTO categories VALUES ?;
+
+toggleFavorite:
+UPDATE locations SET is_favorite = 1 - is_favorite, updated_at = :now WHERE id = :id;
+
+toggleVisited:
+UPDATE locations SET is_visited = 1 - is_visited, updated_at = :now WHERE id = :id;
+
+searchLocations:
+SELECT * FROM locations
+WHERE (:category IS NULL OR category_id = :category)
+  AND (:visited IS NULL OR is_visited = :visited)
+  AND (instr(lower(name), lower(:term)) > 0
+       OR instr(lower(description), lower(:term)) > 0
+       OR instr(lower(address), lower(:term)) > 0)
+ORDER BY updated_at DESC, id
+LIMIT :pageSize OFFSET :pageOffset;

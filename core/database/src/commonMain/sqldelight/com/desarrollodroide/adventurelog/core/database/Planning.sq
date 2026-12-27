@@ -1,0 +1,88 @@
+CREATE TABLE checklists (
+    id TEXT NOT NULL PRIMARY KEY,
+    collection_id TEXT REFERENCES collections(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    date INTEGER,
+    created_at INTEGER NOT NULL
+);
+CREATE INDEX checklists_by_collection_id ON checklists (collection_id, date);
+
+insertChecklist:
+INSERT INTO checklists VALUES ?;
+
+selectChecklist:
+SELECT * FROM checklists WHERE id = ?;
+
+updateChecklist:
+UPDATE checklists SET
+    collection_id = ?,
+    name = ?,
+    date = ?
+WHERE id = ?;
+
+deleteChecklist:
+DELETE FROM checklists WHERE id = ?;
+
+listChecklists:
+SELECT * FROM checklists WHERE collection_id = ? ORDER BY date;
+
+CREATE TABLE checklist_items (
+    id TEXT NOT NULL PRIMARY KEY,
+    checklist_id TEXT NOT NULL REFERENCES checklists(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    is_checked INTEGER NOT NULL DEFAULT 0 CHECK (is_checked IN (0, 1)),
+    sort_order INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX checklist_items_by_checklist_id ON checklist_items (checklist_id, sort_order);
+
+insertChecklistItem:
+INSERT INTO checklist_items VALUES ?;
+
+selectChecklistItem:
+SELECT * FROM checklist_items WHERE id = ?;
+
+updateChecklistItem:
+UPDATE checklist_items SET
+    checklist_id = ?,
+    name = ?,
+    is_checked = ?,
+    sort_order = ?
+WHERE id = ?;
+
+deleteChecklistItem:
+DELETE FROM checklist_items WHERE id = ?;
+
+listChecklistItems:
+SELECT * FROM checklist_items WHERE checklist_id = ? ORDER BY sort_order;
+
+CREATE TABLE notes (
+    id TEXT NOT NULL PRIMARY KEY,
+    collection_id TEXT REFERENCES collections(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    content TEXT,
+    date INTEGER,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+);
+CREATE INDEX notes_by_collection_id ON notes (collection_id, date);
+
+insertNote:
+INSERT INTO notes VALUES ?;
+
+selectNote:
+SELECT * FROM notes WHERE id = ?;
+
+updateNote:
+UPDATE notes SET
+    collection_id = ?,
+    name = ?,
+    content = ?,
+    date = ?,
+    updated_at = ?
+WHERE id = ?;
+
+deleteNote:
+DELETE FROM notes WHERE id = ?;
+
+listNotes:
+SELECT * FROM notes WHERE collection_id = ? ORDER BY date;

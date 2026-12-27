@@ -7,6 +7,7 @@ kotlin {
         commonMain.dependencies {
             api(projects.core.common)
             api(projects.core.domain)
+            api(projects.core.database)
             implementation(projects.core.model)
             api(projects.core.network)
             api(libs.kotlinx.serialization.json)
@@ -20,6 +21,12 @@ kotlin {
             implementation(libs.kotlin.test)
             implementation(libs.kotlinx.coroutines.test)
             implementation(libs.multiplatform.settings.test)
+        }
+
+        androidUnitTest.dependencies {
+            implementation(libs.sqldelight.sqlite.driver)
+            implementation(libs.junit)
+            implementation(libs.kotlinx.coroutines.test)
         }
     }
 }

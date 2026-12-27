@@ -1,0 +1,70 @@
+CREATE TABLE china_trip_ext (
+    collection_id TEXT NOT NULL PRIMARY KEY REFERENCES collections(id) ON DELETE CASCADE,
+    high_speed_rail_json TEXT,
+    scenic_spots_json TEXT,
+    highway_json TEXT,
+    extra_json TEXT,
+    updated_at INTEGER NOT NULL
+);
+
+insertChinaTripExt:
+INSERT INTO china_trip_ext VALUES ?;
+
+selectChinaTripExt:
+SELECT * FROM china_trip_ext WHERE collection_id = ?;
+
+updateChinaTripExt:
+UPDATE china_trip_ext SET
+    high_speed_rail_json = ?,
+    scenic_spots_json = ?,
+    highway_json = ?,
+    extra_json = ?,
+    updated_at = ?
+WHERE collection_id = ?;
+
+deleteChinaTripExt:
+DELETE FROM china_trip_ext WHERE collection_id = ?;
+
+CREATE TABLE footprint_checkins (
+    id TEXT NOT NULL PRIMARY KEY,
+    location_id TEXT REFERENCES locations(id) ON DELETE CASCADE,
+    province_code TEXT,
+    city_code TEXT,
+    district_code TEXT,
+    adcode TEXT,
+    scenic_id TEXT,
+    rail_id TEXT,
+    highway_id TEXT,
+    checked_at INTEGER NOT NULL,
+    source TEXT NOT NULL
+);
+CREATE INDEX footprint_checkins_by_location_id ON footprint_checkins (location_id, checked_at DESC);
+
+insertFootprintCheckin:
+INSERT INTO footprint_checkins VALUES ?;
+
+selectFootprintCheckin:
+SELECT * FROM footprint_checkins WHERE id = ?;
+
+updateFootprintCheckin:
+UPDATE footprint_checkins SET
+    location_id = ?,
+    province_code = ?,
+    city_code = ?,
+    district_code = ?,
+    adcode = ?,
+    scenic_id = ?,
+    rail_id = ?,
+    highway_id = ?,
+    checked_at = ?,
+    source = ?
+WHERE id = ?;
+
+deleteFootprintCheckin:
+DELETE FROM footprint_checkins WHERE id = ?;
+
+listFootprintCheckins:
+SELECT * FROM footprint_checkins WHERE location_id = ? ORDER BY checked_at DESC;
+
+listAllFootprintCheckins:
+SELECT * FROM footprint_checkins ORDER BY checked_at DESC, id ASC;
