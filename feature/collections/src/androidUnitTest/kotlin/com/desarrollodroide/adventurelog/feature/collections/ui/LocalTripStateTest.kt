@@ -1,8 +1,10 @@
 package com.desarrollodroide.adventurelog.feature.collections.ui
 
+import com.adventurelog.china.ui.share.formatTripShareCard
 import com.desarrollodroide.adventurelog.core.data.local.LocalChecklistItemRecord
 import com.desarrollodroide.adventurelog.core.data.local.LocalCollectionRecord
 import com.desarrollodroide.adventurelog.core.data.local.LocalCollectionSpendSummary
+import com.desarrollodroide.adventurelog.core.data.local.LocalItineraryItemRecord
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -14,10 +16,18 @@ class LocalTripStateTest {
         val trips = listOf(archived, trip)
         assertEquals(listOf(trip), trips.visibleTrips(false))
         assertEquals(listOf(archived), trips.visibleTrips(true))
-        val card = trip.shareModel(listOf("断桥", "西湖"))
+        val item = LocalItineraryItemRecord("1", "a", trip.startDate, itemType = "note", title = "看日出")
+        val card = trip.copy(description = "春游", endDate = "2028-03-01".tripDate())
+            .shareModel(listOf("断桥", "西湖"), listOf(item), 12345L)
         assertEquals("2028-02-29", card.startDate)
-        assertEquals("断桥 → 西湖", card.description)
-        assertEquals(2, card.adventureCount)
+        val formatted = formatTripShareCard(card)
+        assertEquals("春游", formatted.noteText)
+        assertEquals(2, formatted.dayCount)
+        assertEquals(2, formatted.locationCount)
+        assertEquals(1, formatted.itineraryCount)
+        assertEquals("¥123.45", formatted.budgetLabel)
+        assertEquals(listOf("看日出", "断桥", "西湖"), formatted.visibleStops.map { it.displayTitle })
+        assertEquals("2028-02-29", formatted.visibleStops.first().dateLabel)
         assertNull("2027-02-29".tripDate())
     }
 

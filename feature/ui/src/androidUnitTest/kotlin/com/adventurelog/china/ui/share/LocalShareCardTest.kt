@@ -2,6 +2,7 @@ package com.adventurelog.china.ui.share
 
 import kotlinx.coroutines.runBlocking
 import java.io.File
+import kotlin.coroutines.cancellation.CancellationException
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -12,12 +13,73 @@ import kotlin.test.assertTrue
 class LocalShareCardTest {
 
     @Test
-    fun offscreenSizeAllowsTallPostersButRejectsIncompleteLayouts() {
-        checkShareCardSize(1080, 1080, 7200)
-        assertFailsWith<IllegalStateException> { checkShareCardSize(1080, 1, 1) }
-        assertFailsWith<IllegalStateException> { checkShareCardSize(960, 960, 0) }
-        assertFailsWith<IllegalStateException> { checkShareCardSize(0, 0, 1200) }
-        assertFailsWith<IllegalStateException> { checkShareCardSize(65536, 65536, 65536) }
+    fun nativeBitmapBudgetRejectsInvalidSizesAndBoundsExtremeAspectRatios() {
+        assertFailsWith<IllegalStateException> { computeShareBitmapRenderPlan(0, 400) }
+        assertFailsWith<IllegalStateException> { computeShareBitmapRenderPlan(1080, -1) }
+        assertFailsWith<IllegalArgumentException> { computeShareBitmapRenderPlan(1080, 800, maxPixels = 0) }
+        val thin = computeShareBitmapRenderPlan(1, Int.MAX_VALUE, maxPixels = 8)
+        assertEquals(1, thin.bitmapWidth)
+        assertEquals(8, thin.bitmapHeight)
+        val large = computeShareBitmapRenderPlan(Int.MAX_VALUE, Int.MAX_VALUE, Long.MAX_VALUE, Int.MAX_VALUE)
+        assertTrue(large.bitmapWidth.toLong() * large.bitmapHeight * 4L <= Int.MAX_VALUE)
+        assertEquals(800 to 600, coverTargetSize(800, 600))
+        assertEquals(1600 to 1200, coverTargetSize(8000, 6000))
+        assertEquals(1 to 1600, coverTargetSize(1, Int.MAX_VALUE))
+    }
+
+    @Test
+    fun shareSourcesDoNotRequireWindowAttachmentOrFrameCallbacks() {
+        val root = generateSequence(File("").absoluteFile) { it.parentFile }
+            .first { it.resolve("feature/ui/src/androidMain").isDirectory }
+        val source = root.resolve("feature/ui/src/androidMain/kotlin")
+            .resolve("com/adventurelog/china/ui/share")
+        val poster = root.resolve("feature/world/src/androidMain/kotlin")
+            .resolve("com/desarrollodroide/adventurelog")
+            .resolve("feature/world/ui/poster")
+            .resolve("LocalFootprintPosterShare.kt")
+        val forbidden = Regex("""(?i)\b(decorView|ComposeView|OnPreDrawListener|doOnPreDraw|RenderNode)\b""")
+        val files = source.listFiles().orEmpty().filter { it.extension == "kt" }
+        assertTrue(files.isNotEmpty())
+        for (file in files + poster) assertFalse(forbidden.containsMatchIn(file.readText()), file.name)
+    }
+
+    @Test
+    fun visitedFlagDoesNotNeedADateAndTruncationPreservesSurrogatePairs() {
+        val card = formatLocationShareCard(LocationShareCardData("古城", isVisited = true, rating = 7.0))
+        assertTrue(card.isVisited)
+        assertEquals(5f, card.stars)
+        assertTrue("已到访" in buildLocationShareText(card))
+        assertEquals("古…", truncateShareText("古🏯城", 3))
+    }
+
+    @Test
+    fun itineraryRowsHaveTheirOwnCountAndShareTheSixRowLimitWithPlaces() {
+        val card = formatTripShareCard(
+            TripShareCardData(
+                title = "周末",
+                stops = listOf(TripShareStopData("西湖")),
+                itinerary = List(8) { TripShareStopData("日程 $it") },
+                budgetLabel = "¥123.45",
+            ),
+        )
+        assertEquals(1, card.locationCount)
+        assertEquals(8, card.itineraryCount)
+        assertEquals(6, card.visibleStops.size)
+        assertEquals("日程 5", card.visibleStops.last().displayTitle)
+        assertEquals("还有 3 项未展开", card.overflowBadgeText)
+        assertTrue("预算 ¥123.45" in buildTripShareText(card))
+    }
+
+    @Test
+    fun exportReportsFailuresButPropagatesCancellation() = runBlocking {
+        val errors = mutableListOf<Throwable>()
+        val failure = OutOfMemoryError("allocation")
+        val fallback = resolveLocalSharePlan("地点", "摘要", "分享", { errors.add(it) }) { throw failure }
+        assertEquals(LocalShareMode.TEXT_FALLBACK, fallback.intentSpec.mode)
+        assertFailsWith<CancellationException> {
+            resolveLocalSharePlan("地点", "摘要", "分享", { errors.add(it) }) { throw CancellationException() }
+        }
+        assertEquals(failure, errors.single())
     }
 
     @Test
@@ -40,7 +102,7 @@ class LocalShareCardTest {
         assertTrue(formatted.displayTitle.length <= MAX_SHARE_TITLE_CHARS)
         assertTrue(formatted.displayTitle.endsWith("…"))
         assertTrue(formatted.noteText!!.length <= MAX_SHARE_NOTE_CHARS)
-        assertTrue(formatted.noteText!!.endsWith("…"))
+        assertTrue(formatted.noteText.endsWith("…"))
         assertFalse(formatted.hasCoverImage)
         assertNull(formatted.coverImageUri)
         assertEquals("4.9 分", formatted.ratingText)
@@ -225,6 +287,8 @@ class LocalShareCardTest {
                 }
             }
             assertEquals("png-bytes", target.readText())
+            writeFileAtomically(target) { it.write("replacement".toByteArray()) }
+            assertEquals("replacement", target.readText())
             assertTrue(cacheDir.listFiles().orEmpty().none { it.name.endsWith(".tmp") })
         } finally {
             tempRoot.deleteRecursively()

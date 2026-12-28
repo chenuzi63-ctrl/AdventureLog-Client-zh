@@ -1,9 +1,11 @@
 package com.desarrollodroide.adventurelog.feature.collections.ui
 
+import com.adventurelog.china.ui.share.TripShareCardData
+import com.adventurelog.china.ui.share.TripShareStopData
 import com.desarrollodroide.adventurelog.core.data.local.LocalChecklistItemRecord
 import com.desarrollodroide.adventurelog.core.data.local.LocalCollectionRecord
 import com.desarrollodroide.adventurelog.core.data.local.LocalCollectionSpendSummary
-import com.desarrollodroide.adventurelog.core.model.UltraSlimCollection
+import com.desarrollodroide.adventurelog.core.data.local.LocalItineraryItemRecord
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
@@ -79,15 +81,24 @@ internal fun formatDateRangeLabel(startMillis: Long?, endMillis: Long?): String?
         .takeIf { it.isNotEmpty() }
         ?.joinToString(" 至 ")
 
-internal fun LocalCollectionRecord.shareModel(stops: List<String>) = UltraSlimCollection(
-    id = id, name = name, isArchived = isArchived, isPublic = false,
-    description = listOfNotNull(
-        stops.takeIf { it.isNotEmpty() }?.joinToString(" → "),
-        description?.takeIf { it.isNotBlank() },
-    ).joinToString("\n"),
-    createdAt = createdAt.toString(), updatedAt = updatedAt.toString(),
-    startDate = startDate?.dateLabel(), endDate = endDate?.dateLabel(),
-    adventureCount = stops.size, featuredImage = null, link = null,
+internal fun LocalCollectionRecord.shareModel(
+    stops: List<String>,
+    items: List<LocalItineraryItemRecord>,
+    totalBudgetMinor: Long,
+) = TripShareCardData(
+    title = name,
+    startDate = startDate?.dateLabel(),
+    endDate = endDate?.dateLabel(),
+    summaryNote = description,
+    totalLocationCount = stops.size,
+    stops = stops.map { TripShareStopData(title = it) },
+    itineraryCount = items.size,
+    itinerary = items.mapNotNull { item ->
+        item.title?.takeIf { it.isNotBlank() }?.let { title ->
+            TripShareStopData(title = title, dateLabel = item.dayDate?.dateLabel())
+        }
+    },
+    budgetLabel = "¥${totalBudgetMinor.yuan()}",
 )
 
 internal fun String.minorUnits(): Long? {

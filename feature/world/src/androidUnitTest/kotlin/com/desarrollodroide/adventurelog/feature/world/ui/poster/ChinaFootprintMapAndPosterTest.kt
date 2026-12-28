@@ -118,6 +118,13 @@ class ChinaFootprintMapAndPosterTest {
             val codes = input.map { it.province.adcode }
             val drawn = provinceDrawOrder(input, lit).map { it.province.adcode }
             assertEquals(34, drawn.toSet().size)
+            assertEquals(top, drawn.takeLastWhile { it in top }.toSet())
+            val bounds = computeChinaMapBounds(input)
+            val viewport = computeChinaMapViewport(bounds, 900f, 684f, 26f)
+            for (polygon in input) {
+                val (x, y) = projectChinaPoint(polygon.outer.first(), bounds, viewport)
+                assertTrue(x in 25.99f..874.01f && y in 25.99f..658.01f)
+            }
             assertEquals(
                 codes.filter { it !in lit && it !in top } +
                     codes.filter { it in lit && it !in top } +
@@ -223,6 +230,31 @@ class ChinaFootprintMapAndPosterTest {
         assertEquals(1, posterData.stats.scenicCount)
         assertEquals(1, posterData.stats.railCount)
         assertEquals(1, posterData.stats.highwayCount)
+
+        val state = viewModel.uiState.value
+        val checkins = List(9) { state.checkins.first().copy(title = "打卡 $it") }
+        val allCodes = catalogLoader.provinces.map { it.province.adcode }.toSet()
+        val full = buildLocalFootprintPosterData(
+            state.copy(
+                checkins = checkins,
+                litProvinceAdcodes = allCodes,
+                stats = state.stats.copy(provinceCount = 34, totalCheckins = checkins.size),
+            ),
+        )
+        assertEquals(100, full.coveragePercent)
+        assertEquals(34, full.litProvinceNames.distinct().size)
+        assertEquals(checkins.take(6).map { it.title }, full.featuredCheckins.map { it.title })
+        assertEquals(
+            listOf(
+                "省级" to "34/34",
+                "城市" to state.stats.cityCount.toString(),
+                "区县" to state.stats.districtCount.toString(),
+                "景区" to "1",
+                "轨道" to "1",
+                "国道" to "1",
+            ),
+            full.stats.posterMetrics(),
+        )
 
         val shareText = buildLocalFootprintPosterShareText(posterData)
         assertTrue(shareText.contains(FOOTPRINT_POSTER_FOOTER))
