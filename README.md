@@ -4,7 +4,6 @@
 
 <p>
 <a href="https://play.google.com/store/apps/details?id=com.desarrollodroide.adventurelog"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/dark/btn-play.png"><img src="docs/readme/light/btn-play.png" alt="Get it on Google Play" height="48"></picture></a>
-<a href="https://github.com/DesarrolloAntonio/AdventureLog-Client/releases/latest"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/dark/btn-apk.png"><img src="docs/readme/light/btn-apk.png" alt="Download the APK" height="48"></picture></a>
 <a href="https://github.com/seanmorley15/AdventureLog"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/dark/btn-server.png"><img src="docs/readme/light/btn-server.png" alt="Host the AdventureLog server" height="48"></picture></a>
 </p>
 
@@ -12,7 +11,7 @@
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/dark/badge-selfhosted.png"><img src="docs/readme/light/badge-selfhosted.png" alt="Self-hosted" height="26"></picture>
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/dark/badge-kmp.png"><img src="docs/readme/light/badge-kmp.png" alt="Kotlin Multiplatform" height="26"></picture>
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/dark/badge-m3e.png"><img src="docs/readme/light/badge-m3e.png" alt="Material 3 Expressive" height="26"></picture>
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/dark/badge-android.png"><img src="docs/readme/light/badge-android.png" alt="Android 7.0 and up" height="26"></picture>
+<code>Android 13+ (API 33+) · ARM64 (arm64-v8a)</code>
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/dark/badge-ios.png"><img src="docs/readme/light/badge-ios.png" alt="iOS under construction" height="26"></picture>
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/dark/badge-servers.png"><img src="docs/readme/light/badge-servers.png" alt="AdventureLog servers 0.13 and 0.14" height="26"></picture>
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/dark/badge-mit.png"><img src="docs/readme/light/badge-mit.png" alt="MIT licence" height="26"></picture>
@@ -27,6 +26,15 @@
 # 旅迹 · AdventureLog 中文定制版
 
 「旅迹」基于开源旅行记录项目 [AdventureLog](https://github.com/seanmorley15/AdventureLog) 的客户端深度本地化，面向国内出行场景，在保留上游全部能力的基础上补齐了 HyperOS 视觉、高德地图与全国足迹体验。
+
+## 📥 下载
+
+| 版本 | 下载入口 | 说明 |
+| --- | --- | --- |
+| **旅迹单机版（最新，推荐）** | [下载最新版 APK](https://github.com/chenuzi63-ctrl/AdventureLog-Client-zh/releases/latest) | 无需服务器或登录，纯本地离线使用（可选配置个人高德 Key 增强）；换机前请在「设置」中导出 ZIP 备份。 |
+| **云旅迹（v1.0.8）** | [下载 v1.0.8 APK](https://github.com/chenuzi63-ctrl/AdventureLog-Client-zh/releases/tag/v1.0.8) | 连接自建 AdventureLog 服务端。 |
+
+**运行环境**：两个 APK 均需 **Android 13+（API 33+）** 与 **ARM64（arm64-v8a）** 设备，包名独立，**可以同时安装共存**。
 
 ## ✨ 亮点
 
@@ -172,10 +180,12 @@ all, in Apple's idiom. It is not distributed yet.
 
 ### <picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/dark/h-install.png"><img src="docs/readme/light/h-install.png" alt="Install" width="100%"></picture>
 
-This is a *client*: it needs a [self-hosted AdventureLog server](https://github.com/seanmorley15/AdventureLog) to talk to.
+Choose the edition that fits how you travel:
 
-Get it on [Google Play](https://play.google.com/store/apps/details?id=com.desarrollodroide.adventurelog), or download the APK from the [latest release](https://github.com/DesarrolloAntonio/AdventureLog-Client/releases/latest).
-Android 7.0 and up. Then sign in with your server's address and your account.
+- **旅迹单机版 (latest, recommended)** — [download the latest APK](https://github.com/chenuzi63-ctrl/AdventureLog-Client-zh/releases/latest). No server or sign-in required; runs fully offline on-device (optionally configure a personal Amap Key for enhancements). Export a ZIP backup from Settings before switching phones.
+- **云旅迹 (v1.0.8)** — [download the v1.0.8 APK](https://github.com/chenuzi63-ctrl/AdventureLog-Client-zh/releases/tag/v1.0.8). Connects to a self-hosted AdventureLog server.
+
+**Requirements for both APKs:** Android 13+ (API 33+) and ARM64 (arm64-v8a). The APKs use separate package names and can be installed side by side.
 
 Bug reports are welcome as [issues](https://github.com/DesarrolloAntonio/AdventureLog-Client/issues/new):
 what you did, what happened instead, and the device and Android version. A screenshot helps.
