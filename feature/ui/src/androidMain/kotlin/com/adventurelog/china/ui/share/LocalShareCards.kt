@@ -1,46 +1,7 @@
-// Phase 4-1B：纯 Miuix 0.9.4 地点与行程本地纯图文分享卡
-// 无状态纯展示组件 + 纯 JVM 可测数据格式化/截断模型。
-// 使用 Miuix 组件展示纯图文分享卡。
-
 package com.adventurelog.china.ui.share
 
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
-import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.HorizontalDivider
-import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.squircle.squircleBackground
-import top.yukonga.miuix.kmp.theme.MiuixTheme
-import top.yukonga.miuix.kmp.utils.PressFeedbackType
+import java.time.LocalDate
+import java.time.temporal.ChronoUnit
 import java.util.Locale
 
 const val SHARE_CARD_BRAND_FOOTER: String = "旅迹 · 本地记录"
@@ -52,14 +13,6 @@ const val MAX_SHARE_ADDRESS_CHARS: Int = 44
 
 private const val DEFAULT_LOCATION_TITLE = "未命名地点"
 private const val DEFAULT_TRIP_TITLE = "未命名行程"
-private const val TABULAR_FIGURES = "tnum"
-
-private val CardCornerRadius = 24.dp
-private val CardPadding = 20.dp
-private val TagCornerRadius = 8.dp
-private val TileCornerRadius = 14.dp
-private val CoverCornerRadius = 18.dp
-private val CoverHeight = 184.dp
 
 /** 地点本地纯图文分享卡输入数据（纯 JVM 模型）。 */
 data class LocationShareCardData(
@@ -70,6 +23,7 @@ data class LocationShareCardData(
     val visitedDate: String? = null,
     val note: String? = null,
     val coverImageUri: String? = null,
+    val isVisited: Boolean = false,
 )
 
 /** 行程时间线站点输入数据（纯 JVM 模型）。 */
@@ -84,10 +38,13 @@ data class TripShareCardData(
     val title: String,
     val startDate: String? = null,
     val endDate: String? = null,
-    val dayCount: Int? = null,
+    val dayCount: Int? = computeInclusiveDayCount(startDate, endDate),
     val stops: List<TripShareStopData> = emptyList(),
     val totalLocationCount: Int? = null,
     val summaryNote: String? = null,
+    val itinerary: List<TripShareStopData> = emptyList(),
+    val itineraryCount: Int? = null,
+    val budgetLabel: String? = null,
 )
 
 /** 格式化与截断后的地点分享卡展示模型。 */
@@ -96,6 +53,8 @@ data class FormattedLocationShareCard(
     val categoryLabel: String?,
     val regionOrAddress: String?,
     val ratingText: String?,
+    val stars: Float?,
+    val isVisited: Boolean,
     val visitedDateText: String?,
     val noteText: String?,
     val hasCoverImage: Boolean,
@@ -118,6 +77,8 @@ data class FormattedTripShareCard(
     val locationCount: Int,
     val dayCount: Int?,
     val summaryLine: String,
+    val itineraryCount: Int?,
+    val budgetLabel: String?,
     val visibleStops: List<FormattedTripStop>,
     val overflowStopCount: Int,
     val overflowBadgeText: String?,
@@ -133,7 +94,9 @@ fun truncateShareText(raw: String, maxChars: Int): String {
         .trim()
     if (maxChars <= 0 || normalized.length <= maxChars) return normalized
     if (maxChars == 1) return "…"
-    return normalized.take(maxChars - 1).trimEnd() + "…"
+    val last = maxChars - 1
+    val end = if (normalized[last - 1].isHighSurrogate()) last - 1 else last
+    return normalized.take(end).trimEnd() + "…"
 }
 
 /** 格式化地点分享卡数据：空标题兜底、长文案截断、评分收敛与无封面标记。 */
@@ -146,12 +109,12 @@ fun formatLocationShareCard(data: LocationShareCardData): FormattedLocationShare
     val cleanAddress = data.regionOrAddress
         ?.let { truncateShareText(it, MAX_SHARE_ADDRESS_CHARS) }
         ?.takeIf { it.isNotEmpty() }
-    val ratingText = data.rating
+    val rating = data.rating
         ?.takeIf { it.isFinite() && it > 0.0 }
         ?.coerceIn(0.0, 5.0)
-        ?.let { String.format(Locale.US, "%.1f 分", it) }
+    val ratingText = rating?.let { String.format(Locale.US, "%.1f 分", it) }
     val cleanDate = data.visitedDate
-        ?.trim()
+        ?.let { truncateShareText(it, 24) }
         ?.takeIf { it.isNotEmpty() }
     val cleanNote = data.note
         ?.let { truncateShareText(it, MAX_SHARE_NOTE_CHARS) }
@@ -165,6 +128,8 @@ fun formatLocationShareCard(data: LocationShareCardData): FormattedLocationShare
         categoryLabel = cleanCategory,
         regionOrAddress = cleanAddress,
         ratingText = ratingText,
+        stars = rating?.toFloat(),
+        isVisited = data.isVisited || cleanDate != null,
         visitedDateText = cleanDate,
         noteText = cleanNote,
         hasCoverImage = cleanCoverUri != null,
@@ -178,42 +143,34 @@ fun formatTripShareCard(data: TripShareCardData): FormattedTripShareCard {
     val cleanTitle = truncateShareText(data.title, MAX_SHARE_TITLE_CHARS)
         .ifEmpty { DEFAULT_TRIP_TITLE }
     val dateRangeText = formatTripDateRange(data.startDate, data.endDate)
-    val sanitizedStops = data.stops
-        .mapNotNull { stop ->
-            val title = truncateShareText(stop.title, MAX_SHARE_STOP_TITLE_CHARS)
-            if (title.isEmpty()) {
-                null
-            } else {
-                Triple(
-                    title,
-                    stop.subtitle?.let { truncateShareText(it, 28) }?.takeIf { it.isNotEmpty() },
-                    stop.dateLabel?.trim()?.takeIf { it.isNotEmpty() },
-                )
-            }
-        }
-    val visibleStops = sanitizedStops
+    // 日程可多于关联地点，不能以时间线长度推断地点数。
+    val locationCount = maxOf(data.totalLocationCount ?: 0, data.stops.count { it.title.isNotBlank() })
+    val itineraryCount = data.itineraryCount?.coerceAtLeast(data.itinerary.size)
+        ?: data.itinerary.size.takeIf { it > 0 }
+    val itineraryRows = data.itinerary.count { it.title.isNotBlank() }
+    val visibleStops = (data.itinerary.asSequence() + data.stops.asSequence())
+        .filter { it.title.isNotBlank() }
         .take(MAX_TRIP_TIMELINE_STOPS)
-        .mapIndexed { idx, (title, subtitle, dateLabel) ->
+        .mapIndexed { idx, stop ->
             FormattedTripStop(
                 index = idx + 1,
-                displayTitle = title,
-                subtitle = subtitle,
-                dateLabel = dateLabel,
+                displayTitle = truncateShareText(stop.title, MAX_SHARE_STOP_TITLE_CHARS),
+                subtitle = stop.subtitle?.let { truncateShareText(it, 28) }?.takeIf { it.isNotEmpty() },
+                dateLabel = stop.dateLabel?.let { truncateShareText(it, 24) }?.takeIf { it.isNotEmpty() },
             )
-        }
-    val effectiveLocationCount = (data.totalLocationCount ?: sanitizedStops.size)
-        .coerceAtLeast(sanitizedStops.size)
-        .coerceAtLeast(0)
-    val overflowStopCount = (effectiveLocationCount - visibleStops.size).coerceAtLeast(0)
-    val overflowBadgeText = if (overflowStopCount > 0) {
-        "还有 $overflowStopCount 站未展开"
-    } else {
-        null
+        }.toList()
+    val overflowStopCount = (locationCount + itineraryRows - visibleStops.size).coerceAtLeast(0)
+    val overflowBadgeText = when {
+        overflowStopCount == 0 -> null
+        itineraryRows > 0 -> "还有 $overflowStopCount 项未展开"
+        else -> "还有 $overflowStopCount 站未展开"
     }
     val validDayCount = data.dayCount?.takeIf { it > 0 }
     val summaryParts = buildList {
-        add("共 $effectiveLocationCount 个地点")
+        add("共 $locationCount 个地点")
         if (validDayCount != null) add("$validDayCount 天")
+        if (itineraryCount != null) add("$itineraryCount 项日程")
+        data.budgetLabel?.let { add("预算 $it") }
     }
     val cleanNote = data.summaryNote
         ?.let { truncateShareText(it, MAX_SHARE_NOTE_CHARS) }
@@ -222,7 +179,9 @@ fun formatTripShareCard(data: TripShareCardData): FormattedTripShareCard {
     return FormattedTripShareCard(
         displayTitle = cleanTitle,
         dateRangeText = dateRangeText,
-        locationCount = effectiveLocationCount,
+        locationCount = locationCount,
+        itineraryCount = itineraryCount,
+        budgetLabel = data.budgetLabel,
         dayCount = validDayCount,
         summaryLine = summaryParts.joinToString(" · "),
         visibleStops = visibleStops,
@@ -238,7 +197,8 @@ fun buildLocationShareText(card: FormattedLocationShareCard): String = buildStri
     append(card.displayTitle)
     card.categoryLabel?.let { append(" · ").append(it) }
     card.regionOrAddress?.let { append("\n位置：").append(it) }
-    val meta = listOfNotNull(card.ratingText?.let { "评分 $it" }, card.visitedDateText?.let { "到访 $it" })
+    val visit = card.visitedDateText?.let { "到访 $it" } ?: "已到访".takeIf { card.isVisited }
+    val meta = listOfNotNull(card.ratingText?.let { "评分 $it" }, visit)
     if (meta.isNotEmpty()) append("\n").append(meta.joinToString(" · "))
     card.noteText?.let { append("\n").append(it) }
     append("\n—— ").append(card.footerText)
@@ -250,7 +210,7 @@ fun buildTripShareText(card: FormattedTripShareCard): String = buildString {
     card.dateRangeText?.let { append("\n日期：").append(it) }
     append("\n").append(card.summaryLine)
     if (card.visibleStops.isNotEmpty()) {
-        append("\n精选站点：")
+        append("\n精选行程：")
         card.visibleStops.forEach { stop ->
             append("\n").append(stop.index).append(". ").append(stop.displayTitle)
         }
@@ -260,8 +220,8 @@ fun buildTripShareText(card: FormattedTripShareCard): String = buildString {
 }
 
 private fun formatTripDateRange(startDate: String?, endDate: String?): String? {
-    val start = startDate?.trim()?.takeIf { it.isNotEmpty() }
-    val end = endDate?.trim()?.takeIf { it.isNotEmpty() }
+    val start = startDate?.let { truncateShareText(it, 24) }?.takeIf { it.isNotEmpty() }
+    val end = endDate?.let { truncateShareText(it, 24) }?.takeIf { it.isNotEmpty() }
     return when {
         start != null && end != null && start == end -> start
         start != null && end != null -> "$start — $end"
@@ -271,503 +231,42 @@ private fun formatTripDateRange(startDate: String?, endDate: String?): String? {
     }
 }
 
-/**
- * 纯 Miuix 0.9.4 地点本地纯图文分享卡。
- *
- * 封面渲染优先级：[coverImageBitmap] > [coverContent] > 优雅渐变兜底。
- */
-@Composable
-fun LocationShareCard(
-    data: LocationShareCardData,
-    modifier: Modifier = Modifier,
-    coverImageBitmap: ImageBitmap? = null,
-    coverContent: (@Composable BoxScope.() -> Unit)? = null,
-) {
-    val formatted = formatLocationShareCard(data)
-    val colorScheme = MiuixTheme.colorScheme
+private fun computeInclusiveDayCount(startDate: String?, endDate: String?): Int? {
+    if (startDate.isNullOrBlank() || endDate.isNullOrBlank()) return null
+    return runCatching {
+        val start = LocalDate.parse(startDate)
+        val end = LocalDate.parse(endDate)
+        val days = ChronoUnit.DAYS.between(start, end) + 1L
+        days.takeIf { it > 0L }?.toInt()
+    }.getOrNull()
+}
 
-    Card(
-        modifier = modifier.fillMaxWidth(),
-        cornerRadius = CardCornerRadius,
-        insideMargin = PaddingValues(0.dp),
-        pressFeedbackType = PressFeedbackType.None,
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = CardPadding, end = CardPadding, top = 20.dp, bottom = 18.dp),
-        ) {
-            // ── 顶部封面区（有图展示封面，无图优雅渐变兜底） ──
-            LocationCoverBanner(
-                title = formatted.displayTitle,
-                categoryLabel = formatted.categoryLabel,
-                coverImageBitmap = coverImageBitmap,
-                coverContent = coverContent,
-            )
+internal fun ShareCardLayout.locationCard(card: FormattedLocationShareCard) {
+    heading("地点卡片", card.displayTitle)
+    val visit = card.visitedDateText?.let { "已到访 · $it" } ?: "已到访".takeIf { card.isVisited }
+    badges(listOfNotNull(card.categoryLabel, visit))
+    if (card.stars != null && card.ratingText != null) rating(card.stars, card.ratingText)
+    card.regionOrAddress?.let { paragraph("位置 · $it", lines = 3) }
+    card.noteText?.let {
+        section("旅行笔记")
+        paragraph(it)
+    }
+}
 
-            Spacer(modifier = Modifier.height(16.dp))
-
-            // ── 标签与评分行 ──
-            if (formatted.categoryLabel != null || formatted.ratingText != null) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    formatted.categoryLabel?.let { label ->
-                        ShareCardPill(
-                            text = label,
-                            containerColor = colorScheme.primaryContainer,
-                            contentColor = colorScheme.onPrimaryContainer,
-                        )
-                    }
-                    formatted.ratingText?.let { rating ->
-                        ShareCardPill(
-                            text = "★ $rating",
-                            containerColor = colorScheme.secondaryContainer,
-                            contentColor = colorScheme.onSurfaceContainer,
-                        )
-                    }
-                }
-                Spacer(modifier = Modifier.height(10.dp))
-            }
-
-            // ── 地点名称 ──
-            Text(
-                text = formatted.displayTitle,
-                style = MiuixTheme.textStyles.title2,
-                fontWeight = FontWeight.Bold,
-                color = colorScheme.onSurfaceContainer,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-
-            // ── 省市/地址与到访日期 ──
-            formatted.regionOrAddress?.let { address ->
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text = address,
-                    style = MiuixTheme.textStyles.body2,
-                    color = colorScheme.onSurfaceContainerVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            formatted.visitedDateText?.let { dateText ->
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = "到访日期：$dateText",
-                    style = MiuixTheme.textStyles.footnote1.tabular(),
-                    color = colorScheme.onSurfaceContainerVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-
-            // ── 简短备注 ──
-            formatted.noteText?.let { note ->
-                Spacer(modifier = Modifier.height(14.dp))
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .squircleBackground(
-                            color = colorScheme.surfaceContainerHigh,
-                            cornerRadius = TileCornerRadius,
-                        )
-                        .padding(horizontal = 14.dp, vertical = 12.dp),
-                ) {
-                    Text(
-                        text = note,
-                        style = MiuixTheme.textStyles.body2,
-                        color = colorScheme.onSurfaceContainer,
-                        maxLines = 4,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-
-            // ── 底部落款 ──
-            ShareCardFooter(footerText = formatted.footerText)
+internal fun ShareCardLayout.tripCard(card: FormattedTripShareCard) {
+    heading("行程卡片", card.displayTitle)
+    badges(listOfNotNull(card.dateRangeText, card.dayCount?.let { "$it 天" }))
+    card.noteText?.let { paragraph(it) }
+    metrics(buildList {
+        add("关联地点" to card.locationCount.toString())
+        card.itineraryCount?.let { add("日程" to it.toString()) }
+        card.budgetLabel?.let { add("总预算" to it) }
+    })
+    if (card.visibleStops.isNotEmpty()) {
+        section("精选行程")
+        card.visibleStops.forEach { stop ->
+            entry(stop.index, stop.displayTitle, listOfNotNull(stop.dateLabel, stop.subtitle).joinToString(" · "))
         }
+        card.overflowBadgeText?.let { paragraph(it) }
     }
 }
-
-/**
- * 纯 Miuix 0.9.4 行程本地纯图文分享卡。
- *
- * 展示行程标题、起止日期、包含地点数/天数摘要与精选站点时间线（最多 6 站 + 溢出计数）。
- */
-@Composable
-fun TripShareCard(
-    data: TripShareCardData,
-    modifier: Modifier = Modifier,
-) {
-    val formatted = formatTripShareCard(data)
-    val colorScheme = MiuixTheme.colorScheme
-
-    Card(
-        modifier = modifier.fillMaxWidth(),
-        cornerRadius = CardCornerRadius,
-        insideMargin = PaddingValues(0.dp),
-        pressFeedbackType = PressFeedbackType.None,
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = CardPadding, end = CardPadding, top = 22.dp, bottom = 18.dp),
-        ) {
-            // ── 顶部标识与行程标题 ──
-            ShareCardPill(
-                text = "行程记录",
-                containerColor = colorScheme.primaryContainer,
-                contentColor = colorScheme.onPrimaryContainer,
-            )
-            Spacer(modifier = Modifier.height(10.dp))
-            Text(
-                text = formatted.displayTitle,
-                style = MiuixTheme.textStyles.title2,
-                fontWeight = FontWeight.Bold,
-                color = colorScheme.onSurfaceContainer,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            formatted.dateRangeText?.let { range ->
-                Spacer(modifier = Modifier.height(6.dp))
-                Text(
-                    text = range,
-                    style = MiuixTheme.textStyles.footnote1.tabular(),
-                    color = colorScheme.onSurfaceContainerVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-
-            // ── 摘要统计磁贴（地点数 / 天数） ──
-            Spacer(modifier = Modifier.height(14.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                TripSummaryTile(
-                    value = "${formatted.locationCount}",
-                    label = "包含地点",
-                    modifier = Modifier.weight(1f),
-                )
-                formatted.dayCount?.let { days ->
-                    TripSummaryTile(
-                        value = "$days",
-                        label = "行程天数",
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-            }
-
-            // ── 精选站点时间线（最多 6 站 + 溢出提示） ──
-            if (formatted.visibleStops.isNotEmpty()) {
-                Spacer(modifier = Modifier.height(16.dp))
-                HorizontalDivider(color = colorScheme.dividerLine)
-                Spacer(modifier = Modifier.height(14.dp))
-                Text(
-                    text = "精选站点时间线",
-                    style = MiuixTheme.textStyles.footnote1,
-                    fontWeight = FontWeight.Medium,
-                    color = colorScheme.onSurfaceContainerVariant,
-                    maxLines = 1,
-                )
-                Spacer(modifier = Modifier.height(10.dp))
-
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    formatted.visibleStops.forEachIndexed { idx, stop ->
-                        TripTimelineRow(
-                            stop = stop,
-                            isLast = idx == formatted.visibleStops.lastIndex,
-                        )
-                    }
-                }
-
-                formatted.overflowBadgeText?.let { overflowText ->
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .squircleBackground(
-                                color = colorScheme.secondaryContainer,
-                                cornerRadius = 12.dp,
-                            )
-                            .padding(horizontal = 12.dp, vertical = 8.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            text = overflowText,
-                            style = MiuixTheme.textStyles.footnote1.tabular(),
-                            fontWeight = FontWeight.Medium,
-                            color = colorScheme.onSurfaceContainerVariant,
-                            maxLines = 1,
-                        )
-                    }
-                }
-            }
-
-            // ── 可选行程摘要备注 ──
-            formatted.noteText?.let { note ->
-                Spacer(modifier = Modifier.height(14.dp))
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .squircleBackground(
-                            color = colorScheme.surfaceContainerHigh,
-                            cornerRadius = TileCornerRadius,
-                        )
-                        .padding(horizontal = 14.dp, vertical = 10.dp),
-                ) {
-                    Text(
-                        text = note,
-                        style = MiuixTheme.textStyles.body2,
-                        color = colorScheme.onSurfaceContainer,
-                        maxLines = 3,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-
-            // ── 底部落款 ──
-            ShareCardFooter(footerText = formatted.footerText)
-        }
-    }
-}
-
-@Composable
-private fun LocationCoverBanner(
-    title: String,
-    categoryLabel: String?,
-    coverImageBitmap: ImageBitmap?,
-    coverContent: (@Composable BoxScope.() -> Unit)?,
-) {
-    val colorScheme = MiuixTheme.colorScheme
-    val gradient = Brush.linearGradient(
-        colors = listOf(
-            colorScheme.primaryContainer,
-            colorScheme.secondaryContainer,
-            colorScheme.surfaceContainerHigh,
-        ),
-    )
-
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(CoverHeight)
-            .squircleBackground(
-                color = colorScheme.surfaceContainerHigh,
-                cornerRadius = CoverCornerRadius,
-            )
-            .background(brush = gradient),
-        contentAlignment = Alignment.Center,
-    ) {
-        when {
-            coverImageBitmap != null -> {
-                Image(
-                    bitmap = coverImageBitmap,
-                    contentDescription = title,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize(),
-                )
-            }
-            coverContent != null -> {
-                coverContent()
-            }
-            else -> {
-                // 无封面图时的优雅渐变兜底：居中大号首字徽标 + 克制说明
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.padding(horizontal = 24.dp),
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(52.dp)
-                            .clip(CircleShape)
-                            .background(colorScheme.primary.copy(alpha = 0.16f)),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            text = title.firstOrNull()?.toString() ?: "旅",
-                            style = MiuixTheme.textStyles.title2,
-                            fontWeight = FontWeight.Bold,
-                            color = colorScheme.primary,
-                            maxLines = 1,
-                        )
-                    }
-                    Text(
-                        text = categoryLabel ?: "本地地点足迹",
-                        style = MiuixTheme.textStyles.footnote1,
-                        color = colorScheme.onSurfaceContainerVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun ShareCardPill(
-    text: String,
-    containerColor: Color,
-    contentColor: Color,
-) {
-    Box(
-        modifier = Modifier
-            .squircleBackground(
-                color = containerColor,
-                cornerRadius = TagCornerRadius,
-            )
-            .padding(horizontal = 9.dp, vertical = 4.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = text,
-            style = MiuixTheme.textStyles.footnote1.tabular(),
-            fontWeight = FontWeight.Medium,
-            color = contentColor,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
-}
-
-@Composable
-private fun TripSummaryTile(
-    value: String,
-    label: String,
-    modifier: Modifier = Modifier,
-) {
-    val colorScheme = MiuixTheme.colorScheme
-    Column(
-        modifier = modifier
-            .squircleBackground(
-                color = colorScheme.surfaceContainerHigh,
-                cornerRadius = TileCornerRadius,
-            )
-            .padding(horizontal = 14.dp, vertical = 10.dp),
-    ) {
-        Text(
-            text = value,
-            style = MiuixTheme.textStyles.title2.tabular(),
-            fontWeight = FontWeight.SemiBold,
-            color = colorScheme.onSurfaceContainer,
-            maxLines = 1,
-        )
-        Spacer(modifier = Modifier.height(2.dp))
-        Text(
-            text = label,
-            style = MiuixTheme.textStyles.footnote1,
-            color = colorScheme.onSurfaceContainerVariant,
-            maxLines = 1,
-        )
-    }
-}
-
-@Composable
-private fun TripTimelineRow(
-    stop: FormattedTripStop,
-    isLast: Boolean,
-) {
-    val colorScheme = MiuixTheme.colorScheme
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(IntrinsicSize.Min),
-        verticalAlignment = Alignment.Top,
-    ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier
-                .width(24.dp)
-                .fillMaxHeight(),
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(20.dp)
-                    .clip(CircleShape)
-                    .background(colorScheme.primaryContainer),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = "${stop.index}",
-                    style = MiuixTheme.textStyles.footnote2.tabular(),
-                    fontWeight = FontWeight.Bold,
-                    color = colorScheme.onPrimaryContainer,
-                    maxLines = 1,
-                )
-            }
-            if (!isLast) {
-                Box(
-                    modifier = Modifier
-                        .width(1.5.dp)
-                        .weight(1f)
-                        .padding(vertical = 2.dp)
-                        .background(colorScheme.dividerLine),
-                )
-            }
-        }
-        Spacer(modifier = Modifier.width(10.dp))
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .padding(bottom = if (isLast) 0.dp else 12.dp),
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = stop.displayTitle,
-                    style = MiuixTheme.textStyles.body2,
-                    fontWeight = FontWeight.Medium,
-                    color = colorScheme.onSurfaceContainer,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
-                stop.dateLabel?.let { date ->
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = date,
-                        style = MiuixTheme.textStyles.footnote2.tabular(),
-                        color = colorScheme.onSurfaceContainerVariant,
-                        maxLines = 1,
-                    )
-                }
-            }
-            stop.subtitle?.let { sub ->
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = sub,
-                    style = MiuixTheme.textStyles.footnote2,
-                    color = colorScheme.onSurfaceContainerVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun ShareCardFooter(footerText: String) {
-    val colorScheme = MiuixTheme.colorScheme
-    Spacer(modifier = Modifier.height(16.dp))
-    HorizontalDivider(color = colorScheme.dividerLine)
-    Spacer(modifier = Modifier.height(10.dp))
-    Text(
-        text = footerText,
-        modifier = Modifier.fillMaxWidth(),
-        style = MiuixTheme.textStyles.footnote2,
-        color = colorScheme.onSurfaceContainerVariant,
-        textAlign = TextAlign.Center,
-        maxLines = 1,
-    )
-}
-
-private fun TextStyle.tabular(): TextStyle = copy(fontFeatureSettings = TABULAR_FIGURES)

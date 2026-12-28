@@ -88,6 +88,8 @@ private typealias Submit = (suspend () -> Unit) -> Unit
 @Composable
 fun LocalTripsTab(modifier: Modifier = Modifier) {
     val trips = koinInject<LocalCollectionRepository>()
+    val itinerary = koinInject<LocalItineraryRepository>()
+    val finance = koinInject<LocalFinanceRepository>()
     val context = LocalContext.current
     fun notifyUser(text: String) = Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
     val launcher = rememberLocalShareCardLauncher(::notifyUser)
@@ -154,8 +156,15 @@ fun LocalTripsTab(modifier: Modifier = Modifier) {
         editingTripId = null
     }
 
-    fun share(trip: LocalCollectionRecord) = submit {
-        launcher.shareTrip(trip.shareModel(trips.listLocations(trip.id).map { it.name }))
+    fun share(trip: LocalCollectionRecord) {
+        if (busy) return
+        launcher.shareTripData {
+            trip.shareModel(
+                stops = trips.listLocations(trip.id).map { it.name },
+                items = itinerary.listItems(trip.id),
+                totalBudgetMinor = finance.getCollectionSpendSummary(trip.id).totalBudgetMinor,
+            )
+        }
     }
 
     BackHandler(enabled = !editorOpen && selected != null) {

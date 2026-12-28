@@ -1,9 +1,10 @@
 package com.desarrollodroide.adventurelog.feature.world.ui.poster
 
 import android.content.Context
-import android.graphics.Bitmap
-import android.net.Uri
-import android.widget.Toast
+import android.graphics.Canvas as AndroidCanvas
+import android.graphics.Paint
+import android.graphics.Path as AndroidPath
+import android.util.Log
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -12,10 +13,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -40,16 +39,14 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.adventurelog.china.ui.share.LocalShareCardExporter
-import com.adventurelog.china.ui.share.LocalShareMode
-import com.adventurelog.china.ui.share.LocalShareResolution
-import com.adventurelog.china.ui.share.buildLocalTextFallbackIntentSpec
-import com.adventurelog.china.ui.share.resolveLocalSharePlan
+import com.adventurelog.china.ui.share.SHARE_CARD_BRAND_FOOTER
+import com.adventurelog.china.ui.share.ShareCardLayout
+import com.adventurelog.china.ui.share.truncateShareText
 import com.desarrollodroide.adventurelog.core.data.local.ChinaRegionSeed
 import com.desarrollodroide.adventurelog.core.data.local.ProvinceMatch
 import com.desarrollodroide.adventurelog.core.data.local.ProvincePolygon
@@ -66,30 +63,23 @@ import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.cos
 import kotlin.math.min
 import kotlin.math.roundToInt
-import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.CardDefaults
-import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.Surface
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.squircle.squircleBackground
-import top.yukonga.miuix.kmp.theme.Colors
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import top.yukonga.miuix.kmp.theme.TextStyles
 
-internal const val FOOTPRINT_POSTER_FOOTER: String = "旅迹 · 本地记录"
+internal const val FOOTPRINT_POSTER_FOOTER: String = SHARE_CARD_BRAND_FOOTER
 internal const val FOOTPRINT_POSTER_CHOOSER_TITLE: String = "分享中国足迹长图"
 internal const val FOOTPRINT_POSTER_BUSY_NOTICE: String = "正在生成足迹长图，请稍候…"
 internal const val FOOTPRINT_POSTER_FAILED_NOTICE: String = "暂时无法生成足迹长图，请稍后重试"
-internal const val FOOTPRINT_POSTER_FALLBACK_NOTICE: String = "足迹长图生成失败，已切换为纯文本分享"
 
 private const val CHINA_CENTER_LAT_RAD = 35.0 * Math.PI / 180.0
 private val CHINA_COS_LAT = cos(CHINA_CENTER_LAT_RAD)
-private const val POSTER_RENDER_WIDTH_DP = 390
-private const val POSTER_MIN_WIDTH_PX = 1080
 private const val POSTER_FEATURED_CHECKIN_LIMIT = 6
 
 /** 中国 34 省离线版图投影边界（WGS-84 经纬度）。 */
@@ -215,7 +205,7 @@ private fun ringContainsPoint(ring: List<Wgs84Point>, lat: Double, lng: Double):
 }
 
 /**
- * 纯本地离线「34 省点亮中国版图」Canvas，复用于主界面版图卡片与离屏足迹长图海报。
+ * 主界面交互版图。与分享长图共用投影、边界和省份绘制顺序。
  */
 @Composable
 fun ChinaProvinceMapCanvas(
@@ -527,7 +517,7 @@ data class LocalFootprintPosterCheckinRow(
     val categoryLabel: String,
 )
 
-/** 纯图文年度/累计足迹长图海报渲染数据（无二维码、无 PDF）。 */
+/** 纯图文年度/累计足迹长图海报渲染数据。 */
 data class LocalFootprintPosterData(
     val title: String,
     val subtitle: String,
@@ -570,8 +560,8 @@ fun buildLocalFootprintPosterData(
         .take(POSTER_FEATURED_CHECKIN_LIMIT)
         .map { item ->
             LocalFootprintPosterCheckinRow(
-                title = item.title,
-                regionText = item.regionText,
+                title = truncateShareText(item.title, 44),
+                regionText = truncateShareText(item.regionText, 32),
                 dateLabel = dateFormatter.format(Date(item.checkedAt)),
                 categoryLabel = item.category.label,
             )
@@ -610,362 +600,112 @@ fun localFootprintPosterFileName(timestampMillis: Long): String {
     return "footprint_poster_$safeTs.png"
 }
 
-/**
- * 纯图文年度/累计足迹长图海报 Composable（纯 Miuix 0.9.4，无二维码、无 PDF）。
- */
-@Composable
-fun LocalFootprintLongPoster(
+internal fun LocalFootprintStatsSummary.posterMetrics() = listOf(
+    "省级" to "$provinceCount/$totalProvinces",
+    "城市" to cityCount.toString(),
+    "区县" to districtCount.toString(),
+    "景区" to scenicCount.toString(),
+    "轨道" to railCount.toString(),
+    "国道" to highwayCount.toString(),
+)
+
+private fun AndroidCanvas.drawProvinceMap(
+    polygons: List<ProvincePolygon>,
+    lit: Set<String>,
+    width: Float,
+    height: Float,
+) {
+    val bounds = computeChinaMapBounds(polygons)
+    val viewport = computeChinaMapViewport(bounds, width, height, paddingPx = 26f)
+    val path = AndroidPath().apply { fillType = AndroidPath.FillType.EVEN_ODD }
+    val fill = Paint(Paint.ANTI_ALIAS_FLAG)
+    val border = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeJoin = Paint.Join.ROUND
+        strokeWidth = 1.6f
+    }
+
+    fun addRing(ring: List<Wgs84Point>) {
+        if (ring.size < 3) return
+        ring.forEachIndexed { index, point ->
+            val (x, y) = projectChinaPoint(point, bounds, viewport)
+            if (index == 0) path.moveTo(x, y) else path.lineTo(x, y)
+        }
+        path.close()
+    }
+
+    for (polygon in provinceDrawOrder(polygons, lit)) {
+        path.rewind()
+        addRing(polygon.outer)
+        polygon.holes.forEach(::addRing)
+        // 不透明填色保证未点亮的京津不会透出下层河北的点亮色。
+        val active = polygon.province.adcode in lit
+        fill.color = if (active) 0xFF287BEB.toInt() else 0xFFD7E4F3.toInt()
+        border.color = if (active) 0xFFFFFFFF.toInt() else 0xFF9EB7D4.toInt()
+        drawPath(path, fill)
+        drawPath(path, border)
+    }
+}
+
+private fun ShareCardLayout.footprintPoster(
     data: LocalFootprintPosterData,
     polygons: List<ProvincePolygon>,
-    modifier: Modifier = Modifier,
 ) {
-    val colors = MiuixTheme.colorScheme
-    Card(
-        modifier = modifier.fillMaxWidth(),
-        cornerRadius = 24.dp,
-        insideMargin = PaddingValues(20.dp),
-        colors = CardDefaults.defaultColors(
-            color = colors.surfaceContainer,
-            contentColor = colors.onSurfaceContainer,
-        ),
-    ) {
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            // 1. 顶部标题区
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    text = data.yearLabel,
-                    style = MiuixTheme.textStyles.footnote1,
-                    fontWeight = FontWeight.SemiBold,
-                    color = colors.primary,
-                )
-                Text(
-                    text = data.title,
-                    style = MiuixTheme.textStyles.title3,
-                    fontWeight = FontWeight.Bold,
-                    color = colors.onSurfaceContainer,
-                )
-                Text(
-                    text = "${data.subtitle} · 版图覆盖 ${data.coveragePercent}%",
-                    style = MiuixTheme.textStyles.footnote1,
-                    color = colors.onSurfaceVariantSummary,
-                )
-            }
-
-            // 2. 34 省点亮缩略版图
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .squircleBackground(
-                        color = colors.background,
-                        cornerRadius = 16.dp,
-                    )
-                    .padding(horizontal = 8.dp, vertical = 10.dp),
-            ) {
-                ChinaProvinceMapCanvas(
-                    polygons = polygons,
-                    litProvinceAdcodes = data.litProvinceAdcodes,
-                    selectedProvinceAdcode = null,
-                    interactive = false,
-                )
-            }
-
-            // 3. 六维足迹数据概览
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    PosterMetricBox(
-                        label = "省级",
-                        value = "${data.stats.provinceCount}/${data.stats.totalProvinces}",
-                        modifier = Modifier.weight(1f),
-                    )
-                    PosterMetricBox(
-                        label = "城市",
-                        value = "${data.stats.cityCount}",
-                        modifier = Modifier.weight(1f),
-                    )
-                    PosterMetricBox(
-                        label = "区县",
-                        value = "${data.stats.districtCount}",
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    PosterMetricBox(
-                        label = "景区",
-                        value = "${data.stats.scenicCount}",
-                        modifier = Modifier.weight(1f),
-                    )
-                    PosterMetricBox(
-                        label = "轨道",
-                        value = "${data.stats.railCount}",
-                        modifier = Modifier.weight(1f),
-                    )
-                    PosterMetricBox(
-                        label = "国道",
-                        value = "${data.stats.highwayCount}",
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-            }
-
-            // 4. 已点亮省份清单
-            if (data.litProvinceNames.isNotEmpty()) {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(
-                        text = "已点亮省份（${data.litProvinceNames.size}）",
-                        style = MiuixTheme.textStyles.footnote1,
-                        fontWeight = FontWeight.SemiBold,
-                        color = colors.onSurfaceContainer,
-                    )
-                    Text(
-                        text = data.litProvinceNames.joinToString(" · "),
-                        style = MiuixTheme.textStyles.footnote2,
-                        color = colors.onSurfaceVariantSummary,
-                    )
-                }
-            }
-
-            // 5. 精选打卡列表
-            if (data.featuredCheckins.isNotEmpty()) {
-                HorizontalDivider(color = colors.dividerLine.copy(alpha = 0.6f))
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        text = "精选足迹打卡",
-                        style = MiuixTheme.textStyles.footnote1,
-                        fontWeight = FontWeight.SemiBold,
-                        color = colors.onSurfaceContainer,
-                    )
-                    data.featuredCheckins.forEach { row ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .squircleBackground(
-                                    color = colors.background.copy(alpha = 0.7f),
-                                    cornerRadius = 12.dp,
-                                )
-                                .padding(horizontal = 12.dp, vertical = 9.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                        ) {
-                            Column(
-                                modifier = Modifier.weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(2.dp),
-                            ) {
-                                Text(
-                                    text = row.title,
-                                    style = MiuixTheme.textStyles.body2,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = colors.onSurfaceContainer,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                                Text(
-                                    text = "${row.categoryLabel} · ${row.regionText}",
-                                    style = MiuixTheme.textStyles.footnote2,
-                                    color = colors.onSurfaceVariantSummary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                            Spacer(Modifier.size(8.dp))
-                            Text(
-                                text = row.dateLabel,
-                                style = MiuixTheme.textStyles.footnote2,
-                                color = colors.onSurfaceVariantSummary,
-                            )
-                        }
-                    }
-                }
-            }
-
-            // 6. 底部纯图文落款（无二维码、无 PDF）
-            HorizontalDivider(color = colors.dividerLine.copy(alpha = 0.6f))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Text(
-                    text = data.footerText,
-                    style = MiuixTheme.textStyles.footnote1,
-                    fontWeight = FontWeight.SemiBold,
-                    color = colors.onSurfaceContainer,
-                )
-                Text(
-                    text = data.generatedDateLabel,
-                    style = MiuixTheme.textStyles.footnote2,
-                    color = colors.onSurfaceVariantSummary,
-                )
-            }
+    heading("累计足迹 · ${data.generatedDateLabel}", data.title)
+    paragraph(data.subtitle)
+    metrics(data.stats.posterMetrics())
+    if (polygons.isNotEmpty()) {
+        section("34 省点亮中国版图 · ${data.coveragePercent}%")
+        panel(height = 684) { width, height ->
+            drawProvinceMap(polygons, data.litProvinceAdcodes, width, height)
+        }
+    }
+    if (data.litProvinceNames.isNotEmpty()) {
+        section("已点亮省份")
+        badges(data.litProvinceNames)
+    }
+    if (data.featuredCheckins.isNotEmpty()) {
+        section("精选打卡")
+        data.featuredCheckins.forEachIndexed { index, row ->
+            val details = listOf(row.dateLabel, row.categoryLabel, row.regionText)
+                .filter { it.isNotBlank() }.joinToString(" · ")
+            entry(index + 1, row.title, details)
         }
     }
 }
 
-@Composable
-private fun PosterMetricBox(
-    label: String,
-    value: String,
-    modifier: Modifier = Modifier,
-) {
-    val colors = MiuixTheme.colorScheme
-    Column(
-        modifier = modifier
-            .squircleBackground(
-                color = colors.background.copy(alpha = 0.85f),
-                cornerRadius = 12.dp,
-            )
-            .padding(horizontal = 10.dp, vertical = 9.dp),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
-    ) {
-        Text(
-            text = label,
-            style = MiuixTheme.textStyles.footnote2,
-            color = colors.onSurfaceVariantSummary,
-        )
-        Text(
-            text = value,
-            style = MiuixTheme.textStyles.title4,
-            fontWeight = FontWeight.Bold,
-            color = colors.onSurfaceContainer,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
-}
-
-/**
- * 离屏导出 PNG 至 `cacheDir/share_cards/` 并调起系统分享；严格 `try/finally` 回收 [Bitmap]。
- */
-internal suspend fun shareLocalFootprintPosterBitmap(
-    context: Context,
-    data: LocalFootprintPosterData,
-    timestampMillis: Long = System.currentTimeMillis(),
-    captureBitmap: suspend () -> Bitmap,
-    ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
-): LocalShareResolution {
-    var exportedUri: Uri? = null
-    val fileName = localFootprintPosterFileName(timestampMillis)
-    val shareText = buildLocalFootprintPosterShareText(data)
-    val resolution = resolveLocalSharePlan(
-        subject = data.title,
-        text = shareText,
-        chooserTitle = FOOTPRINT_POSTER_CHOOSER_TITLE,
-    ) {
-        val bitmap = captureBitmap()
-        try {
-            val uri = LocalShareCardExporter.exportToFileProviderUri(
-                context = context,
-                bitmap = bitmap,
-                fileName = fileName,
-                ioDispatcher = ioDispatcher,
-            )
-            exportedUri = uri
-            uri.toString()
-        } finally {
-            if (!bitmap.isRecycled) {
-                bitmap.recycle()
-            }
-        }
-    }
-
-    val finalResolution = if (resolution.fallbackMessage != null) {
-        resolution.copy(fallbackMessage = FOOTPRINT_POSTER_FALLBACK_NOTICE)
-    } else {
-        resolution
-    }
-    finalResolution.fallbackMessage?.let { showPosterToast(context, it) }
-
-    val chooser = LocalShareCardExporter.buildShareChooserIntent(
-        context = context,
-        spec = finalResolution.intentSpec,
-        streamUri = exportedUri.takeIf { finalResolution.intentSpec.mode == LocalShareMode.IMAGE_PNG },
-    )
-    val launched = runCatching { context.startActivity(chooser) }.isSuccess
-    if (!launched && finalResolution.intentSpec.mode == LocalShareMode.IMAGE_PNG) {
-        val fallbackSpec = buildLocalTextFallbackIntentSpec(
-            subject = data.title,
-            text = shareText,
-            chooserTitle = FOOTPRINT_POSTER_CHOOSER_TITLE,
-        )
-        val fallbackChooser = LocalShareCardExporter.buildShareChooserIntent(
-            context = context,
-            spec = fallbackSpec,
-            streamUri = null,
-        )
-        showPosterToast(context, FOOTPRINT_POSTER_FALLBACK_NOTICE)
-        runCatching { context.startActivity(fallbackChooser) }
-        return LocalShareResolution(
-            intentSpec = fallbackSpec,
-            fallbackMessage = FOOTPRINT_POSTER_FALLBACK_NOTICE,
-        )
-    }
-    return finalResolution
-}
-
-/**
- * 封装中国足迹长图海报的离屏渲染、防重复点击与系统分享调起。
- */
 @Stable
 class LocalFootprintPosterLauncher internal constructor(
     private val context: Context,
     private val scope: CoroutineScope,
-    private val renderWidthPx: Int,
-    private val colorsProvider: () -> Colors,
-    private val textStylesProvider: () -> TextStyles,
-    private val onMessageProvider: () -> (String) -> Unit,
+    private val onMessage: (String) -> Unit,
 ) {
     var isExporting by mutableStateOf(false)
         private set
 
     fun sharePoster(state: LocalFootprintsUiState) {
         if (isExporting) {
-            onMessageProvider()(FOOTPRINT_POSTER_BUSY_NOTICE)
+            onMessage(FOOTPRINT_POSTER_BUSY_NOTICE)
             return
         }
-        val posterData = buildLocalFootprintPosterData(state)
-        val polygons = state.provincePolygons
-        val colors = colorsProvider()
-        val textStyles = textStylesProvider()
         isExporting = true
         scope.launch {
             try {
-                val resolution = shareLocalFootprintPosterBitmap(
+                val now = System.currentTimeMillis()
+                val data = withContext(Dispatchers.Default) { buildLocalFootprintPosterData(state, now) }
+                val resolution = LocalShareCardExporter.shareCanvasCard(
                     context = context,
-                    data = posterData,
-                    captureBitmap = {
-                        LocalShareCardExporter.renderOffscreenBitmap(
-                            context = context,
-                            widthPx = renderWidthPx,
-                        ) {
-                            MiuixTheme(colors = colors, textStyles = textStyles) {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .background(colors.background)
-                                        .padding(18.dp),
-                                ) {
-                                    LocalFootprintLongPoster(
-                                        data = posterData,
-                                        polygons = polygons,
-                                    )
-                                }
-                            }
-                        }
-                    },
-                )
-                resolution.fallbackMessage?.let { onMessageProvider()(it) }
+                    subject = data.title,
+                    shareText = buildLocalFootprintPosterShareText(data),
+                    chooserTitle = FOOTPRINT_POSTER_CHOOSER_TITLE,
+                    fileName = localFootprintPosterFileName(now),
+                ) { footprintPoster(data, state.provincePolygons) }
+                resolution.fallbackMessage?.let(onMessage)
             } catch (ce: CancellationException) {
                 throw ce
-            } catch (_: Throwable) {
-                onMessageProvider()(FOOTPRINT_POSTER_FAILED_NOTICE)
+            } catch (failure: Exception) {
+                Log.w("LocalShare", "准备足迹长图失败", failure)
+                onMessage(FOOTPRINT_POSTER_FAILED_NOTICE)
             } finally {
                 isExporting = false
             }
@@ -978,29 +718,9 @@ fun rememberLocalFootprintPosterLauncher(
     onMessage: (String) -> Unit,
 ): LocalFootprintPosterLauncher {
     val context = LocalContext.current
-    val density = LocalDensity.current
     val scope = rememberCoroutineScope()
-    val currentColors by rememberUpdatedState(MiuixTheme.colorScheme)
-    val currentTextStyles by rememberUpdatedState(MiuixTheme.textStyles)
     val currentOnMessage by rememberUpdatedState(onMessage)
-    val renderWidthPx = remember(density) {
-        with(density) { POSTER_RENDER_WIDTH_DP.dp.toPx() }
-            .roundToInt()
-            .coerceAtLeast(POSTER_MIN_WIDTH_PX)
+    return remember(context, scope) {
+        LocalFootprintPosterLauncher(context, scope) { currentOnMessage(it) }
     }
-
-    return remember(context, scope, renderWidthPx) {
-        LocalFootprintPosterLauncher(
-            context = context,
-            scope = scope,
-            renderWidthPx = renderWidthPx,
-            colorsProvider = { currentColors },
-            textStylesProvider = { currentTextStyles },
-            onMessageProvider = { currentOnMessage },
-        )
-    }
-}
-
-private fun showPosterToast(context: Context, message: String) {
-    runCatching { Toast.makeText(context, message, Toast.LENGTH_SHORT).show() }
 }
