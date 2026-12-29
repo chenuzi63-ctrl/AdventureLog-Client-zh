@@ -33,6 +33,19 @@ import kotlinx.coroutines.flow.emptyFlow
 
 const val SEARCH_LOCATION_PAGE_LIMIT = 15
 
+/**
+ * A single page from the filtered locations or search endpoint.
+ *
+ * In search mode, individual hits can fail detail hydration and be omitted from [items].
+ * [rawHitCount] and [hasMore] preserve the server's pre-hydration page metadata so paging does
+ * not mistake a page with dropped details for the final page.
+ */
+data class FilteredLocationsPage(
+    val items: List<LocationDTO>,
+    val rawHitCount: Int = items.size,
+    val hasMore: Boolean? = null,
+)
+
 interface AdventureLogNetwork {
 
     /**
@@ -69,7 +82,7 @@ interface AdventureLogNetwork {
         isVisited: Boolean? = null,
         searchQuery: String? = null,
         includeCollections: Boolean = false
-    ): List<LocationDTO>
+    ): FilteredLocationsPage
 
     /**
      * Get adventure details by ID

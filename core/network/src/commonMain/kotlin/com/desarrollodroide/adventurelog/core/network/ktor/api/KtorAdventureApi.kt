@@ -1,6 +1,7 @@
 package com.desarrollodroide.adventurelog.core.network.ktor.api
 
 import com.desarrollodroide.adventurelog.core.network.ktor.runNetworkCatching
+import com.desarrollodroide.adventurelog.core.network.datasource.FilteredLocationsPage
 import com.desarrollodroide.adventurelog.core.network.datasource.SEARCH_LOCATION_PAGE_LIMIT
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
@@ -107,7 +108,7 @@ internal class KtorAdventureApi(
         isVisited: Boolean?,
         searchQuery: String?,
         includeCollections: Boolean
-    ): List<LocationDTO> {
+    ): FilteredLocationsPage {
         val session = sessionProvider()
 
         // If there's a search query, use the search endpoint
@@ -180,12 +181,25 @@ internal class KtorAdventureApi(
         try {
             val adventuresResponse = json.decodeFromString<LocationsDTO>(responseText)
 
-            logger.d {
-                "📦 API Response - Fetched ${adventuresResponse.results?.size ?: 0} filtered locations " +
-                        "for page $page (total: ${adventuresResponse.count})"
+            val results = adventuresResponse.results ?: emptyList()
+            val hasMore = when {
+                results.isEmpty() -> false
+                adventuresResponse.next != null -> adventuresResponse.next.isNotBlank()
+                adventuresResponse.count != null ->
+                    (page - 1).coerceAtLeast(0) * pageSize + results.size < adventuresResponse.count
+                else -> results.size >= pageSize
             }
 
-            return adventuresResponse.results ?: emptyList()
+            logger.d {
+                "📦 API Response - Fetched ${results.size} filtered locations " +
+                        "for page $page (total: ${adventuresResponse.count}, hasMore: $hasMore)"
+            }
+
+            return FilteredLocationsPage(
+                items = results,
+                rawHitCount = results.size,
+                hasMore = hasMore,
+            )
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -232,9 +246,10 @@ internal class KtorAdventureApi(
         searchQuery: String,
         page: Int,
         pageSize: Int
-    ): List<LocationDTO> {
+    ): FilteredLocationsPage {
         val session = sessionProvider()
         val url = "${session.baseUrl}/api/search/"
+        val offset = (page - 1).coerceAtLeast(0) * pageSize
 
         logger.d { "🔍 API Request - GET $url with query: '$searchQuery' (page $page)" }
 
@@ -242,7 +257,7 @@ internal class KtorAdventureApi(
             parameter("query", searchQuery)
             parameter("types", "location")
             parameter("limit", pageSize)
-            parameter("offset", (page - 1).coerceAtLeast(0) * pageSize)
+            parameter("offset", offset)
             headers {
                 commonHeaders(session.sessionToken)
             }
@@ -268,21 +283,23 @@ internal class KtorAdventureApi(
 
         val responseText = response.body<String>()
 
-        val ids = try {
-            json.decodeFromString<SearchResultsDTO>(responseText).locationIds()
+        val searchResults = try {
+            json.decodeFromString<SearchResultsDTO>(responseText)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             logger.jsonParseError("Search locations JSON parse error", responseText, e)
             throw e
         }
+        val ids = searchResults.locationIds()
+        val pageIds = ids.take(pageSize)
 
         // A hit whose location cannot be loaded is dropped rather than failing the page: the
         // search index can outlive the record it points at.
         // Filters need tags, collections and visit state absent from the ranked search hits.
         val locations = coroutineScope {
             val permits = Semaphore(4)
-            ids.take(pageSize).map { id ->
+            pageIds.map { id ->
                 async {
                     permits.withPermit {
                         try {
@@ -298,9 +315,22 @@ internal class KtorAdventureApi(
             }.awaitAll().filterNotNull()
         }
 
-        logger.d { "📦 Search Response - ${locations.size} of ${ids.size} hits loaded for '$searchQuery'" }
+        val hasMore = when {
+            pageIds.isEmpty() -> false
+            searchResults.total > 0 -> offset + pageIds.size < searchResults.total
+            else -> ids.size >= pageSize
+        }
 
-        return locations
+        logger.d {
+            "📦 Search Response - ${locations.size} of ${ids.size} hits loaded for '$searchQuery' " +
+                "(total=${searchResults.total}, hasMore=$hasMore)"
+        }
+
+        return FilteredLocationsPage(
+            items = locations,
+            rawHitCount = ids.size,
+            hasMore = hasMore,
+        )
     }
 
     override suspend fun duplicateLocation(locationId: String): LocationDTO {

@@ -63,6 +63,9 @@ class AddEditTransportationViewModel(
     // appear in the collection detail screen.
     private val collectionId: String? = null,
     private val chinaRepository: ChinaRepository? = null,
+    private val networkOverride: AdventureLogNetwork? = null,
+    private val uploadImageUseCaseOverride: UploadImageUseCase? = null,
+    private val imageBytesProviderOverride: ImageBytesProvider? = null,
 ) : ViewModel() {
     
     private val _uiState = MutableStateFlow(AddEditTransportationUiState())
@@ -71,7 +74,7 @@ class AddEditTransportationViewModel(
     private var isSavingTransportation = false
     private var savedId = transportationId
     private val network: AdventureLogNetwork by lazy {
-        KoinPlatformTools.defaultContext().get().get()
+        networkOverride ?: KoinPlatformTools.defaultContext().get().get()
     }
 
     fun changeFiles(files: List<PendingTransportationFile>) {
@@ -84,10 +87,10 @@ class AddEditTransportationViewModel(
 
     // Kept lazy so existing Koin definitions and lightweight ViewModel tests stay source-compatible.
     private val uploadImageUseCase: UploadImageUseCase by lazy {
-        KoinPlatformTools.defaultContext().get().get()
+        uploadImageUseCaseOverride ?: KoinPlatformTools.defaultContext().get().get()
     }
     private val imageBytesProvider: ImageBytesProvider by lazy {
-        KoinPlatformTools.defaultContext().get().get()
+        imageBytesProviderOverride ?: KoinPlatformTools.defaultContext().get().get()
     }
     
     init {
@@ -232,6 +235,7 @@ class AddEditTransportationViewModel(
                 is Either.Right -> {
                     val savedTransportation = result.value
                     savedId = savedTransportation.id
+                    var extFailed = false
                     val repo = chinaRepository
                     if (repo != null) {
                         val extPayload = formData.toChinaTransportationExtData(_uiState.value.existingChinaExt)
@@ -241,11 +245,7 @@ class AddEditTransportationViewModel(
                             data = extPayload,
                         )) {
                             is Either.Left -> {
-                                _uiState.value = _uiState.value.copy(
-                                    isLoading = false,
-                                    errorMessage = "交通主体已保存，但国内扩展信息保存失败，请重试。"
-                                )
-                                return@launch
+                                extFailed = true
                             }
                             is Either.Right -> {
                                 _uiState.value = _uiState.value.copy(
@@ -254,7 +254,11 @@ class AddEditTransportationViewModel(
                             }
                         }
                     }
-                    uploadMedia(savedTransportation.id, formData.images)
+                    uploadMedia(
+                        transportationId = savedTransportation.id,
+                        images = formData.images,
+                        extFailed = extFailed,
+                    )
                 }
             }
             } finally {
@@ -267,10 +271,15 @@ class AddEditTransportationViewModel(
     }
 
     /** Retry only pending files and photos without recreating the transportation. */
-    private suspend fun uploadMedia(transportationId: String, images: List<ImageFormData>) {
+    private suspend fun uploadMedia(
+        transportationId: String,
+        images: List<ImageFormData>,
+        extFailed: Boolean = false,
+    ) {
         val pendingImages = images.filter {
             it.type == ImageType.LOCAL_FILE && it.serverId == null && it.uri !in uploadedImageUris
         }
+        val hadPendingMedia = pendingImages.isNotEmpty() || _uiState.value.files.isNotEmpty()
         var failedUploads = 0
 
         for (image in pendingImages) {
@@ -312,14 +321,32 @@ class AddEditTransportationViewModel(
             "$failedUploads 张图片".takeIf { failedUploads > 0 },
             "$failedFiles 个附件".takeIf { failedFiles > 0 },
         ).joinToString("、")
-        _uiState.value = if (failed.isEmpty()) {
-            _uiState.value.copy(isLoading = false, isSaved = true, errorMessage = null)
-        } else {
-            _uiState.value.copy(
-                isLoading = false,
-                isSaved = false,
-                errorMessage = "交通已保存，但有 $failed 上传失败。请检查文件和网络后重试。",
-            )
+        _uiState.value = when {
+            !extFailed && failed.isEmpty() -> {
+                _uiState.value.copy(isLoading = false, isSaved = true, errorMessage = null)
+            }
+            extFailed && failed.isEmpty() -> {
+                val savedLabel = if (hadPendingMedia) "交通主体与媒体已保存" else "交通主体已保存"
+                _uiState.value.copy(
+                    isLoading = false,
+                    isSaved = false,
+                    errorMessage = "$savedLabel，但国内扩展信息未同步，请重试。",
+                )
+            }
+            extFailed -> {
+                _uiState.value.copy(
+                    isLoading = false,
+                    isSaved = false,
+                    errorMessage = "交通主体已保存，但国内扩展信息未同步，且有 $failed 上传失败。请检查文件和网络后重试。",
+                )
+            }
+            else -> {
+                _uiState.value.copy(
+                    isLoading = false,
+                    isSaved = false,
+                    errorMessage = "交通已保存，但有 $failed 上传失败。请检查文件和网络后重试。",
+                )
+            }
         }
     }
     

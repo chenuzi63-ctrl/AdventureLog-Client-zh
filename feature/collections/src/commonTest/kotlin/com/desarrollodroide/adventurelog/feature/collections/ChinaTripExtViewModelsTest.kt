@@ -9,20 +9,28 @@ import com.desarrollodroide.adventurelog.core.domain.usecase.GetTransportationUs
 import com.desarrollodroide.adventurelog.core.domain.usecase.SaveLodgingUseCase
 import com.desarrollodroide.adventurelog.core.domain.usecase.SearchLocationsUseCase
 import com.desarrollodroide.adventurelog.core.domain.usecase.UpdateTransportationUseCase
+import com.desarrollodroide.adventurelog.core.domain.usecase.UploadImageUseCase
 import com.desarrollodroide.adventurelog.core.model.ChinaTransportModeOption
 import com.desarrollodroide.adventurelog.core.model.ChinaTripExt
 import com.desarrollodroide.adventurelog.core.model.ChinaTripExtData
 import com.desarrollodroide.adventurelog.core.model.ChinaTripExtKind
 import com.desarrollodroide.adventurelog.core.model.Collection
+import com.desarrollodroide.adventurelog.core.model.ContentImage
 import com.desarrollodroide.adventurelog.core.model.Lodging
 import com.desarrollodroide.adventurelog.core.model.Transportation
+import com.desarrollodroide.adventurelog.core.testing.AdventureLogNetworkStub
 import com.desarrollodroide.adventurelog.core.testing.ChinaRepositoryStub
 import com.desarrollodroide.adventurelog.core.testing.CollectionsRepositoryStub
 import com.desarrollodroide.adventurelog.core.testing.GeocodeRepositoryStub
+import com.desarrollodroide.adventurelog.core.testing.ImagesRepositoryStub
 import com.desarrollodroide.adventurelog.core.testing.TransportationRepositoryStub
 import com.desarrollodroide.adventurelog.feature.collections.ui.screens.addEditTransportation.data.TransportationFormData
 import com.desarrollodroide.adventurelog.feature.collections.viewmodel.AddEditLodgingViewModel
 import com.desarrollodroide.adventurelog.feature.collections.viewmodel.AddEditTransportationViewModel
+import com.desarrollodroide.adventurelog.feature.collections.viewmodel.PendingTransportationFile
+import com.desarrollodroide.adventurelog.feature.ui.data.ImageFormData
+import com.desarrollodroide.adventurelog.feature.ui.data.ImageType
+import com.desarrollodroide.adventurelog.feature.ui.util.ImageBytesProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -55,6 +63,7 @@ class ChinaTripExtViewModelsTest {
     private class FakeChinaExtRepo : ChinaRepositoryStub() {
         val stored = mutableMapOf<Pair<ChinaTripExtKind, String>, ChinaTripExtData>()
         var failGet = false
+        var failPatch = false
         val patchCalls = mutableListOf<Triple<ChinaTripExtKind, String, ChinaTripExtData>>()
 
         override suspend fun getTripExt(
@@ -76,6 +85,7 @@ class ChinaTripExtViewModelsTest {
             data: ChinaTripExtData,
         ): Either<ApiResponse, ChinaTripExt> {
             patchCalls += Triple(kind, id, data)
+            if (failPatch) return Either.Left(ApiResponse.HttpError)
             stored[kind to id] = data
             return Either.Right(ChinaTripExt(id = id, kind = kind, data = data))
         }
@@ -99,6 +109,8 @@ class ChinaTripExtViewModelsTest {
         )
         var lastSavedType: String? = null
         var lastSavedCode: String? = null
+        var createCalls = 0
+        var updateCalls = 0
 
         override suspend fun getTransportation(transportationId: String): Either<String, Transportation> =
             Either.Right(existing.copy(id = transportationId))
@@ -126,6 +138,7 @@ class ChinaTripExtViewModelsTest {
             attachments: List<String>,
             collectionId: String?,
         ): Either<String, Transportation> {
+            createCalls++
             lastSavedType = type
             lastSavedCode = flightNumber
             return Either.Right(existing.copy(id = "tr-created", name = name, type = type, flightNumber = flightNumber))
@@ -155,6 +168,7 @@ class ChinaTripExtViewModelsTest {
             attachments: List<String>,
             collectionId: String?,
         ): Either<String, Transportation> {
+            updateCalls++
             lastSavedType = type
             lastSavedCode = flightNumber
             return Either.Right(existing.copy(id = transportationId, name = name, type = type, flightNumber = flightNumber))
@@ -376,5 +390,175 @@ class ChinaTripExtViewModelsTest {
         val ext = assertIs<ChinaTripExtData.Lodging>(data)
         assertEquals("湖景双床房", ext.roomType)
         assertEquals("0877-8888888", ext.phone)
+    }
+
+    @Test
+    fun `transportation continues uploading images and attachments when trip_ext patch fails`() = runTest(dispatcher) {
+        val transportRepo = FakeTransportRepo()
+        val chinaRepo = FakeChinaExtRepo().apply { failPatch = true }
+        val uploadedImages = mutableListOf<Triple<String, String, String>>()
+        val uploadedAttachments = mutableListOf<Triple<String, String, String>>()
+        val imagesRepo = object : ImagesRepositoryStub() {
+            override suspend fun uploadImage(
+                contentType: String,
+                objectId: String,
+                imageBytes: ByteArray,
+                fileName: String,
+            ): Either<ApiResponse, ContentImage?> {
+                uploadedImages += Triple(contentType, objectId, fileName)
+                return Either.Right(ContentImage(id = "img-1", image = "https://example.test/$fileName", user = "u1"))
+            }
+        }
+        val fakeNetwork = object : AdventureLogNetworkStub() {
+            override suspend fun uploadAttachment(
+                contentType: String,
+                objectId: String,
+                bytes: ByteArray,
+                fileName: String,
+            ) {
+                uploadedAttachments += Triple(contentType, objectId, fileName)
+            }
+        }
+        val fakeBytesProvider = object : ImageBytesProvider {
+            override suspend fun getImageBytes(uri: String): ByteArray? = byteArrayOf(1, 2, 3)
+            override fun getFileName(uri: String): String = "ticket-photo.jpg"
+            override suspend fun downloadImageFromUrl(url: String): ByteArray? = null
+        }
+
+        val vm = AddEditTransportationViewModel(
+            createTransportationUseCase = CreateTransportationUseCase(transportRepo),
+            updateTransportationUseCase = UpdateTransportationUseCase(transportRepo),
+            getTransportationUseCase = GetTransportationUseCase(transportRepo),
+            searchLocationsUseCase = SearchLocationsUseCase(object : GeocodeRepositoryStub() {}),
+            getCollectionDetailUseCase = GetCollectionDetailUseCase(FakeCollectionsForExt()),
+            collectionId = "c1",
+            chinaRepository = chinaRepo,
+            networkOverride = fakeNetwork,
+            uploadImageUseCaseOverride = UploadImageUseCase(imagesRepo),
+            imageBytesProviderOverride = fakeBytesProvider,
+        )
+        advanceUntilIdle()
+
+        vm.changeFiles(
+            listOf(
+                PendingTransportationFile(
+                    uri = "content://doc/boarding.pdf",
+                    name = "boarding.pdf",
+                    read = { byteArrayOf(9, 8, 7) },
+                )
+            )
+        )
+        val form = TransportationFormData(
+            name = "北京南 → 上海虹桥",
+            type = "train",
+            flightNumber = "G79",
+            images = listOf(ImageFormData(uri = "content://img/ticket.jpg", type = ImageType.LOCAL_FILE)),
+        ).withChinaMode(ChinaTransportModeOption.HIGH_SPEED_RAIL)
+
+        vm.saveTransportation(form)
+        advanceUntilIdle()
+
+        assertEquals(1, transportRepo.createCalls)
+        assertEquals(0, transportRepo.updateCalls)
+        assertEquals(1, chinaRepo.patchCalls.size)
+        assertEquals(listOf(Triple("transportation", "tr-created", "ticket-photo.jpg")), uploadedImages)
+        assertEquals(listOf(Triple("transportation", "tr-created", "boarding.pdf")), uploadedAttachments)
+        assertTrue(vm.uiState.value.files.isEmpty())
+        assertFalse(vm.uiState.value.isLoading)
+        assertFalse(vm.uiState.value.isSaved)
+        assertEquals(
+            "交通主体与媒体已保存，但国内扩展信息未同步，请重试。",
+            vm.uiState.value.errorMessage,
+        )
+
+        // Retry after server recovers: updates existing savedId without re-creating or re-uploading media.
+        chinaRepo.failPatch = false
+        vm.saveTransportation(form)
+        advanceUntilIdle()
+
+        assertEquals(1, transportRepo.createCalls)
+        assertEquals(1, transportRepo.updateCalls)
+        assertEquals(1, uploadedImages.size)
+        assertEquals(1, uploadedAttachments.size)
+        assertTrue(vm.uiState.value.isSaved)
+        assertNull(vm.uiState.value.errorMessage)
+    }
+
+    @Test
+    fun `transportation merges ext and media failure messages when both fail`() = runTest(dispatcher) {
+        val transportRepo = FakeTransportRepo()
+        val chinaRepo = FakeChinaExtRepo().apply { failPatch = true }
+        var imageUploadAttempts = 0
+        var attachmentUploadAttempts = 0
+        val imagesRepo = object : ImagesRepositoryStub() {
+            override suspend fun uploadImage(
+                contentType: String,
+                objectId: String,
+                imageBytes: ByteArray,
+                fileName: String,
+            ): Either<ApiResponse, ContentImage?> {
+                imageUploadAttempts++
+                return Either.Left(ApiResponse.IOException)
+            }
+        }
+        val fakeNetwork = object : AdventureLogNetworkStub() {
+            override suspend fun uploadAttachment(
+                contentType: String,
+                objectId: String,
+                bytes: ByteArray,
+                fileName: String,
+            ) {
+                attachmentUploadAttempts++
+                throw RuntimeException("network timeout")
+            }
+        }
+        val fakeBytesProvider = object : ImageBytesProvider {
+            override suspend fun getImageBytes(uri: String): ByteArray? = byteArrayOf(1, 2, 3)
+            override fun getFileName(uri: String): String = "ticket-photo.jpg"
+            override suspend fun downloadImageFromUrl(url: String): ByteArray? = null
+        }
+
+        val vm = AddEditTransportationViewModel(
+            createTransportationUseCase = CreateTransportationUseCase(transportRepo),
+            updateTransportationUseCase = UpdateTransportationUseCase(transportRepo),
+            getTransportationUseCase = GetTransportationUseCase(transportRepo),
+            searchLocationsUseCase = SearchLocationsUseCase(object : GeocodeRepositoryStub() {}),
+            getCollectionDetailUseCase = GetCollectionDetailUseCase(FakeCollectionsForExt()),
+            collectionId = "c1",
+            chinaRepository = chinaRepo,
+            networkOverride = fakeNetwork,
+            uploadImageUseCaseOverride = UploadImageUseCase(imagesRepo),
+            imageBytesProviderOverride = fakeBytesProvider,
+        )
+        advanceUntilIdle()
+
+        vm.changeFiles(
+            listOf(
+                PendingTransportationFile(
+                    uri = "content://doc/boarding.pdf",
+                    name = "boarding.pdf",
+                    read = { byteArrayOf(9, 8, 7) },
+                )
+            )
+        )
+        val form = TransportationFormData(
+            name = "北京南 → 上海虹桥",
+            type = "train",
+            flightNumber = "G79",
+            images = listOf(ImageFormData(uri = "content://img/ticket.jpg", type = ImageType.LOCAL_FILE)),
+        ).withChinaMode(ChinaTransportModeOption.HIGH_SPEED_RAIL)
+
+        vm.saveTransportation(form)
+        advanceUntilIdle()
+
+        assertEquals(1, imageUploadAttempts)
+        assertEquals(1, attachmentUploadAttempts)
+        assertEquals(1, vm.uiState.value.files.size)
+        assertFalse(vm.uiState.value.isLoading)
+        assertFalse(vm.uiState.value.isSaved)
+        assertEquals(
+            "交通主体已保存，但国内扩展信息未同步，且有 1 张图片、1 个附件 上传失败。请检查文件和网络后重试。",
+            vm.uiState.value.errorMessage,
+        )
     }
 }

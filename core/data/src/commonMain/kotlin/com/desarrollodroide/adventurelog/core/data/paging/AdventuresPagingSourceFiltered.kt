@@ -7,6 +7,7 @@ import app.cash.paging.PagingState
 import co.touchlab.kermit.Logger
 import com.desarrollodroide.adventurelog.core.model.Location
 import com.desarrollodroide.adventurelog.core.network.datasource.AdventureLogNetwork
+import com.desarrollodroide.adventurelog.core.network.datasource.FilteredLocationsPage
 import com.desarrollodroide.adventurelog.core.network.ktor.HttpException
 import com.desarrollodroide.adventurelog.core.network.model.response.toDomainModel
 
@@ -90,7 +91,7 @@ class AdventuresPagingSourceFiltered(
     private suspend fun loadMatching(firstPage: Int): LoadResult<Int, Location> {
         var page = firstPage
         while (true) {
-            val batch = try {
+            val resultPage = try {
                 networkDataSource.getAdventuresFiltered(
                     page = page,
                     pageSize = requestSize,
@@ -103,13 +104,25 @@ class AdventuresPagingSourceFiltered(
                 )
             } catch (e: HttpException) {
                 // 0.14 answers a page past the end with 404 "Invalid page.".
-                if (page > 1 && e.code == 404) emptyList() else throw e
+                if (page > 1 && e.code == 404) {
+                    FilteredLocationsPage(items = emptyList(), rawHitCount = 0, hasMore = false)
+                } else {
+                    throw e
+                }
             }
-            // Whether the list goes on is the server's page, not what is left of it.
-            val last = batch.size < requestSize
+            val batch = resultPage.items
+            // Whether the list goes on is the server's original page metadata (raw hit count / hasMore),
+            // not what survived detail hydration or client-side filtering.
+            val last = when (val hasMore = resultPage.hasMore) {
+                null -> resultPage.rawHitCount < requestSize
+                else -> !hasMore
+            }
             val kept = batch.map { it.toDomainModel() }.filter(::wanted)
             onLocationsLoaded(kept)
-            logger.d { "Kept ${kept.size} of ${batch.size} filtered places from page $page" }
+            logger.d {
+                "Kept ${kept.size} of ${batch.size} filtered places from page $page " +
+                    "(rawHits=${resultPage.rawHitCount}, hasMore=${resultPage.hasMore})"
+            }
             if (kept.isNotEmpty() || last) {
                 return LoadResult.Page(
                     data = kept,

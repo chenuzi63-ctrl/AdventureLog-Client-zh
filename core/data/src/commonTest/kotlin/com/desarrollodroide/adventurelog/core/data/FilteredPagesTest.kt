@@ -6,6 +6,7 @@ import app.cash.paging.PagingState
 import app.cash.paging.PagingSourceLoadResultPage
 import com.desarrollodroide.adventurelog.core.data.paging.AdventuresPagingSourceFiltered
 import com.desarrollodroide.adventurelog.core.model.Location
+import com.desarrollodroide.adventurelog.core.network.datasource.FilteredLocationsPage
 import com.desarrollodroide.adventurelog.core.network.ktor.HttpException
 import com.desarrollodroide.adventurelog.core.network.model.response.CategoryDTO
 import com.desarrollodroide.adventurelog.core.network.model.response.LocationDTO
@@ -32,6 +33,8 @@ class FilteredPagesTest {
         private val tagged: Map<Int, List<String>> = emptyMap(),
         private val visited: Set<Int> = emptySet(),
         private val hiking: Set<Int> = emptySet(),
+        private val failedDetails: Set<Int> = emptySet(),
+        private val reportHasMore: Boolean = false,
     ) : AdventureLogNetworkStub() {
         val pagesAsked = mutableListOf<Int>()
         val sizesAsked = mutableListOf<Int>()
@@ -39,7 +42,7 @@ class FilteredPagesTest {
         override suspend fun getAdventuresFiltered(
             page: Int, pageSize: Int, categoryIds: List<String>?, sortBy: String?, sortOrder: String?,
             isVisited: Boolean?, searchQuery: String?, includeCollections: Boolean,
-        ): List<LocationDTO> {
+        ): FilteredLocationsPage {
             pagesAsked += page
             sizesAsked += pageSize
             val size = minOf(pageSize, 1000)
@@ -47,7 +50,13 @@ class FilteredPagesTest {
             // A search answers every hit whatever the filters, as /api/search/ does.
             val matching = (0 until total).filter { searchQuery != null || isVisited == null || (it in visited) == isVisited }
             if (page > 1 && from >= matching.size) throw HttpException(404, "Invalid page.")
-            return matching.drop(from).take(size).map(::place)
+            val slice = matching.drop(from).take(size)
+            val items = slice.filterNot { it in failedDetails }.map(::place)
+            return FilteredLocationsPage(
+                items = items,
+                rawHitCount = slice.size,
+                hasMore = if (reportHasMore) from + slice.size < matching.size else null,
+            )
         }
 
         private fun place(i: Int) = LocationDTO(
@@ -168,6 +177,44 @@ class FilteredPagesTest {
         assertNull(first.prevKey)
         assertNull(source.getRefreshKey(state))
         assertNull(source.page(key = first.nextKey).prevKey)
+    }
+
+    @Test
+    fun searchContinuesWhenSomeDetailsFailToHydrate() = runTest {
+        val server = Server(total = 16, failedDetails = setOf(2, 7))
+        val paging = source(server, search = "place")
+
+        val first = paging.page()
+        assertEquals(13, first.data.size)
+        assertEquals(2, first.nextKey)
+
+        val second = paging.page(key = first.nextKey)
+        assertEquals(listOf("p15"), second.data.map { it.id })
+        assertNull(second.nextKey)
+    }
+
+    @Test
+    fun searchHonorsServerHasMoreWhenDetailsPartiallyFail() = runTest {
+        val withMore = Server(total = 16, failedDetails = setOf(0), reportHasMore = true)
+        val first = source(withMore, search = "place").page()
+        assertEquals(14, first.data.size)
+        assertEquals(2, first.nextKey)
+
+        val exactBoundary = Server(total = 15, failedDetails = setOf(0), reportHasMore = true)
+        val onlyPage = source(exactBoundary, search = "place").page()
+        assertEquals(14, onlyPage.data.size)
+        assertNull(onlyPage.nextKey)
+        assertEquals(listOf(1), exactBoundary.pagesAsked)
+    }
+
+    @Test
+    fun searchAdvancesPastPageWhenAllDetailsFailToHydrate() = runTest {
+        val server = Server(total = 16, failedDetails = (0 until 15).toSet(), reportHasMore = true)
+        val first = source(server, search = "place").page()
+
+        assertEquals(listOf("p15"), first.data.map { it.id })
+        assertNull(first.nextKey)
+        assertEquals(listOf(1, 2), server.pagesAsked)
     }
 }
 
