@@ -3,6 +3,7 @@ package com.desarrollodroide.adventurelog.core.network.api
 import com.desarrollodroide.adventurelog.core.network.model.response.LocationDTO
 import com.desarrollodroide.adventurelog.core.model.Category
 import com.desarrollodroide.adventurelog.core.model.VisitFormData
+import com.desarrollodroide.adventurelog.core.network.datasource.FilteredLocationsPage
 import com.desarrollodroide.adventurelog.core.network.model.response.SearchResultsDTO
 
 interface AdventureApi {
@@ -26,7 +27,7 @@ interface AdventureApi {
         isVisited: Boolean? = null,
         searchQuery: String? = null,
         includeCollections: Boolean = false
-    ): List<LocationDTO>
+    ): FilteredLocationsPage
 
     /**
      * Get location details by ID

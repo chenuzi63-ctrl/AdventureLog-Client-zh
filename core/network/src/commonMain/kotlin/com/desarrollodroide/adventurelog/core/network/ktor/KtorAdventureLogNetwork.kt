@@ -46,6 +46,7 @@ import com.desarrollodroide.adventurelog.core.model.Category
 import com.desarrollodroide.adventurelog.core.model.Transportation
 import com.desarrollodroide.adventurelog.core.model.VisitFormData
 import com.desarrollodroide.adventurelog.core.network.datasource.AdventureLogNetwork
+import com.desarrollodroide.adventurelog.core.network.datasource.FilteredLocationsPage
 import com.desarrollodroide.adventurelog.core.network.api.AdventureApi
 import com.desarrollodroide.adventurelog.core.network.api.CollectionApi
 import com.desarrollodroide.adventurelog.core.network.ktor.api.KtorAdventureApi
@@ -478,7 +479,7 @@ class KtorAdventureLogNetwork(
         isVisited: Boolean?,
         searchQuery: String?,
         includeCollections: Boolean
-    ): List<LocationDTO> {
+    ): FilteredLocationsPage {
         ensureInitialized()
         return adventureDataSource.getLocationsFiltered(
             page = page,

@@ -53,7 +53,7 @@ abstract class AdventureLogNetworkStub : AdventureLogNetwork {
         isVisited: Boolean?,
         searchQuery: String?,
         includeCollections: Boolean
-    ): List<LocationDTO> = unused()
+    ): FilteredLocationsPage = unused()
     override suspend fun getAdventureDetail(objectId: String): LocationDTO = unused()
     override suspend fun getCollections(page: Int, pageSize: Int): List<UltraSlimCollectionDTO> = unused()
     override suspend fun getAllCollections(): List<UltraSlimCollectionDTO> = unused()
