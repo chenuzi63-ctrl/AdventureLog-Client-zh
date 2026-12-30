@@ -1,5 +1,6 @@
 package com.desarrollodroide.adventurelog.core.domain.repository
 
+import com.desarrollodroide.adventurelog.core.model.ItineraryPosition
 import app.cash.paging.PagingData
 import com.desarrollodroide.adventurelog.core.common.ApiResponse
 import com.desarrollodroide.adventurelog.core.common.Either
@@ -133,6 +134,13 @@ interface CollectionsRepository {
 
     /** Take an entry off its day. The item itself stays in the collection. */
     suspend fun deleteItineraryEntry(collectionId: String, entryId: String): Either<ApiResponse, Unit>
+
+    val supportsItineraryReorder: Boolean
+
+    suspend fun reorderItineraryEntries(
+        collectionId: String,
+        items: List<ItineraryPosition>,
+    ): Either<ApiResponse, Unit>
 
     suspend fun refreshCollections(): Either<ApiResponse, List<UltraSlimCollection>>
 

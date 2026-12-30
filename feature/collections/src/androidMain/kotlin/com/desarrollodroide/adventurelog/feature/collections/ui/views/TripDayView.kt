@@ -108,6 +108,7 @@ class TripDayActions(
     val onRemoveEntry: (String) -> Unit,
     val onAdd: () -> Unit,
     val onFindNearby: () -> Unit,
+    val reorder: DayReorderActions? = null,
 )
 
 @Composable
@@ -202,33 +203,22 @@ fun TripDay(
     actions: TripDayActions,
     chinaExts: CollectionChinaExtMap = CollectionChinaExtMap(),
     modifier: Modifier = Modifier,
+    isWorking: Boolean = false,
 ) {
-    val rows = remember(day, collection) { dayRows(day, collection) }
-    val colors = MiuixTheme.colorScheme
+    val reorder = actions.reorder?.takeIf { day.placements.size >= 2 }
     Column(modifier = modifier.fillMaxWidth()) {
-        Column(
-            modifier = Modifier.padding(start = 2.dp, bottom = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(start = 2.dp, bottom = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                text = day.name.ifBlank {
-                    "${TripDates.month(day.date, short = false)}${day.date.dayOfMonth}日 ${TripDates.weekday(day.date, short = false)}"
-                },
-                style = AdventureType.display(26.sp).copy(lineHeight = 32.sp),
-                color = colors.onSurface,
-                modifier = Modifier.semantics { heading() },
-            )
-            Text(
-                text = if (day.name.isBlank()) {
-                    "第 ${day.dayNumber} 天"
-                } else {
-                    "第 ${day.dayNumber} 天 · ${TripDates.month(day.date, short = true)}${day.date.dayOfMonth}日 ${TripDates.weekday(day.date, short = false)}"
-                },
-                style = MiuixTheme.textStyles.body2,
-                fontWeight = FontWeight.Medium,
-                color = colors.onSurfaceVariantSummary,
-            )
+            DayHeading(day, Modifier.weight(1f))
+            if (reorder != null) DayReorderButtons(day, reorder, isWorking)
         }
+        if (reorder?.draft != null) {
+            CompactDayRows(day, reorder.draft, reorder.onChange, isWorking)
+            return@Column
+        }
+        val rows = remember(day, collection) { dayRows(day, collection) }
         val lastOnLine = rows.indexOfLast { it !is DayRow.Empty }
         rows.forEachIndexed { index, row ->
             DayRowView(
@@ -239,6 +229,34 @@ fun TripDay(
                 chinaExts = chinaExts,
             )
         }
+    }
+}
+
+@Composable
+private fun DayHeading(day: ItineraryDay, modifier: Modifier) {
+    val colors = MiuixTheme.colorScheme
+    Column(
+        modifier = modifier,
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        Text(
+            text = day.name.ifBlank {
+                "${TripDates.month(day.date, short = false)}${day.date.dayOfMonth}日 ${TripDates.weekday(day.date, short = false)}"
+            },
+            style = AdventureType.display(26.sp).copy(lineHeight = 32.sp),
+            color = colors.onSurface,
+            modifier = Modifier.semantics { heading() },
+        )
+        Text(
+            text = if (day.name.isBlank()) {
+                "第 ${day.dayNumber} 天"
+            } else {
+                "第 ${day.dayNumber} 天 · ${TripDates.month(day.date, short = true)}${day.date.dayOfMonth}日 ${TripDates.weekday(day.date, short = false)}"
+            },
+            style = MiuixTheme.textStyles.body2,
+            fontWeight = FontWeight.Medium,
+            color = colors.onSurfaceVariantSummary,
+        )
     }
 }
 

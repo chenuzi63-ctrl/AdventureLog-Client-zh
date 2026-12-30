@@ -1,5 +1,9 @@
 package com.desarrollodroide.adventurelog.core.network.ktor
 
+import com.desarrollodroide.adventurelog.core.network.model.response.toDomainModel
+import com.desarrollodroide.adventurelog.core.network.model.request.ReorderItineraryItemRequest
+import com.desarrollodroide.adventurelog.core.network.ktor.api.KtorItineraryApi
+import kotlin.test.assertFailsWith
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -97,6 +101,74 @@ class Network014Test {
         val request = h.requests.single().first
         assertEquals(HttpMethod.Delete, request.method)
         assertEquals("/api/collections/c1/invites/u1/", request.url.encodedPath)
+    }
+
+    @Test
+    fun collectionDetailDistinguishesEditorsFromViewers() = runBlocking {
+        val h = Harness { """{"id":"c1","name":"Trip","audience":{"can_edit":false}}""" }
+        assertEquals(false, h.network.getCollectionDetail("c1").toDomainModel().canEdit)
+        val editor = Harness { """{"id":"c2","name":"Trip","audience":{"can_edit":true}}""" }
+        assertEquals(true, editor.network.getCollectionDetail("c2").toDomainModel().canEdit)
+    }
+
+    @Test
+    fun reorderPostsAllPlacementsWithOnlyTheirOriginalDayKey() = runBlocking {
+        val h = Harness { """{"items":[]}""" }
+        h.network.reorderItineraryEntries(
+            "c1",
+            listOf(
+                ReorderItineraryItemRequest("stay-entry", 0, dayIndex = 1, isGlobal = false),
+                ReorderItineraryItemRequest("stop-entry", 1, dayIndex = 1, isGlobal = false),
+            ),
+        )
+        val (request, body) = h.requests.single()
+        assertTrue(h.network.supportsItineraryReorder)
+        assertEquals(HttpMethod.Post, request.method)
+        assertEquals("/api/collections/c1/itinerary/reorder/", request.url.encodedPath)
+        assertEquals("true", request.headers["X-Is-Mobile"])
+        assertEquals("application/json", request.body.contentType?.let { "${it.contentType}/${it.contentSubtype}" })
+        assertEquals(
+            defaultJson.parseToJsonElement(
+                """{"items":[
+                    {"id":"stay-entry","day_index":1,"order":0,"is_global":false},
+                    {"id":"stop-entry","day_index":1,"order":1,"is_global":false}
+                ]}""",
+            ),
+            defaultJson.parseToJsonElement(body),
+        )
+
+        h.network.reorderItineraryEntries(
+            "c1",
+            listOf(ReorderItineraryItemRequest("entry", 0, date = "2026-12-20", isGlobal = false)),
+        )
+        assertEquals(
+            defaultJson.parseToJsonElement(
+                """{"items":[{"id":"entry","date":"2026-12-20","order":0,"is_global":false}]}""",
+            ),
+            defaultJson.parseToJsonElement(h.requests.last().second),
+        )
+    }
+
+    @Test
+    fun reorderRejectsLegacyLocallyAndPreservesConflictStatus() = runBlocking {
+        var calls = 0
+        val client = HttpClient(MockEngine {
+            calls++
+            respond("""{"code":"order_conflict"}""", HttpStatusCode.Conflict)
+        }) {
+            install(ContentNegotiation) { json(defaultJson) }
+        }
+        val items = listOf(ReorderItineraryItemRequest("e", 0, dayIndex = 2, isGlobal = false))
+        fun api(version: ServerApi) = KtorItineraryApi(client, { SessionInfo("https://qa.test", null) }, { version })
+        assertEquals(501, assertFailsWith<HttpException> {
+            api(ServerApi.Legacy).reorderItineraryEntries("c1", items)
+        }.code)
+        assertEquals(0, calls)
+        assertEquals(409, assertFailsWith<HttpException> {
+            api(ServerApi.V014).reorderItineraryEntries("c1", items)
+        }.code)
+        assertEquals(1, calls)
+        client.close()
     }
 
     @Test

@@ -29,7 +29,9 @@ data class ItineraryDay(
     val totalDays: Int,
     val name: String,
     val description: String,
-    val items: List<ItineraryItem>
+    val items: List<ItineraryItem>,
+    /** Keep every placement for a full-day write, even when its linked object is missing. */
+    val placements: List<ItineraryEntry> = emptyList(),
 ) {
     /** What to call this day: its own name where it has one, its number where it has not. */
     val label: String get() = name.ifBlank { "Day $dayNumber" }
@@ -79,18 +81,20 @@ fun Collection.itinerary(): CollectionItinerary {
     // either way, both servers lay out the same.
     fun onDay(index: Int?): String? = if (index != null && start != null) LocalDate.fromEpochDays(start.toEpochDays() + index - 1).toString() else null
     val names = itineraryDays.associateBy { it.date.takeIf(String::isNotBlank)?.take(10) ?: onDay(it.index) }
-    val byDate = itinerary.filter { !it.isGlobal }.groupBy { it.date?.take(10) ?: onDay(it.dayIndex) }
+    val byDate = itinerary.filter { !it.isGlobal }.groupBy { onDay(it.dayIndex) ?: it.date?.take(10) }
 
     val days = dates.mapIndexed { index, date ->
         val key = date.toString()
         val note = names[key]
+        val placements = byDate[key].orEmpty().sortedBy { it.order }
         ItineraryDay(
             date = date,
             dayNumber = index + 1,
             totalDays = dates.size,
             name = note?.name.orEmpty(),
             description = note?.description.orEmpty(),
-            items = (byDate[key] ?: emptyList()).toItems(this)
+            items = placements.mapNotNull { it.resolve(this) },
+            placements = placements,
         )
     }
 
@@ -166,4 +170,9 @@ private fun daysFrom(from: LocalDate, to: LocalDate): List<LocalDate> {
         day = LocalDate.fromEpochDays(day.toEpochDays() + 1)
     }
     return days
+}
+
+internal fun <T> List<T>.moveItineraryItem(from: Int, to: Int): List<T> {
+    if (from == to) return this
+    return toMutableList().apply { add(to, removeAt(from)) }
 }

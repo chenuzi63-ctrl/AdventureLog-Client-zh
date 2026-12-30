@@ -1,5 +1,6 @@
 package com.desarrollodroide.adventurelog.feature.collections.ui.screens
 
+import com.desarrollodroide.adventurelog.feature.collections.ui.views.DayReorderActions
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -241,6 +242,20 @@ fun CollectionDetailScreen(
     }
     val snackbarHostState = remember { SnackbarHostState() }
     val currentUserId = rememberCurrentUserId()
+    val canReorder = !isOfflineFallback && viewModel.supportsItineraryReorder &&
+        uiState.collection?.let { trip ->
+            trip.canEdit ?: (!currentUserId.isNullOrBlank() && currentUserId == trip.userId)
+        } == true
+    var draft by remember(collectionId, selectedView, itineraryDay, itinerary, canReorder) {
+        mutableStateOf<List<String>?>(null)
+    }
+    val reorder = if (canReorder) {
+        DayReorderActions(
+            draft = draft,
+            onChange = { draft = it },
+            onDone = { ids -> viewModel.reorderDayItinerary(itineraryDay, ids) { draft = null } },
+        )
+    } else null
 
     LaunchedEffect(collectionId) {
         viewModel.loadCollection(collectionId)
@@ -340,6 +355,7 @@ fun CollectionDetailScreen(
                                 selectedView = selectedView,
                                 onViewSelected = viewModel::onViewSelected,
                                 itineraryWorking = itineraryWorking,
+                                reorder = reorder,
                                 onAutoGenerateItinerary = viewModel::autoGenerateItinerary,
                                 onAddToItineraryDay = viewModel::openItineraryPicker,
                                 onRemoveFromItinerary = viewModel::removeFromItinerary,
@@ -445,7 +461,9 @@ fun CollectionDetailScreen(
                     )
                 }
 
-                if (uiState.collection?.id == collectionId && selectedView == CollectionView.ITINERARY && itinerary?.days?.isNotEmpty() == true) {
+                if (uiState.collection?.id == collectionId && selectedView == CollectionView.ITINERARY &&
+                    draft == null && itinerary?.days?.isNotEmpty() == true
+                ) {
                     AddToCollectionMenu(
                         onAddPlace = guardOfflineWrite(onAddPlace),
                         onAddTransportation = guardOfflineWrite(onAddTransportation),
@@ -543,6 +561,7 @@ fun CollectionDetailContent(
     selectedView: CollectionView = CollectionView.ITEMS,
     onViewSelected: (CollectionView) -> Unit = {},
     itineraryWorking: Boolean = false,
+    reorder: DayReorderActions? = null,
     onAutoGenerateItinerary: () -> Unit = {},
     onAddToItineraryDay: (String?, String) -> Unit = { _, _ -> },
     onRemoveFromItinerary: (String) -> Unit = {},
@@ -708,7 +727,7 @@ fun CollectionDetailContent(
                 CollectionView.ITINERARY -> item {
                     CollectionItineraryView(
                         collection = collection,
-                        itinerary = collection.itinerary(),
+                        itinerary = remember(collection) { collection.itinerary() },
                         selection = itineraryDay,
                         onSelect = onItineraryDay,
                         isWorking = itineraryWorking,
@@ -723,6 +742,7 @@ fun CollectionDetailContent(
                             onEditNote = onEditNote,
                             onEditList = onEditChecklist,
                             onRemoveEntry = onRemoveFromItinerary,
+                            reorder = reorder,
                             onAdd = onAddToThisDay,
                             onFindNearby = { onViewSelected(CollectionView.RECOMMENDATIONS) },
                         ),

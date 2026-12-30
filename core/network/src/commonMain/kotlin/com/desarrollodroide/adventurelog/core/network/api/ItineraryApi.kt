@@ -1,5 +1,6 @@
 package com.desarrollodroide.adventurelog.core.network.api
 
+import com.desarrollodroide.adventurelog.core.network.model.request.ReorderItineraryItemRequest
 import com.desarrollodroide.adventurelog.core.model.ItineraryEntry
 import com.desarrollodroide.adventurelog.core.model.ItineraryItemKind
 
@@ -24,4 +25,9 @@ interface ItineraryApi {
 
     /** Takes an entry off its day. The item itself is untouched - only the placing is removed. */
     suspend fun deleteItineraryEntry(collectionId: String, entryId: String)
+
+    suspend fun reorderItineraryEntries(
+        collectionId: String,
+        items: List<ReorderItineraryItemRequest>,
+    )
 }

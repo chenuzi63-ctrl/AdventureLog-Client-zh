@@ -1,5 +1,6 @@
 package com.desarrollodroide.adventurelog.core.domain.usecase
 
+import com.desarrollodroide.adventurelog.core.model.ItineraryPosition
 import com.desarrollodroide.adventurelog.core.common.ApiResponse
 import com.desarrollodroide.adventurelog.core.common.Either
 import com.desarrollodroide.adventurelog.core.domain.repository.CollectionsRepository
@@ -55,7 +56,18 @@ class DeleteItineraryEntryUseCase(
         }
 }
 
-private fun ApiResponse.itineraryMessage(): String = when (this) {
+class ReorderItineraryEntriesUseCase(
+    private val collectionsRepository: CollectionsRepository,
+) {
+    val isSupported: Boolean get() = collectionsRepository.supportsItineraryReorder
+
+    suspend operator fun invoke(
+        collectionId: String,
+        items: List<ItineraryPosition>,
+    ): Either<ApiResponse, Unit> = collectionsRepository.reorderItineraryEntries(collectionId, items)
+}
+
+fun ApiResponse.itineraryMessage(): String = when (this) {
     is ApiResponse.IOException -> CANT_REACH_SERVER
     is ApiResponse.HttpError -> saveFailureMessage()
     is ApiResponse.Forbidden -> "你没有权限执行此操作。"

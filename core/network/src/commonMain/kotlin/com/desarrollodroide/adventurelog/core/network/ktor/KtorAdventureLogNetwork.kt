@@ -1,5 +1,6 @@
 package com.desarrollodroide.adventurelog.core.network.ktor
 
+import com.desarrollodroide.adventurelog.core.network.model.request.ReorderItineraryItemRequest
 import co.touchlab.kermit.Logger
 import com.desarrollodroide.adventurelog.core.network.api.VisitApi
 import com.desarrollodroide.adventurelog.core.network.ktor.api.KtorVisitApi
@@ -979,6 +980,16 @@ class KtorAdventureLogNetwork(
     override suspend fun deleteItineraryEntry(collectionId: String, entryId: String) {
         ensureInitialized()
         itineraryDataSource.deleteItineraryEntry(collectionId, entryId)
+    }
+
+    override val supportsItineraryReorder: Boolean get() = serverProfile?.api == ServerApi.V014
+
+    override suspend fun reorderItineraryEntries(
+        collectionId: String,
+        items: List<ReorderItineraryItemRequest>,
+    ) {
+        ensureInitialized()
+        itineraryDataSource.reorderItineraryEntries(collectionId, items)
     }
 
     override suspend fun getRecommendations(

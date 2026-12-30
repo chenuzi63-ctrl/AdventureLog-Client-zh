@@ -1,5 +1,7 @@
 package com.desarrollodroide.adventurelog.core.network.ktor.api
 
+import com.desarrollodroide.adventurelog.core.network.model.request.ReorderItineraryRequest
+import com.desarrollodroide.adventurelog.core.network.model.request.ReorderItineraryItemRequest
 import co.touchlab.kermit.Logger
 import com.desarrollodroide.adventurelog.core.model.ItineraryEntry
 import com.desarrollodroide.adventurelog.core.model.ItineraryItemKind
@@ -119,6 +121,26 @@ internal class KtorItineraryApi(
                 response.status.value,
                 "Failed to take it off the day: ${response.status}"
             )
+        }
+    }
+
+    override suspend fun reorderItineraryEntries(
+        collectionId: String,
+        items: List<ReorderItineraryItemRequest>,
+    ) {
+        val session = sessionProvider()
+        val url = when (serverApi()) {
+            ServerApi.Legacy -> throw HttpException(501, "当前服务器不支持日程排序")
+            ServerApi.V014 -> "${session.baseUrl}/api/collections/$collectionId/itinerary/reorder/"
+        }
+        val response = httpClient.post(url) {
+            contentType(ContentType.Application.Json)
+            headers { commonHeaders(session.sessionToken) }
+            setBody(ReorderItineraryRequest(items))
+        }
+        // The response echoes request order. The refreshed collection owns the displayed order.
+        if (!response.status.isSuccess()) {
+            throw HttpException(response.status.value, "Failed to reorder itinerary: ${response.status}")
         }
     }
 }

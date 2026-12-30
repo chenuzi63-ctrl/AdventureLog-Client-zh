@@ -62,3 +62,11 @@ data class ItineraryDayNote(
     /** The day's place in the trip, 1-based, on 0.14; null on 0.13, where [date] says the day. */
     val index: Int? = null
 )
+
+/** An existing placement, addressed by its entry id and its original day key. */
+data class ItineraryPosition(
+    val entryId: String,
+    val order: Int,
+    val dayIndex: Int?,
+    val date: String?,
+)

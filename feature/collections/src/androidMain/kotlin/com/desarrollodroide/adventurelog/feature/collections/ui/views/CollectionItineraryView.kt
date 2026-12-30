@@ -82,7 +82,13 @@ fun CollectionItineraryView(
 
         val day = itinerary.days.firstOrNull { it.dayNumber == selection }
         if (day != null) {
-            TripDay(day = day, collection = collection, actions = actions, chinaExts = chinaExts)
+            TripDay(
+                day = day,
+                collection = collection,
+                actions = actions,
+                chinaExts = chinaExts,
+                isWorking = isWorking,
+            )
             return@Column
         }
 

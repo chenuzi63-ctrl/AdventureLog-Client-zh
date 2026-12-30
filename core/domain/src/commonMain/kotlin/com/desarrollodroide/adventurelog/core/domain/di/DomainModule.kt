@@ -54,6 +54,7 @@ import com.desarrollodroide.adventurelog.core.domain.usecase.AddItineraryEntryUs
 import com.desarrollodroide.adventurelog.core.domain.usecase.GetRecommendationsUseCase
 import com.desarrollodroide.adventurelog.core.domain.usecase.AutoGenerateItineraryUseCase
 import com.desarrollodroide.adventurelog.core.domain.usecase.DeleteItineraryEntryUseCase
+import com.desarrollodroide.adventurelog.core.domain.usecase.ReorderItineraryEntriesUseCase
 import com.desarrollodroide.adventurelog.core.domain.usecase.DeleteLodgingUseCase
 import com.desarrollodroide.adventurelog.core.domain.usecase.SaveChecklistUseCase
 import com.desarrollodroide.adventurelog.core.domain.usecase.SaveLodgingUseCase
@@ -129,6 +130,7 @@ val domainModule = module {
     factoryOf(::AutoGenerateItineraryUseCase)
     factoryOf(::AddItineraryEntryUseCase)
     factoryOf(::DeleteItineraryEntryUseCase)
+    factoryOf(::ReorderItineraryEntriesUseCase)
     factoryOf(::GetRecommendationsUseCase)
     factoryOf(::DeleteChecklistUseCase)
     factoryOf(::DeleteNoteUseCase)
