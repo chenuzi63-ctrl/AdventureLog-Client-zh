@@ -1,5 +1,6 @@
 package com.desarrollodroide.adventurelog.core.network.datasource
 
+import com.desarrollodroide.adventurelog.core.network.model.request.ReorderItineraryItemRequest
 import com.desarrollodroide.adventurelog.core.model.Category
 import com.desarrollodroide.adventurelog.core.model.Transportation
 import com.desarrollodroide.adventurelog.core.model.VisitFormData
@@ -517,6 +518,13 @@ interface AdventureLogNetwork {
 
     /** Take an entry off its day, leaving the item itself alone. */
     suspend fun deleteItineraryEntry(collectionId: String, entryId: String)
+
+    val supportsItineraryReorder: Boolean
+
+    suspend fun reorderItineraryEntries(
+        collectionId: String,
+        items: List<ReorderItineraryItemRequest>,
+    )
 
     /**
      * Places near a point that are not in the account yet. Either the coordinates or [place] must

@@ -1,5 +1,7 @@
 package com.desarrollodroide.adventurelog.core.data
 
+import com.desarrollodroide.adventurelog.core.network.model.request.ReorderItineraryItemRequest
+import com.desarrollodroide.adventurelog.core.model.ItineraryPosition
 import com.desarrollodroide.adventurelog.core.domain.repository.AccountDataCache
 import app.cash.paging.Pager
 import app.cash.paging.PagingConfig
@@ -502,6 +504,26 @@ class CollectionsRepositoryImpl(
         noteCall {
             networkDataSource.deleteItineraryEntry(collectionId, entryId)
         }
+
+    override val supportsItineraryReorder: Boolean get() = networkDataSource.supportsItineraryReorder
+
+    override suspend fun reorderItineraryEntries(
+        collectionId: String,
+        items: List<ItineraryPosition>,
+    ): Either<ApiResponse, Unit> = noteCall {
+        networkDataSource.reorderItineraryEntries(
+            collectionId,
+            items.map {
+                ReorderItineraryItemRequest(
+                    id = it.entryId,
+                    order = it.order,
+                    dayIndex = it.dayIndex,
+                    date = it.date,
+                    isGlobal = false,
+                )
+            },
+        )
+    }
 
     /**
      * The note, checklist and lodging calls differ only in the line that talks to the network; the twenty lines of

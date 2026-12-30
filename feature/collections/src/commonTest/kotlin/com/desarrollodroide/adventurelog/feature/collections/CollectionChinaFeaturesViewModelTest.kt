@@ -1,5 +1,7 @@
 package com.desarrollodroide.adventurelog.feature.collections
 
+import com.desarrollodroide.adventurelog.core.model.ItineraryPosition
+import com.desarrollodroide.adventurelog.core.testing.testItineraryEntry
 import com.desarrollodroide.adventurelog.core.common.ApiResponse
 import com.desarrollodroide.adventurelog.core.common.Either
 import com.desarrollodroide.adventurelog.core.data.ChinaRepositoryImpl
@@ -10,6 +12,7 @@ import com.desarrollodroide.adventurelog.core.domain.usecase.AddItineraryEntryUs
 import com.desarrollodroide.adventurelog.core.domain.usecase.AutoGenerateItineraryUseCase
 import com.desarrollodroide.adventurelog.core.domain.usecase.DeleteChecklistUseCase
 import com.desarrollodroide.adventurelog.core.domain.usecase.DeleteItineraryEntryUseCase
+import com.desarrollodroide.adventurelog.core.domain.usecase.ReorderItineraryEntriesUseCase
 import com.desarrollodroide.adventurelog.core.domain.usecase.DeleteLocationUseCase
 import com.desarrollodroide.adventurelog.core.domain.usecase.DeleteLodgingUseCase
 import com.desarrollodroide.adventurelog.core.domain.usecase.DeleteNoteUseCase
@@ -111,6 +114,19 @@ class CollectionChinaFeaturesViewModelTest {
     ) : CollectionsRepositoryStub() {
         override val collectionsFlow: StateFlow<List<UltraSlimCollection>> = MutableStateFlow(emptyList())
         var detailFetchCount = 0
+        override var supportsItineraryReorder = true
+        val reorders = mutableListOf<List<ItineraryPosition>>()
+        var reorderError: ApiResponse? = null
+
+        override suspend fun reorderItineraryEntries(
+            collectionId: String,
+            items: List<ItineraryPosition>,
+        ): Either<ApiResponse, Unit> {
+            assertEquals(currentCollection.id, collectionId)
+            reorders += items
+            return reorderError?.let { Either.Left(it) } ?: Either.Right(Unit)
+        }
+
         var lastUpdatedChecklistId: String? = null
         var lastCreatedChecklistName: String? = null
         var lastSavedChecklistItems: List<Pair<String, Boolean>>? = null
@@ -404,6 +420,7 @@ class CollectionChinaFeaturesViewModelTest {
             autoGenerateItineraryUseCase = AutoGenerateItineraryUseCase(collectionsRepo),
             addItineraryEntryUseCase = AddItineraryEntryUseCase(collectionsRepo),
             deleteItineraryEntryUseCase = DeleteItineraryEntryUseCase(collectionsRepo),
+            reorderItineraryEntriesUseCase = ReorderItineraryEntriesUseCase(collectionsRepo),
             duplicateLocationUseCase = DuplicateLocationUseCase(locationsRepo),
             getShareImageUseCase = GetShareImageUseCase(locationsRepo),
             removeLocationFromCollectionUseCase = RemoveLocationFromCollectionUseCase(locationsRepo),
@@ -414,6 +431,106 @@ class CollectionChinaFeaturesViewModelTest {
             snapshotCache = snapshotCache,
             currentTimeMillis = currentTimeMillis,
         )
+    }
+
+    private fun scheduledTrip(numbered: Boolean = true) = sampleCollection().copy(
+        canEdit = true,
+        itinerary = listOf(
+            testItineraryEntry("loc-1", "2026-12-20", id = "other-day"),
+            testItineraryEntry("loc-1", null, id = "global"),
+        ) + listOf("first", "second", "third").mapIndexed { order, id ->
+            testItineraryEntry(
+                "loc-1",
+                date = if (numbered) null else "2026-12-21",
+                dayIndex = if (numbered) 2 else null,
+                id = id,
+                order = order,
+            )
+        },
+    )
+
+    @Test
+    fun dayReorderSkipsUnchangedIncompleteOrForeignDrafts() = runTest(dispatcher) {
+        val repo = FakeCollectionsRepo(scheduledTrip())
+        val vm = buildDetailViewModel(repo, FakeChinaCollectionRepo())
+        vm.loadCollection("trip-1")
+        advanceUntilIdle()
+        var finished = false
+        vm.reorderDayItinerary(2, listOf("first", "second", "third")) { finished = true }
+        vm.reorderDayItinerary(2, listOf("second", "first"))
+        vm.reorderDayItinerary(2, listOf("second", "first", "other-day"))
+        vm.reorderDayItinerary(2, listOf("second", "first", "first"))
+        repo.supportsItineraryReorder = false
+        vm.reorderDayItinerary(2, listOf("third", "first", "second"))
+        advanceUntilIdle()
+        assertTrue(finished)
+        assertTrue(repo.reorders.isEmpty())
+        assertEquals(1, repo.detailFetchCount)
+    }
+
+    @Test
+    fun viewerCannotReorderAndWriteFailureKeepsTheDraft() = runTest(dispatcher) {
+        val repo = FakeCollectionsRepo(scheduledTrip().copy(canEdit = false))
+        val vm = buildDetailViewModel(repo, FakeChinaCollectionRepo())
+        vm.loadCollection("trip-1")
+        advanceUntilIdle()
+        val ids = listOf("third", "first", "second")
+        vm.reorderDayItinerary(2, ids)
+        advanceUntilIdle()
+        assertTrue(repo.reorders.isEmpty())
+
+        repo.currentCollection = scheduledTrip()
+        vm.loadCollection("trip-1", force = true)
+        advanceUntilIdle()
+        repo.reorderError = ApiResponse.IOException
+        var finished = false
+        vm.reorderDayItinerary(2, ids) { finished = true }
+        advanceUntilIdle()
+        assertFalse(finished)
+        assertFalse(vm.itineraryWorking.value)
+        assertEquals(1, repo.reorders.size)
+        assertEquals(2, repo.detailFetchCount)
+        assertEquals(CollectionDetailViewModel.OFFLINE_WRITE_BLOCKED_MESSAGE, vm.actionMessage.value)
+    }
+
+    @Test
+    fun dayReorderSendsOneCompleteBatchAndForcesDetailRefresh() = runTest(dispatcher) {
+        val repo = FakeCollectionsRepo(scheduledTrip())
+        val vm = buildDetailViewModel(repo, FakeChinaCollectionRepo())
+        vm.loadCollection("trip-1")
+        advanceUntilIdle()
+        val ids = listOf("third", "first", "second")
+        repo.currentCollection = repo.currentCollection.copy(name = "已刷新")
+        var finished = false
+        vm.reorderDayItinerary(2, ids) { finished = true }
+        vm.reorderDayItinerary(2, ids)
+        assertTrue(vm.itineraryWorking.value)
+        advanceUntilIdle()
+        assertEquals(ids.mapIndexed { i, id -> ItineraryPosition(id, i, 2, null) }, repo.reorders.single())
+        assertTrue(finished)
+        assertFalse(vm.itineraryWorking.value)
+        assertEquals(2, repo.detailFetchCount)
+        assertEquals("已刷新", vm.uiState.value.collection?.name)
+    }
+
+    @Test
+    fun dateKeyedConflictDiscardsDraftAndReloadsFromServer() = runTest(dispatcher) {
+        val repo = FakeCollectionsRepo(scheduledTrip(numbered = false))
+        val vm = buildDetailViewModel(repo, FakeChinaCollectionRepo())
+        vm.loadCollection("trip-1")
+        advanceUntilIdle()
+        repo.reorderError = ApiResponse.HttpError.WithDetails(409, "order_conflict")
+        repo.currentCollection = sampleCollection()
+        var finished = false
+        val ids = listOf("third", "second", "first")
+        vm.reorderDayItinerary(2, ids) { finished = true }
+        advanceUntilIdle()
+        assertEquals(ids.mapIndexed { i, id -> ItineraryPosition(id, i, null, "2026-12-21") }, repo.reorders.single())
+        assertTrue(finished)
+        assertEquals(2, repo.detailFetchCount)
+        assertEquals(repo.currentCollection, vm.uiState.value.collection)
+        assertEquals("行程已在别处更新，已重新加载", vm.actionMessage.value)
+        assertFalse(vm.itineraryWorking.value)
     }
 
     private fun sampleCollection(
@@ -811,6 +928,11 @@ class CollectionChinaFeaturesViewModelTest {
         assertEquals(listOf("往返高铁票"), vm.budgetState.value.expenses.map { it.title })
 
         // 2. 离线状态下点击写入操作（新增费用、编辑费用、编辑预算、删除费用）均拦截并提示清晰的简体中文
+        vm.reorderDayItinerary(2, listOf("b", "a"))
+        assertTrue(colRepo.reorders.isEmpty())
+        assertEquals(CollectionDetailViewModel.OFFLINE_WRITE_BLOCKED_MESSAGE, vm.actionMessage.value)
+        vm.clearActionMessage()
+
         val existingExpense = vm.budgetState.value.expenses.single()
 
         vm.openNewExpense()

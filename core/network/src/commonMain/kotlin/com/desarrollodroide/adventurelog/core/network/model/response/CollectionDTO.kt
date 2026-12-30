@@ -61,7 +61,14 @@ data class CollectionDTO(
     val itinerary: List<ItineraryEntryDTO>? = null,
 
     @SerialName("itinerary_days")
-    val itineraryDays: List<ItineraryDayDTO>? = null
+    val itineraryDays: List<ItineraryDayDTO>? = null,
+
+    val audience: CollectionAudienceDTO? = null
+)
+
+@Serializable
+data class CollectionAudienceDTO(
+    @SerialName("can_edit") val canEdit: Boolean? = null
 )
 
 fun CollectionDTO.toDomainModel(): Collection = Collection(
@@ -83,5 +90,6 @@ fun CollectionDTO.toDomainModel(): Collection = Collection(
     link = link ?: "",
     lodging = lodging?.map { it.toDomainModel() } ?: emptyList(),
     itinerary = itinerary?.mapNotNull { it.toDomainModel() } ?: emptyList(),
-    itineraryDays = itineraryDays?.map { it.toDomainModel() } ?: emptyList()
+    itineraryDays = itineraryDays?.map { it.toDomainModel() } ?: emptyList(),
+    canEdit = audience?.canEdit
 )

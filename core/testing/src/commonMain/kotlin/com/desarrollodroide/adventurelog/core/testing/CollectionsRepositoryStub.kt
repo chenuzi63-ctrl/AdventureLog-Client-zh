@@ -1,5 +1,6 @@
 package com.desarrollodroide.adventurelog.core.testing
 
+import com.desarrollodroide.adventurelog.core.model.ItineraryPosition
 import app.cash.paging.PagingData
 import com.desarrollodroide.adventurelog.core.common.ApiResponse
 import com.desarrollodroide.adventurelog.core.common.Either
@@ -118,6 +119,13 @@ abstract class CollectionsRepositoryStub : CollectionsRepository {
         order: Int
     ): Either<ApiResponse, ItineraryEntry> = unused()
     override suspend fun deleteItineraryEntry(collectionId: String, entryId: String): Either<ApiResponse, Unit> = unused()
+
+    override val supportsItineraryReorder: Boolean get() = false
+
+    override suspend fun reorderItineraryEntries(
+        collectionId: String,
+        items: List<ItineraryPosition>,
+    ): Either<ApiResponse, Unit> = unused()
     override suspend fun refreshCollections(): Either<ApiResponse, List<UltraSlimCollection>> = unused()
     override suspend fun deleteCollection(collectionId: String): Either<ApiResponse, Unit> = unused()
     override suspend fun duplicateCollection(collectionId: String): Either<ApiResponse, Collection> = unused()

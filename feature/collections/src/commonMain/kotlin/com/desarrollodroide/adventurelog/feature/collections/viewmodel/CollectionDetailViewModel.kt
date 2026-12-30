@@ -1,5 +1,8 @@
 package com.desarrollodroide.adventurelog.feature.collections.viewmodel
 
+import com.desarrollodroide.adventurelog.core.model.ItineraryPosition
+import com.desarrollodroide.adventurelog.core.domain.usecase.itineraryMessage
+import com.desarrollodroide.adventurelog.feature.collections.ui.state.itinerary
 import com.desarrollodroide.adventurelog.core.domain.usecase.DuplicateLocationUseCase
 import com.desarrollodroide.adventurelog.core.domain.usecase.GetShareImageUseCase
 import com.desarrollodroide.adventurelog.core.domain.usecase.RemoveLocationFromCollectionUseCase
@@ -40,6 +43,7 @@ import com.desarrollodroide.adventurelog.core.domain.usecase.DeleteNoteUseCase
 import com.desarrollodroide.adventurelog.core.domain.usecase.AddItineraryEntryUseCase
 import com.desarrollodroide.adventurelog.core.domain.usecase.AutoGenerateItineraryUseCase
 import com.desarrollodroide.adventurelog.core.domain.usecase.DeleteItineraryEntryUseCase
+import com.desarrollodroide.adventurelog.core.domain.usecase.ReorderItineraryEntriesUseCase
 import com.desarrollodroide.adventurelog.core.domain.usecase.SaveChecklistUseCase
 import com.desarrollodroide.adventurelog.core.model.ChinaBudgetMoney
 import com.desarrollodroide.adventurelog.core.model.ChinaExpenseCategory
@@ -116,6 +120,7 @@ class CollectionDetailViewModel(
     private val autoGenerateItineraryUseCase: AutoGenerateItineraryUseCase,
     private val addItineraryEntryUseCase: AddItineraryEntryUseCase,
     private val deleteItineraryEntryUseCase: DeleteItineraryEntryUseCase,
+    private val reorderItineraryEntriesUseCase: ReorderItineraryEntriesUseCase,
     private val duplicateLocationUseCase: DuplicateLocationUseCase,
     private val getShareImageUseCase: GetShareImageUseCase,
     private val removeLocationFromCollectionUseCase: RemoveLocationFromCollectionUseCase,
@@ -275,8 +280,61 @@ class CollectionDetailViewModel(
         _itineraryTarget.value = null
     }
 
+    val supportsItineraryReorder: Boolean get() = reorderItineraryEntriesUseCase.isSupported
+
+    fun reorderDayItinerary(
+        dayNumber: Int,
+        orderedEntryIds: List<String>,
+        onFinished: () -> Unit = {},
+    ) {
+        if (_itineraryWorking.value || notifyOfflineWriteBlocked()) return
+        val collection = _uiState.value.collection ?: return
+        if (!supportsItineraryReorder || collection.canEdit == false) return
+        val day = collection.itinerary().days.firstOrNull { it.dayNumber == dayNumber } ?: return
+        val original = day.placements.map { it.id }
+        if (original == orderedEntryIds) {
+            onFinished()
+            return
+        }
+        // Reject stale drafts, duplicates and ids belonging to another day.
+        if (original.size < 2 || original.size != orderedEntryIds.size ||
+            original.toSet() != orderedEntryIds.toSet()
+        ) return
+
+        val entries = day.placements.associateBy { it.id }
+        val positions = orderedEntryIds.mapIndexed { index, id ->
+            val numbered = entries.getValue(id).dayIndex != null
+            ItineraryPosition(
+                entryId = id,
+                order = index,
+                dayIndex = if (numbered) day.dayNumber else null,
+                date = if (numbered) null else day.date.toString(),
+            )
+        }
+        if (!_itineraryWorking.compareAndSet(false, true)) return
+        viewModelScope.launch {
+            try {
+                val result = reorderItineraryEntriesUseCase(collection.id, positions)
+                if (_uiState.value.collection?.id != collection.id) return@launch
+                if (result is Either.Left) {
+                    val error = result.value
+                    if (error !is ApiResponse.HttpError || error.statusCode != 409) {
+                        handleWriteUseCaseError(error.itineraryMessage())
+                        return@launch
+                    }
+                    _actionMessage.value = "行程已在别处更新，已重新加载"
+                }
+                onFinished()
+                loadCollection(collection.id, force = true)
+                detailJob?.join()
+            } finally {
+                _itineraryWorking.value = false
+            }
+        }
+    }
+
     fun autoGenerateItinerary() {
-        if (notifyOfflineWriteBlocked()) return
+        if (_itineraryWorking.value || notifyOfflineWriteBlocked()) return
         val collection = _uiState.value.collection ?: return
         viewModelScope.launch {
             _itineraryWorking.value = true
@@ -289,7 +347,7 @@ class CollectionDetailViewModel(
     }
 
     fun addToItinerary(kind: ItineraryItemKind, itemId: String, date: String?) {
-        if (notifyOfflineWriteBlocked()) return
+        if (_itineraryWorking.value || notifyOfflineWriteBlocked()) return
         val collection = _uiState.value.collection ?: return
         // After everything already on that day, which is what the server means by order.
         val order = collection.itinerary.count {
@@ -309,7 +367,7 @@ class CollectionDetailViewModel(
     }
 
     fun removeFromItinerary(entryId: String) {
-        if (notifyOfflineWriteBlocked()) return
+        if (_itineraryWorking.value || notifyOfflineWriteBlocked()) return
         val collection = _uiState.value.collection ?: return
         viewModelScope.launch {
             _itineraryWorking.value = true

@@ -1,5 +1,6 @@
 package com.desarrollodroide.adventurelog.feature.collections
 
+import com.desarrollodroide.adventurelog.feature.collections.ui.state.moveItineraryItem
 import com.desarrollodroide.adventurelog.core.model.ItineraryItemKind
 import com.desarrollodroide.adventurelog.core.testing.testChecklist
 import com.desarrollodroide.adventurelog.core.testing.testCollection
@@ -24,6 +25,15 @@ import kotlin.test.assertTrue
  * blank row or the wrong name.
  */
 class CollectionItineraryTest {
+
+    @Test
+    fun movingAcrossSeveralSlotsPreservesOtherEntriesAndCanBeUndone() {
+        val original = listOf("a", "b", "c", "d", "e")
+        val moved = original.moveItineraryItem(1, 4)
+        assertEquals(listOf("a", "c", "d", "e", "b"), moved)
+        assertEquals(original, moved.moveItineraryItem(4, 1))
+        assertEquals(original, original.moveItineraryItem(2, 2))
+    }
 
     @Test
     fun allTenPlacesRemainPickerChoicesRegardlessOfSchedulingVisitsOrCoordinates() {

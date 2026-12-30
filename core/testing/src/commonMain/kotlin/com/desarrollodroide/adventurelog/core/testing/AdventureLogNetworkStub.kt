@@ -1,5 +1,6 @@
 package com.desarrollodroide.adventurelog.core.testing
 
+import com.desarrollodroide.adventurelog.core.network.model.request.ReorderItineraryItemRequest
 import com.desarrollodroide.adventurelog.core.model.Category
 import com.desarrollodroide.adventurelog.core.model.ItineraryEntry
 import com.desarrollodroide.adventurelog.core.model.Recommendation
@@ -253,6 +254,13 @@ abstract class AdventureLogNetworkStub : AdventureLogNetwork {
         order: Int
     ): ItineraryEntry = unused()
     override suspend fun deleteItineraryEntry(collectionId: String, entryId: String): Unit = unused()
+
+    override val supportsItineraryReorder: Boolean get() = false
+
+    override suspend fun reorderItineraryEntries(
+        collectionId: String,
+        items: List<ReorderItineraryItemRequest>,
+    ): Unit = unused()
     override suspend fun getRecommendations(
         latitude: Double?,
         longitude: Double?,

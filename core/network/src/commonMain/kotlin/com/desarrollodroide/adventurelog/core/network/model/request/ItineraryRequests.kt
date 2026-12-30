@@ -1,5 +1,7 @@
 package com.desarrollodroide.adventurelog.core.network.model.request
 
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -33,3 +35,18 @@ data class ItineraryEntryRequest(
     @SerialName("order")
     val order: Int
 )
+
+@OptIn(ExperimentalSerializationApi::class)
+@Serializable
+data class ReorderItineraryItemRequest(
+    val id: String,
+    val order: Int,
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    @SerialName("day_index") val dayIndex: Int? = null,
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val date: String? = null,
+    @SerialName("is_global") val isGlobal: Boolean,
+)
+
+@Serializable
+data class ReorderItineraryRequest(val items: List<ReorderItineraryItemRequest>)

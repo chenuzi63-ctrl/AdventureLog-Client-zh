@@ -21,7 +21,9 @@ data class Collection(
     /** The trip laid out day by day. Empty until someone builds one; see [ItineraryEntry]. */
     val itinerary: List<ItineraryEntry> = emptyList(),
     /** What the days of the trip are called, for the days that have been given a name. */
-    val itineraryDays: List<ItineraryDayNote> = emptyList()
+    val itineraryDays: List<ItineraryDayNote> = emptyList(),
+    /** Missing on servers that do not return audience permissions. */
+    val canEdit: Boolean? = null
 )
 
 /**
